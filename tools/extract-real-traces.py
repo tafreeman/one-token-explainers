@@ -62,15 +62,28 @@ PROMPTS: tuple[str, ...] = (
     "What's the weather in Paris?",
     "def fib(n): return n",
 )
+# Tracked token per canonical prompt for full-lifecycle attention, norm, and Logit Lens traces.
+FOCUS_TOKENS: dict[str, str] = {
+    "The cat sat on the mat": " sat",
+    "The Eiffel Tower is in Paris.": " Paris",
+    "What's the weather in Paris?": " Paris",
+    "def fib(n): return n": " fib",
+}
 # Sampled layers per model family (0-based decoder indices; DeepSeek-V2-Lite layer 0 is dense).
 DEFAULT_LAYERS: dict[str, tuple[int, ...]] = {
     "deepseek_v2": (1, 6, 13, 20, 26),
     "olmoe": (0, 4, 8, 12, 15),
 }
+DEFAULT_LENS_LAYERS: dict[str, tuple[int, ...]] = {
+    "deepseek_v2": (0, 3, 6, 10, 13, 17, 20, 23, 26),
+    "olmoe": (0, 2, 4, 6, 8, 10, 12, 14, 15),
+}
 SHARE_DECIMALS = 3
 MASS_DECIMALS = 3
 ENTROPY_DECIMALS = 2
-MAX_BYTES = 25_000
+NORM_DECIMALS = 2
+LENS_TOP_K = 3
+MAX_BYTES = 60_000
 
 
 @dataclass(frozen=True)
@@ -123,7 +136,33 @@ def router_spec(config: Any) -> RouterSpec:
             scoring="softmax",
             norm_top_k=bool(getattr(config, "norm_topk_prob", False)),
         )
+    if model_type == "granitemoe":
+        return RouterSpec(
+            model_type=model_type,
+            num_layers=int(config.num_hidden_layers),
+            num_routed=int(config.num_local_experts),
+            num_shared=0,
+            top_k=int(config.num_experts_per_tok),
+            scoring="softmax",
+            norm_top_k=True,
+        )
     raise ValueError(f"unsupported model_type {model_type!r}")
+
+
+def router_module(layer_mod: Any, model_type: str) -> torch.nn.Module:
+    """Locate the linear router gate module inside a decoder layer."""
+    if model_type == "granitemoe":
+        return layer_mod.block_sparse_moe.router.layer
+    return layer_mod.mlp.gate
+
+
+def spaced_layers(start: int, end_inclusive: int, count: int) -> tuple[int, ...]:
+    """Pick up to `count` evenly spaced ascending layer indices in [start, end_inclusive]."""
+    span = end_inclusive - start
+    if span <= 0 or count <= 1:
+        return (start,)
+    n = min(count, span + 1)
+    return tuple(sorted({start + round(i * span / (n - 1)) for i in range(n)}))
 
 
 def largest_remainder(values: list[float], decimals: int) -> list[float]:
@@ -182,49 +221,122 @@ def token_route(cap: LayerCapture, pos: int) -> dict[str, Any]:
     }
 
 
+def resolve_focus_index(text: str, tokens: list[str]) -> int:
+    """Resolve the 0-based index (excluding BOS) of the tracked focus token for a prompt."""
+    wanted = FOCUS_TOKENS.get(text)
+    if wanted:
+        for i, tok in enumerate(tokens):
+            if tok == wanted:
+                return i
+        for i, tok in enumerate(tokens):
+            if wanted.strip() and tok.strip() == wanted.strip():
+                return i
+    return max(0, len(tokens) - 1)
+
+
+def focus_attention_record(attn_layer: torch.Tensor, skip: int, focus: int) -> dict[str, Any]:
+    """Causal attention from the focus token to visible tokens [skip .. skip + focus]."""
+    # attn_layer: [batch=1, num_heads, seq, seq]
+    row = attn_layer[0, :, skip + focus, : skip + focus + 1].float()
+    bos_mass = float(row[:, :skip].sum(dim=-1).mean().item()) if skip > 0 else 0.0
+    vis = row[:, skip:]  # [num_heads, focus + 1]
+    vis_sums = vis.sum(dim=-1, keepdim=True).clamp_min(1e-12)
+    vis_norm = vis / vis_sums
+    mean_w = vis_norm.mean(dim=0)
+    mean_norm = (mean_w / mean_w.sum().clamp_min(1e-12)).tolist()
+    # Pick the head with highest non-BOS concentration (lowest entropy over visible tokens).
+    head_ent = entropy_bits(vis_norm)
+    peak_head = int(torch.argmin(head_ent).item())
+    peak_norm = vis_norm[peak_head].tolist()
+    return {
+        "mean": largest_remainder(mean_norm, SHARE_DECIMALS),
+        "peakHead": peak_head,
+        "peak": largest_remainder(peak_norm, SHARE_DECIMALS),
+        "bos": round(bos_mass, MASS_DECIMALS),
+    }
+
+
+def logit_lens_record(model: Any, tokenizer: Any, hidden: torch.Tensor) -> dict[str, Any]:
+    """Project a single residual vector through the model's final norm and LM head."""
+    norm_mod = model.model.norm
+    lm_head = model.lm_head
+    logits_scaling = float(getattr(model.config, "logits_scaling", 1.0) or 1.0)
+    with torch.no_grad():
+        h = hidden.unsqueeze(0).to(device=norm_mod.weight.device, dtype=norm_mod.weight.dtype)
+        normed = norm_mod(h)
+        logits = lm_head(normed).float().squeeze(0) / logits_scaling
+        probs = logits.softmax(dim=-1)
+        top_p, top_i = torch.topk(probs, k=LENS_TOP_K, dim=-1, sorted=True)
+        h_bits = float(entropy_bits(probs).item())
+    top = [[tokenizer.decode([int(tid)]), round(float(p), SHARE_DECIMALS)] for tid, p in zip(top_i.tolist(), top_p.tolist())]
+    return {"top": top, "h": round(h_bits, ENTROPY_DECIMALS)}
+
+
 Traces = tuple[list[dict[str, Any]], list[list[int]]]
 
 
-def trace_prompts(model: Any, tokenizer: Any, spec: RouterSpec, layers: tuple[int, ...]) -> Traces:
-    """Run every prompt and collect per-token routes plus per-layer expert load."""
+def trace_prompts(
+    model: Any,
+    tokenizer: Any,
+    spec: RouterSpec,
+    layers: tuple[int, ...],
+    lens_layers: tuple[int, ...] = (),
+) -> Traces:
+    """Run every prompt and collect MoE routes, causal attention, residual norms, and Logit Lens."""
     load = [[0] * spec.num_routed for _ in layers]
     prompts: list[dict[str, Any]] = []
     for text in PROMPTS:
         sink: dict[int, LayerCapture] = {}
         handles = [
-            model.model.layers[n].mlp.gate.register_forward_hook(make_hook(spec, n, sink)) for n in layers
+            router_module(model.model.layers[n], spec.model_type).register_forward_hook(make_hook(spec, n, sink))
+            for n in layers
         ]
         try:
             enc = tokenizer(text, return_tensors="pt", add_special_tokens=True)
             with torch.no_grad():
-                model(**enc, use_cache=False)
+                out = model(**enc, use_cache=False, output_attentions=True, output_hidden_states=True)
         finally:
             for h in handles:
                 h.remove()
         ids = enc["input_ids"][0].tolist()
         skip = 1 if tokenizer.bos_token_id is not None and ids and ids[0] == tokenizer.bos_token_id else 0
         tokens = [tokenizer.decode([t]) for t in ids[skip:]]
+        focus = resolve_focus_index(text, tokens)
         routes = [[token_route(sink[n], pos) for n in layers] for pos in range(skip, len(ids))]
         for li, n in enumerate(layers):
             for pos in range(skip, len(ids)):
                 for e in sink[n].ids[pos]:
                     load[li][e] += 1
-        prompts.append({"text": text, "tokens": tokens, "routes": routes})
-        LOG.info("traced %r: %d tokens", text, len(tokens))
+        # Hidden states: index 0 is embeddings, 1..num_layers are post-layer residual vectors.
+        layer_states = out.hidden_states[1:]
+        norms = [round(float(hs[0, skip + focus].float().norm().item()), NORM_DECIMALS) for hs in layer_states]
+        attn = [focus_attention_record(out.attentions[n], skip, focus) for n in layers]
+        lens = [logit_lens_record(model, tokenizer, layer_states[n][0, skip + focus]) for n in lens_layers]
+        prompts.append({
+            "text": text,
+            "tokens": tokens,
+            "focus": focus,
+            "routes": routes,
+            "norms": norms,
+            "attn": attn,
+            "lens": lens,
+        })
+        LOG.info("traced %r: %d tokens (focus=%r @ %d)", text, len(tokens), tokens[focus], focus)
     return prompts, load
 
 
 def render_js(payload: dict[str, Any]) -> str:
-    """Deterministic classic script: window.RealMoETraces (and module.exports for node --test)."""
+    """Deterministic classic script: window.RealMoETraces & window.RealTokenTraces (and module.exports)."""
     body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=False)
     return (
         "/* Generated by tools/extract-real-traces.py. Do not edit by hand; re-run the extractor.\n"
-        f"   Measured router decisions from {payload['modelId']} @ {payload['revision'][:7]}, extracted "
+        f"   Measured full-lifecycle traces from {payload['modelId']} @ {payload['revision'][:7]}, extracted "
         f"{payload['extractedAt']}.\n"
         f"   {payload['numRouted']} routed + {payload['numShared']} shared experts, top-{payload['topK']}. "
-        "This is NOT DeepSeek-V4-Pro (384 experts); the lab labels it separately.\n"
-        "   e: expert IDs by gate probability. w: share of the routed output (sums to 1).\n"
-        "   m: router probability mass on the top-k (raw weight = w * m). h: router entropy, bits. */\n"
+        "This is NOT DeepSeek-V4-Pro (384 experts, 61 layers); the labs label it separately.\n"
+        "   routes: {e: expert IDs, w: share of routed output, m: top-k mass, h: router entropy (bits)}.\n"
+        "   norms: focus-token L2 residual norm per layer. attn: causal focus-token attention (mean & peakHead).\n"
+        "   lens: Logit Lens top-3 predictions [token, prob] and entropy (bits) at lensLayers. */\n"
         "(function () {\n"
         "  'use strict';\n"
         "  const freeze = o => {\n"
@@ -233,7 +345,10 @@ def render_js(payload: dict[str, Any]) -> str:
         "  };\n"
         f"  const data = freeze({body});\n"
         "  if (typeof module !== 'undefined' && module.exports) module.exports = data;\n"
-        "  if (typeof window !== 'undefined') window.RealMoETraces = data;\n"
+        "  if (typeof window !== 'undefined') {\n"
+        "    window.RealMoETraces = data;\n"
+        "    window.RealTokenTraces = data;\n"
+        "  }\n"
         "})();\n"
     )
 
@@ -243,7 +358,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--model", default=DEFAULT_MODEL, help="Hugging Face model id recorded in the output")
     p.add_argument("--model-path", type=Path, help="local snapshot directory (default: download --model)")
     p.add_argument("--revision", required=True, help="exact commit SHA of the snapshot, recorded in the output")
-    p.add_argument("--layers", type=lambda s: tuple(int(x) for x in s.split(",")), help="comma-separated layer indices")
+    p.add_argument("--layers", type=lambda s: tuple(int(x) for x in s.split(",")), help="comma-separated MoE/attention layer indices")
+    p.add_argument("--lens-layers", type=lambda s: tuple(int(x) for x in s.split(",")), help="comma-separated Logit Lens layer indices")
     p.add_argument("--date", help="extraction date, YYYY-MM-DD (default: today, UTC)")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT)
     return p.parse_args(argv)
@@ -287,23 +403,33 @@ def main(argv: list[str]) -> int:
 
     config = AutoConfig.from_pretrained(source, revision=revision, trust_remote_code=False)
     spec = router_spec(config)
-    layers = args.layers or DEFAULT_LAYERS[spec.model_type]
     moe_from = int(getattr(config, "first_k_dense_replace", 0))
+    layers = args.layers or DEFAULT_LAYERS.get(spec.model_type) or spaced_layers(moe_from, spec.num_layers - 1, 5)
+    lens_layers = args.lens_layers or DEFAULT_LENS_LAYERS.get(spec.model_type) or spaced_layers(0, spec.num_layers - 1, 9)
     bad = [n for n in layers if n < moe_from or n >= spec.num_layers]
     if bad:
         raise SystemExit(f"layers {bad} are not MoE layers (MoE layers are {moe_from}..{spec.num_layers - 1})")
-    LOG.info("model %s: %s, layers %s", args.model, spec, layers)
+    bad_lens = [n for n in lens_layers if n < 0 or n >= spec.num_layers]
+    if bad_lens:
+        raise SystemExit(f"lens-layers {bad_lens} out of range 0..{spec.num_layers - 1}")
+    LOG.info("model %s: %s, layers %s, lens_layers %s", args.model, spec, layers, lens_layers)
 
     tokenizer = AutoTokenizer.from_pretrained(  # type: ignore[no-untyped-call]
         source, revision=revision, trust_remote_code=False
     )
     model = AutoModelForCausalLM.from_pretrained(
-        source, revision=revision, trust_remote_code=False, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True,
+        source,
+        revision=revision,
+        trust_remote_code=False,
+        torch_dtype=torch.bfloat16,
+        low_cpu_mem_usage=True,
+        attn_implementation="eager",
     )
     model.eval()  # type: ignore[no-untyped-call]
 
-    prompts, load = trace_prompts(model, tokenizer, spec, layers)
+    prompts, load = trace_prompts(model, tokenizer, spec, layers, lens_layers)
     payload = {
+        "schemaVersion": 2,
         "modelId": args.model,
         "revision": args.revision,
         "extractedAt": args.date or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
@@ -314,6 +440,7 @@ def main(argv: list[str]) -> int:
         "scoring": spec.scoring,
         "normTopK": spec.norm_top_k,
         "layers": list(layers),
+        "lensLayers": list(lens_layers),
         "prompts": prompts,
         "load": load,
     }

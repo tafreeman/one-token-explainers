@@ -189,28 +189,32 @@ const JourneyMath = (() => {
           </svg>
           <p>An earlier head writes a trace of A at B’s position. When A appears again, a later head matches that trace and copies information about B, raising B’s next-token score.</p>
         </section>
-        <section>
-          <h4>Illustrative logit lens &amp; activation slice</h4>
-          <p>After “The cat”, combine the four mHC streams at the current layer, read the result through the final normalization and vocabulary head, then apply softmax. Both the 24-channel slice and probabilities are constructed examples.</p>
-          <p class="ml-try"><b>Try this</b> Drag the layer slider from 1 to 61 and watch “sat” gain probability.</p>
-          <label class="lens-slider">Layer <span data-layer>1</span> of 61
-            <input type="range" min="1" max="61" step="1" value="1" aria-label="Illustrative logit lens layer">
-          </label>
-          <div class="math-controls" role="group" aria-label="Jump to layer">
-            ${[1, 16, 38, 61].map(n => `<button type="button" data-layer-jump="${n}">L${n}</button>`).join('')}
+        <section class="lens-section">
+          <h4>Logit lens &amp; residual stream</h4>
+          <div class="lens-source" data-lens-source hidden></div>
+          <div data-lens-real hidden></div>
+          <div data-lens-sim>
+            <p>After “The cat”, combine the four mHC streams at the current layer, read the result through the final normalization and vocabulary head, then apply softmax. Both the 24-channel slice and probabilities are constructed examples.</p>
+            <p class="ml-try"><b>Try this</b> Drag the layer slider from 1 to 61 and watch “sat” gain probability.</p>
+            <label class="lens-slider">Layer <span data-layer>1</span> of 61
+              <input type="range" min="1" max="61" step="1" value="1" aria-label="Illustrative logit lens layer">
+            </label>
+            <div class="math-controls" role="group" aria-label="Jump to layer">
+              ${[1, 16, 38, 61].map(n => `<button type="button" data-layer-jump="${n}">L${n}</button>`).join('')}
+            </div>
+            <svg class="act-strip" viewBox="0 0 282 44" role="img" aria-label="Illustrative 24-channel sampled activation fingerprint of the residual vector">
+              <line class="math-axis" x1="10" y1="22" x2="272" y2="22"/>
+              <g data-act-bars>${Array.from({length: 24}, (_, i) => `<rect x="${12 + i * 10.8}" y="22" width="7.4" height="0" rx="1"/>`).join('')}</g>
+              <text x="12" y="42" class="act-lbl">d₀</text>
+              <text x="141" y="42" text-anchor="middle" class="act-lbl">sampled h ∈ ℝ⁷¹⁶⁸</text>
+              <text x="270" y="42" text-anchor="end" class="act-lbl">d₇₁₆₇</text>
+            </svg>
+            <div class="lens-probabilities" data-lens-probs>
+              ${['sat', 'is', 'was', 'ran', 'Other tokens'].map(token => `
+                <div class="lens-probability"><span>${token}</span><span class="lens-track" aria-hidden="true"><i></i></span><span data-percent></span></div>`).join('')}
+            </div>
+            <p class="ml-why"><b>Why it matters</b> Each layer refines the guess, so the answer sharpens as the token climbs the model.</p>
           </div>
-          <svg class="act-strip" viewBox="0 0 282 44" role="img" aria-label="Illustrative 24-channel sampled activation fingerprint of the residual vector">
-            <line class="math-axis" x1="10" y1="22" x2="272" y2="22"/>
-            <g data-act-bars>${Array.from({length: 24}, (_, i) => `<rect x="${12 + i * 10.8}" y="22" width="7.4" height="0" rx="1"/>`).join('')}</g>
-            <text x="12" y="42" class="act-lbl">d₀</text>
-            <text x="141" y="42" text-anchor="middle" class="act-lbl">sampled h ∈ ℝ⁷¹⁶⁸</text>
-            <text x="270" y="42" text-anchor="end" class="act-lbl">d₇₁₆₇</text>
-          </svg>
-          <div class="lens-probabilities" data-lens-probs>
-            ${['sat', 'is', 'was', 'ran', 'Other tokens'].map(token => `
-              <div class="lens-probability"><span>${token}</span><span class="lens-track" aria-hidden="true"><i></i></span><span data-percent></span></div>`).join('')}
-          </div>
-          <p class="ml-why"><b>Why it matters</b> Each layer refines the guess, so the answer sharpens as the token climbs the model.</p>
         </section>
         <section class="steer-section">
           <h4>Causal feature steering (illustrative)</h4>
@@ -299,6 +303,123 @@ const JourneyMath = (() => {
     range.addEventListener('input', () => render(range.valueAsNumber));
     jumps.forEach(b => b.addEventListener('click', () => render(Number(b.dataset.layerJump))));
     render(1);
+
+    // Phase 8: When shared/real-traces.js carries empirical Logit Lens + residual norms (schema v2),
+    // mount the measured checkpoint view beside the 61-layer illustrative schematic.
+    const T = typeof window !== 'undefined' && (window.RealTokenTraces || window.RealMoETraces);
+    const hasRealLens = Boolean(T?.lensLayers?.length && T?.prompts?.some(p => Array.isArray(p.lens) && p.lens.length && Array.isArray(p.norms)));
+    if (hasRealLens) {
+      const srcBar = drawer.querySelector('[data-lens-source]');
+      const realHost = drawer.querySelector('[data-lens-real]');
+      const simHost = drawer.querySelector('[data-lens-sim]');
+      const shortModel = T.modelId.split('/').pop();
+      srcBar.hidden = false;
+      srcBar.className = 'math-controls lens-source';
+      srcBar.setAttribute('role', 'group');
+      srcBar.setAttribute('aria-label', 'Logit lens data source');
+      const bReal = document.createElement('button');
+      bReal.type = 'button';
+      bReal.textContent = `Measured · ${shortModel} (${T.numLayers}L)`;
+      const bSim = document.createElement('button');
+      bSim.type = 'button';
+      bSim.textContent = 'Illustrative · 61L schematic';
+      srcBar.append(bReal, bSim);
+
+      const defaultPromptIdx = document.body?.dataset?.step
+        ? Math.max(0, T.prompts.findIndex(p => p.text.includes('Paris')))
+        : 0;
+      const st = {p: defaultPromptIdx, li: T.lensLayers.length - 1};
+      realHost.innerHTML = `
+        <p class="ml-try"><b>Try this</b> Step through the measured checkpoints to see the residual norm ‖h‖₂ grow and the top-3 next-token guesses sharpen.</p>
+        <label class="lens-pick">Prompt <select data-real-prompt></select></label>
+        <label class="lens-slider">Layer <span data-real-layer></span> of ${T.numLayers} · token <strong data-real-tok></strong>
+          <input type="range" min="0" max="${T.lensLayers.length - 1}" step="1" value="${st.li}" data-real-range aria-label="Measured logit lens checkpoint layer">
+        </label>
+        <div class="math-controls" role="group" aria-label="Measured checkpoint layers" data-real-jumps></div>
+        <svg class="norm-strip" viewBox="0 0 282 56" role="img" aria-label="Measured residual-stream L2 norm across layers">
+          <path class="math-axis" d="M26 42H272"/>
+          <path class="norm-line" data-norm-line fill="none"/>
+          <circle class="norm-dot" data-norm-dot r="4" cx="26" cy="42"/>
+          <text x="26" y="54" class="act-lbl">L1</text>
+          <text x="149" y="54" text-anchor="middle" class="act-lbl" data-norm-lbl>‖h‖₂</text>
+          <text x="272" y="54" text-anchor="end" class="act-lbl">L${T.numLayers}</text>
+        </svg>
+        <div class="lens-probabilities" data-real-probs>
+          ${[0, 1, 2, 3].map(() => `<div class="lens-probability"><span data-tok></span><span class="lens-track" aria-hidden="true"><i></i></span><span data-percent></span></div>`).join('')}
+        </div>
+        <p class="math-caption" data-real-cap></p>
+        <p class="ml-note ml-prov">Measured, not simulated: ${T.modelId} @ ${T.revision.slice(0, 7)}, extracted ${T.extractedAt}. Projected via the model’s own final RMSNorm and LM head. A ${T.numLayers}-layer open model, not DeepSeek-V4-Pro’s 61 layers.</p>`;
+
+      const pSel = realHost.querySelector('[data-real-prompt]');
+      T.prompts.forEach((p, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = p.text;
+        pSel.append(opt);
+      });
+      pSel.value = String(st.p);
+      const rRange = realHost.querySelector('[data-real-range]');
+      const rLayer = realHost.querySelector('[data-real-layer]');
+      const rTok = realHost.querySelector('[data-real-tok]');
+      const rJumps = realHost.querySelector('[data-real-jumps]');
+      const normLine = realHost.querySelector('[data-norm-line]');
+      const normDot = realHost.querySelector('[data-norm-dot]');
+      const normLbl = realHost.querySelector('[data-norm-lbl]');
+      const rRows = realHost.querySelectorAll('[data-real-probs] .lens-probability');
+      const rCap = realHost.querySelector('[data-real-cap]');
+
+      const jumpBtns = T.lensLayers.map((layerIdx, li) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = 'L' + (layerIdx + 1);
+        b.addEventListener('click', () => { st.li = li; renderReal(); });
+        rJumps.append(b);
+        return b;
+      });
+
+      function renderReal() {
+        const p = T.prompts[st.p];
+        const layerIdx = T.lensLayers[st.li];
+        const rec = p.lens[st.li];
+        const norms = p.norms;
+        const maxNorm = Math.max(1e-6, ...norms);
+        const xOf = l => 26 + (l / Math.max(1, norms.length - 1)) * 246;
+        const yOf = v => 40 - (v / maxNorm) * 30;
+        normLine.setAttribute('d', norms.map((v, l) => (l ? 'L' : 'M') + xOf(l).toFixed(1) + ' ' + yOf(v).toFixed(1)).join(' '));
+        normDot.setAttribute('cx', xOf(layerIdx).toFixed(1));
+        normDot.setAttribute('cy', yOf(norms[layerIdx]).toFixed(1));
+        normLbl.textContent = `‖h‖₂ = ${norms[layerIdx].toFixed(1)} at L${layerIdx + 1}`;
+        rRange.value = String(st.li);
+        rRange.setAttribute('aria-valuetext', `Layer ${layerIdx + 1} of ${T.numLayers}, top prediction ${rec.top[0]?.[0] || ''}`);
+        rLayer.textContent = String(layerIdx + 1);
+        rTok.textContent = '“' + p.tokens[p.focus].replace(/^ /, '␣') + '”';
+        jumpBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(i === st.li)));
+        const topSum = rec.top.reduce((s, [, prob]) => s + prob, 0);
+        const entries = [...rec.top, ['Other tokens', Math.max(0, 1 - topSum)]];
+        entries.forEach(([tok, prob], i) => {
+          const row = rRows[i];
+          const pct = Math.round(prob * 1000) / 10;
+          row.querySelector('[data-tok]').textContent = i < rec.top.length ? tok.replace(/^ /, '␣') : tok;
+          row.toggleAttribute('data-top', i === 0);
+          row.querySelector('i').style.width = Math.min(100, pct).toFixed(1) + '%';
+          setText(row.querySelector('[data-percent]'), pct.toFixed(1) + '%');
+        });
+        rCap.textContent = `Next-token entropy at L${layerIdx + 1}: ${rec.h.toFixed(2)} bits · residual norm ‖h‖₂ = ${norms[layerIdx].toFixed(2)}.`;
+      }
+
+      const showReal = on => {
+        realHost.hidden = !on;
+        simHost.hidden = on;
+        bReal.setAttribute('aria-pressed', String(on));
+        bSim.setAttribute('aria-pressed', String(!on));
+        if (on) renderReal();
+      };
+      pSel.addEventListener('change', () => { st.p = Number(pSel.value); renderReal(); });
+      rRange.addEventListener('input', () => { st.li = rRange.valueAsNumber; renderReal(); });
+      bReal.addEventListener('click', () => showReal(true));
+      bSim.addEventListener('click', () => showReal(false));
+      showReal(true);
+    }
 
     const circuit = drawer.querySelector('.steer-section');
     const steerBtns = circuit.querySelectorAll('[data-steer]');

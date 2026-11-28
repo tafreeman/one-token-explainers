@@ -407,10 +407,10 @@ test('TP/EP sharding traffic is zero unsharded and grows with group size and bat
   close(lab.shardComm(16, 1, 32).epBytes, lab.GB200.layers * lab.roofline(4096, 16, 32).decode.nvBytes);
 });
 
-test('lab and bridge stay below 68 KB with workload and timing explanations; Swiss stays independent', () => {
+test('lab and bridge stay below 75 KB with workload, timing, and empirical attention explanations; Swiss stays independent', () => {
   const size = ['micro-labs.js', 'obs-file-bridge.js'].reduce((sum, f) =>
     sum + statSync(path.join(root, 'shared', f)).size, 0);
-  assert.ok(size < 68000, size);
+  assert.ok(size < 75000, size);
   assert.doesNotMatch(readFileSync(path.join(root, 'end-to-end-swiss/index.html'), 'utf8'), /micro-labs/);
 });
 
