@@ -8568,7 +8568,7 @@ let gantryShell=null;
             if (currentRealm === 'INFERENCE') return { stage: '8', step: '8', pos: 'INFERENCE', label: 'Inference' };
             return { stage: '7', step: '7.2', pos: 'MODEL', label: 'Model Core' };
           };
-          SuiteLinks.mountSuiteMenu(document.querySelector('.suite-edition') || document.querySelector('.suite-home'), { currentPage: 'obs', getState: obsSuiteState });
+          SuiteLinks.mountSuiteMenu(document.querySelector('.suite-home'), { currentPage: 'obs', getState: obsSuiteState });
           SuiteLinks.mountReturnChip(document.getElementById('obsReturnSlot'), 'obs');
         }
         bindChromeMeasure();

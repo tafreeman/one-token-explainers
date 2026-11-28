@@ -42,7 +42,19 @@ async function verifyBarAndApi(browser, base) {
   const {page, errors} = await openTour(browser, base);
   try {
     for (const sel of REMOVED_CONTROLS) assert.equal(await page.locator(sel).count(), 0, sel + ' is removed');
-    assert.equal(await page.locator('.studio-bar .suite-menu, .studio-bar [data-suite-menu]').count(), 0, 'Views dropdown is not mounted in the bar');
+    const menu = page.locator('.studio-bar .suite-menu');
+    const brand = menu.getByText('One Token', {exact: true});
+    await brand.focus();
+    await brand.press('Enter');
+    const destinations = menu.getByRole('navigation', {name: 'One Token destinations'});
+    assert(await destinations.isVisible());
+    assert.equal(await destinations.locator('.suite-menu-list a').count(), 6);
+    assert.equal(await destinations.getByRole('link', {name: 'Knowledge checks'}).getAttribute('href'), '#check-tokenization');
+    assert.equal(await destinations.locator('a.suite-menu-lab[href*="#concept="]').count(), 7);
+    await brand.press('Tab');
+    await page.keyboard.press('Escape');
+    assert.equal(await destinations.isVisible(), false);
+    assert(await brand.evaluate(el => el === document.activeElement), 'Escape returns focus to the One Token mark');
     // Hero: exactly one primary action, one quiet secondary, no onboarding paragraph or duplicate cue.
     assert.equal(await page.locator('.hero button:visible, .hero a.hero-start:visible').count(), 1, 'the hero has one primary action');
     assert(await page.locator('#heroStart').isVisible(), 'the primary action starts the tour');
@@ -56,7 +68,7 @@ async function verifyBarAndApi(browser, base) {
     await page.evaluate(() => window.scrollTo(0, 900));
     await page.waitForFunction(() => getComputedStyle(document.getElementById('tourPlay')).visibility === 'visible');
     assert(await page.locator('#tourPlay').isVisible() && await page.locator('#tourMute').isVisible(), 'Play and mute sit in the bar');
-    assert.match(await page.locator('#tourPlay .tour-play-time').textContent(), /^\d+:\d\d$/, 'Play shows time left');
+    assert.match(await page.locator('.tour-clock').textContent(), /^0:00 \/ \d+:\d\d$/, 'timeline shows elapsed time and narration duration');
     assert.equal(await page.locator('#finaleCapstone').isVisible(), false, 'the 3D capstone is hidden in the reading path');
     assert.deepEqual(await noObservatory(page), {src: null, spatialSlots: 0, poolSpatial: false}, 'no 3D at load');
     const stops = await page.evaluate(() => window.JourneyTour.stops.map(s => s.id));
@@ -466,7 +478,55 @@ async function verifyBridgeFlight(browser, base) {
   } finally { await rm.page.close(); }
 }
 
+async function verifyTransport(browser, base) {
+  const {page, errors} = await openTour(browser, base, {width: 390, height: 844, reducedMotion: 'reduce'});
+  try {
+    await page.evaluate(() => window.JourneyTour.goTo('step-1', {play: false}));
+    await page.locator('#tourControls').click();
+    const controls = page.locator('#tourTransport');
+    assert.ok(await controls.isVisible());
+    const bounds = await controls.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= 390, 'phone transport fits');
+    const start = await state(page);
+    await page.locator('#tourAhead10').click();
+    assert.ok(Math.abs((await state(page)).elapsed - start.elapsed - 10) < .001);
+    await page.locator('#tourBack10').click();
+    assert.ok(Math.abs((await state(page)).elapsed - start.elapsed) < .001);
+    await page.locator('#tourNext').click();
+    assert.equal((await state(page)).id, 'step-2');
+    await page.locator('#tourPrev').click();
+    assert.equal((await state(page)).id, 'step-1');
+    await page.locator('#tourSeek').press('Home');
+    assert.equal((await state(page)).id, 'intro');
+    await page.locator('#tourSeek').press('ArrowRight');
+    const sought = await state(page);
+    assert.ok(sought.elapsed > 0 && sought.status === 'paused');
+    await page.locator('#tourSpeed').selectOption('1.5');
+    await page.locator('#tourCC').click();
+    await page.locator('#tourPlay').click();
+    await page.waitForFunction(() => window.JourneyTour.audio && !window.JourneyTour.audio.paused);
+    assert.equal(await page.evaluate(() => window.JourneyTour.audio.playbackRate), 1.5);
+    assert.equal(await page.locator('#narrCap').isVisible(), false);
+    await page.locator('#tourMute').click();
+    await page.locator('#tourCC').click();
+    assert.equal(await page.locator('#narrCap').isVisible(), true);
+    assert.equal((await state(page)).muted, true);
+    await page.locator('#tourCC').press('Escape');
+    assert.equal(await controls.isVisible(), false);
+    assert.equal((await state(page)).status, 'playing', 'closing controls keeps narration running');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'tourControls');
+    await page.locator('#tourPlay').click();
+    await page.locator('#tourControls').click();
+    await page.locator('#tourSeek').press('End');
+    assert.equal((await state(page)).status, 'finished');
+    assert.ok(Math.abs((await state(page)).elapsed - start.duration) < .001);
+    assert.deepEqual(errors, []);
+    console.log('Tour player: time seeks, stop skips, clock, rate, mute, independent captions and phone controls passed');
+  } finally { await page.close(); }
+}
+
 async function verifyTour(browser, base) {
+  await verifyTransport(browser, base);
   await verifyBarAndApi(browser, base);
   await verifyTokenAndBridges(browser, base);
   await verifyConveyor(browser, base);
@@ -476,7 +536,7 @@ async function verifyTour(browser, base) {
   await verifyReducedMotionAndPhone(browser, base);
 }
 
-module.exports = {verifyTour};
+module.exports = {verifyTour, verifyTransport};
 
 if (require.main === module) {
   const {chromium} = require('playwright');

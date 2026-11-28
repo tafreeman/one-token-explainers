@@ -272,7 +272,7 @@ figcaption { border-top: 1px solid var(--line); min-height: 66px; padding-block:
 #steps-btn:hover { border-color: var(--mark); color: var(--mark); }
 #steps-btn .icon { width: 15px; height: 15px; }
 #audio-panel { position: fixed; inset: calc(var(--mast-h) + 5px) var(--gutter) auto auto; margin: 0; width: min(320px,calc(100vw - 2 * var(--gutter))); padding: 18px; border: 1px solid var(--grid); border-radius: 5px; color: var(--ink); background: var(--plate); box-shadow: 0 10px 28px rgba(22,24,26,.12); }
-#views-panel { position: fixed; inset: calc(var(--mast-h) + 5px) var(--gutter) auto auto; margin: 0; width: min(440px,calc(100vw - 2 * var(--gutter))); max-height: calc(100svh - var(--mast-h) - 24px); overflow-y: auto; padding: 18px; border: 1px solid var(--grid); border-radius: 5px; color: var(--ink); background: var(--plate); box-shadow: 0 12px 32px rgba(22,24,26,.15); }
+#views-panel { position: fixed; inset: calc(var(--mast-h) + 5px) auto auto var(--gutter); margin: 0; width: min(440px,calc(100vw - 2 * var(--gutter))); max-height: calc(100svh - var(--mast-h) - 24px); overflow-y: auto; padding: 18px; border: 1px solid var(--grid); border-radius: 5px; color: var(--ink); background: var(--plate); box-shadow: 0 12px 32px rgba(22,24,26,.15); }
 #steps-panel { position: fixed; inset: auto var(--gutter) calc(var(--rail-h) + 8px) var(--gutter); margin: 0 auto; max-width: 980px; width: calc(100vw - 2 * var(--gutter)); max-height: min(68svh, 540px); overflow-y: auto; padding: 18px; border: 1px solid var(--grid); border-radius: 5px; color: var(--ink); background: var(--plate); box-shadow: 0 -8px 30px rgba(22,24,26,.15); }
 #views-panel h2, #steps-panel h2, #audio-panel h2 { font-size: 1.25rem; }
 /* A soft edge tells the reader the step list keeps going; at the end it sits in the bottom padding. */
@@ -429,7 +429,7 @@ body[data-mode=present] .camera { margin-left: auto; }
   .camera { font-size: 12px; } .camera select, #explain { min-height: 44px; }
   #spoken-caption { font-size: 13px; min-height: 36px; padding: 6px var(--gutter); }
 }
-@media(max-width:480px) { .brand .brand-name { display: none; } }
+@media(max-width:374px) { .brand .brand-name { display: none; } }
 @media(max-width:360px) { .mast { gap: 2px; padding-inline: 2px; } .brand { min-width: 28px; } .rail-top > label { display: none; } .mast nav span.narr-live { display: none !important; } }
 @media(max-height:500px) and (orientation:landscape) {
   :root { --mast-h: 44px; --figure-h: 35svh; --rail-h: 46px; }

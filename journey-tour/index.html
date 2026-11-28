@@ -731,7 +731,7 @@ if (window.SuiteLinks) {
     const stepKey = SuiteLinks.stageFromStop(stopNum);
     return { stage: stepKey.split('.')[0], step: stepKey, pos: String(stopNum), label: 'Stop ' + stopNum };
   };
-  SuiteLinks.mountSuiteMenu(document.querySelector('.suite-edition') || document.querySelector('.suite-home'), { currentPage: 'tour', getState: tourSuiteState });
+  SuiteLinks.mountSuiteMenu(document.querySelector('.suite-home'), { currentPage: 'tour', getState: tourSuiteState });
   SuiteLinks.mountReturnChip(document.getElementById('tourActions'), 'tour');
 }
 function bindHash(){

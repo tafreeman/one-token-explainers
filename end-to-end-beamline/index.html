@@ -1711,7 +1711,7 @@ document.addEventListener('visibilitychange', () => { last = performance.now(); 
       toSwiss.addEventListener('focus', syncSwiss);
       toSwiss.addEventListener('click', syncSwiss);
     }
-    SuiteLinks.mountSuiteMenu(document.querySelector('.suite-edition') || document.querySelector('.suite-home'), { currentPage: 'beamline', getState: beamSuiteState });
+    SuiteLinks.mountSuiteMenu(document.querySelector('.suite-home'), { currentPage: 'beamline', getState: beamSuiteState });
     SuiteLinks.mountReturnChip(document.getElementById('beamReturnSlot'), 'beamline');
   }
   if (!resolveBeamConcept() && qs.get('beat')) { jumpTo(qs.get('beat'), true); }

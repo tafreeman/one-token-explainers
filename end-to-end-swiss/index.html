@@ -46,9 +46,9 @@ code,pre,.mono{font-family:var(--mono);font-variation-settings:"wdth" 87.5}
 .mast-lead{display:flex;align-items:center;gap:10px;min-width:0}
 .mast-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .mast b{font-weight:600}
-.mast nav{display:flex;gap:18px}
-.mast nav a{text-decoration:none;color:var(--ink-3)}
-.mast nav a:hover{color:var(--ink)}
+.mast-right nav{display:flex;gap:18px}
+.mast-right nav a{text-decoration:none;color:var(--ink-3)}
+.mast-right nav a:hover{color:var(--ink)}
 .concept-bridge-row{margin:12px 0 0}
 
 /* ---------- hero ---------- */
@@ -239,7 +239,7 @@ code,pre,.mono{font-family:var(--mono);font-variation-settings:"wdth" 87.5}
 }
 @media (max-width:640px){
   body{font-size:16px}
-  .mast nav{display:none}
+  .mast-right nav{display:none}
   .hero-top{grid-template-columns:minmax(0,1fr)}
   .hero-copy,.readout-box{grid-column:1;grid-row:auto}
   .readout-box{display:none}
@@ -2562,7 +2562,7 @@ if(window.SuiteLinks){
     const step=stepLabelAt(gS)||(stage+(gS>=11.996?'.4':'.1'));
     return {stage,step,pos:String(+gS.toFixed(3)),label:'Stage '+String(stage).padStart(2,'0')+' ('+step+')'};
   };
-  SuiteLinks.mountSuiteMenu($('.suite-edition')||$('.suite-home'),{currentPage:'swiss',getState:swissSuiteState});
+  SuiteLinks.mountSuiteMenu($('.suite-home'),{currentPage:'swiss',getState:swissSuiteState});
   SuiteLinks.mountReturnChip($('#swissMastRight'),'swiss');
 }
 addEventListener('hashchange',resolveSwissConcept);
