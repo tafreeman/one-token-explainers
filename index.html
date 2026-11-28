@@ -271,7 +271,58 @@ html.rm #thread.dip{ animation:tdip .42s ease both }
 /* bridges */
 .bridge{ min-height:92svh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:24px; padding-block:8svh; box-sizing:border-box }
 .bridge-cap{ font-family:var(--display); font-weight:600; font-size:clamp(1.75rem,3.6vw,2.75rem); letter-spacing:-.02em; line-height:1.3; max-width:17ch; margin:0; color:var(--ink); text-wrap:balance }
-.bridge svg{ width:min(600px,100%); height:auto; aspect-ratio:480/220; display:block }
+.bridge > svg{ width:min(600px,100%); height:auto; aspect-ratio:480/220; display:block }
+/* Optional stops on the token's route between chapters. */
+.bridge > .journey-check {
+  width: min(100%, 570px);
+  box-sizing: border-box;
+  color: #202936;
+  background: #f8f7f2;
+  border: 1px solid #b7b6ab;
+  border-radius: 12px;
+  text-align: left;
+  scroll-margin-top: 72px;
+}
+.journey-check > summary {
+  padding: 11px 16px;
+  cursor: pointer;
+  font: 600 15px/1.4 var(--sans);
+}
+.journey-check > summary::marker { color: #b8320d; }
+.check-body { padding: 0 16px 12px; }
+.check-question { margin: 0 0 10px; font: 600 16px/1.42 var(--sans); }
+.bridge .check-scene {
+  display: block;
+  width: 100%;
+  max-height: 138px;
+  aspect-ratio: 360 / 96;
+  border: 1px solid #d0cdc1;
+  border-radius: 8px;
+  background: #eeece3;
+}
+.check-track { fill: none; stroke: #969c9e; stroke-width: 1.5; stroke-dasharray: 3 4; }
+.check-signal { fill: none; stroke: #b8320d; stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.check-node { fill: #f8f7f2; stroke: #858779; stroke-width: 1; }
+.check-terminal { stroke: #b8320d; }
+.check-result .check-terminal { fill: #f7d8cb; }
+.check-diagram-label { fill: #344256; font: 600 11.5px var(--sans); text-anchor: middle; }
+.check-node-value { fill: #202936; font: 600 11px var(--mono); text-anchor: middle; }
+.check-diagram-value { fill: #842809; font: 600 12px var(--sans); text-anchor: middle; }
+.check-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
+.check-options button {
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid #8e9292;
+  border-radius: 5px;
+  background: #fff;
+  color: #202936;
+  cursor: pointer;
+  font: 600 14px/1.3 var(--sans);
+}
+.check-options button:hover { border-color: #b8320d; background: #f9ece4; }
+.check-options button[aria-pressed="true"] { border-color: #b8320d; background: #f7d8cb; }
+.check-feedback { min-block-size: 2.9em; margin: 8px 0 0; font: 500 14px/1.45 var(--sans); }
+
 
 /* outro & capstone diamond */
 .outro{ padding-block:12svh 14svh }
@@ -613,8 +664,18 @@ body.present-mode .step.is-active > .card{ box-shadow:0 24px 54px -22px rgba(0,0
 .tour-play[data-state="playing"] .ti-pause{ display:block }
 .tour-play[data-state="playing"]{ background:#b8320d; border-color:#b8320d; color:#ffffff }
 .tour-play[data-state="playing"]:hover{ background:#8f2608; border-color:#8f2608 }
-.tour-play-time{ font:600 12px/1 var(--mono); font-variant-numeric:tabular-nums; opacity:.88; padding-left:8px; border-left:1px solid color-mix(in srgb,currentColor 40%,transparent) }
-.tour-play-time:empty{ display:none }
+.tour-transport{ display:flex; align-items:center; gap:3px }
+.transport-key{ display:inline-grid; place-items:center; min-width:36px; height:36px; padding:0 6px; border:1px solid transparent; border-radius:5px; background:transparent; color:inherit; font:600 12px/1 var(--mono); cursor:pointer }
+.transport-key:hover,.transport-key[aria-expanded="true"]{ background:color-mix(in srgb,currentColor 10%,transparent) }
+.transport-key[aria-pressed="true"]{ box-shadow:inset 0 -2px currentColor }
+.transport-key svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+#tourControls{ display:none }
+#tourSpeed{ border-color:color-mix(in srgb,currentColor 25%,transparent); padding:0 2px }
+#tourSpeed option{ color:CanvasText; background:Canvas }
+.tour-timeline{ display:grid; width:clamp(90px,12vw,210px); justify-items:center; padding-inline:5px; cursor:pointer }
+.tour-timeline input{ width:100%; margin:0; height:18px; accent-color:var(--acc-ink); cursor:pointer }
+.tour-clock{ font:500 10px/1.2 var(--mono); white-space:nowrap; font-variant-numeric:tabular-nums }
+.studio-right :is(.transport-key,input):focus-visible{ outline:2px solid currentColor; outline-offset:2px }
 html.on-dark .tour-play{ background:#c9a15a; border-color:#c9a15a; color:#141c27 }
 html.on-dark .tour-play:hover{ background:#e0ba76; border-color:#e0ba76 }
 html.on-dark .tour-play[data-state="playing"]{ background:#e5672f; border-color:#e5672f; color:#141c27 }
@@ -659,9 +720,26 @@ html.on-dark .tour-mute[aria-pressed="true"]{ background:#c9a15a; border-color:#
   body.tour-playing .tour-dock{ bottom:calc(22px + var(--cap-h,38px) + env(safe-area-inset-bottom,0px)) }
   html.rm #rail{ transition:none }
 }
-@media (max-width:420px){ .tour-play-time{ display:none } }
+@media (max-width:1023px){
+  #tourControls{ display:inline-grid; border-color:color-mix(in srgb,currentColor 35%,transparent); border-radius:50%; width:44px; height:44px }
+  #tourControls[aria-expanded="false"] + .tour-transport{ display:none }
+  .tour-transport{ position:absolute; top:calc(100% + 5px); right:var(--gutR); z-index:1; box-sizing:border-box; width:min(350px,calc(100vw - 24px)); display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) auto auto; gap:3px; padding:8px 10px; color:#202d3d; background:#faf9f5; border:1px solid #a6a69f; border-radius:10px; box-shadow:0 8px 24px #14202e28 }
+  html.on-dark .tour-transport{ color:#f4f6fb; background:#1d2837; border-color:#687581 }
+  .tour-transport .transport-key{ min-width:0; height:44px }
+  .tour-timeline{ grid-column:1/-1; grid-row:1; width:auto; display:flex; align-items:center; gap:10px }
+  .tour-timeline input{ min-width:0; height:44px }
+  .tour-clock{ font-size:11px }
+}
+@media (max-width:460px){
+  .studio-right .tour-play{ justify-content:center; width:44px; padding:0 }
+  .tour-play-lbl{ position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
+}
+@media (max-width:360px){
+  .studio-bar{ padding-inline:6px; column-gap:2px }
+  .studio-bar .studio-right{ gap:0 }
+}
 /* the floating caption already narrates the station while the tour runs */
-body.tour-spot .braid-live-caption{ visibility:hidden }
+body.tour-spot:not(.tour-captions-off) .braid-live-caption{ visibility:hidden }
 body.tour-spot .step:not(.is-active) > .card{ opacity:.42 }
 body.tour-spot .step.is-active > .card{ border-color:var(--c-acc); box-shadow:0 28px 64px -24px rgba(0,0,0,.55), 0 0 0 3px var(--c-acc) }
 body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34px 80px -34px rgba(0,0,0,.6) }
@@ -716,18 +794,43 @@ body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34p
 <main>
   <nav class="studio-bar suite-bar-slot" aria-label="Model navigation">
     <div class="studio-left">
-      <a class="suite-home" href="#intro"><svg class="suite-mark" aria-hidden="true" viewBox="0 0 20 20"><path d="m3 6 7-4 7 4v8l-7 4-7-4z M3 6l7 4 7-4 M10 10v8"/></svg>One Token</a><span class="suite-edition">Journey</span><span id="storyReturnSlot"></span>
+      <details class="suite-menu">
+        <summary class="suite-home suite-menu-btn" aria-label="One Token navigation"><svg class="suite-mark" aria-hidden="true" viewBox="0 0 20 20"><path d="m3 6 7-4 7 4v8l-7 4-7-4z M3 6l7 4 7-4 M10 10v8"/></svg>One Token</summary>
+        <nav class="suite-menu-panel" aria-label="One Token destinations">
+          <div class="suite-menu-list">
+            <a class="suite-menu-item" href="#intro" aria-current="page">Journey</a>
+            <a class="suite-menu-item" href="./one-token/index.html">12-Stage Reader</a>
+            <a class="suite-menu-item" href="./end-to-end-swiss/index.html">Swiss</a>
+            <a class="suite-menu-item" href="./end-to-end-beamline/index.html">Beamline</a>
+            <a class="suite-menu-item" href="./journey-tour/index.html">Guided Tour</a>
+            <a class="suite-menu-item" href="./shared/obs-core.html">Observatory</a>
+          </div>
+        </nav>
+      </details>
+      <span class="suite-edition">Journey</span><span id="storyReturnSlot"></span>
     </div>
     <div class="studio-right is-quiet" role="group" aria-label="Narrated tour">
       <button type="button" class="tour-play" id="tourPlay" data-state="idle" title="Narrated tour of the whole journey">
         <svg class="ti-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg>
         <svg class="ti-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg>
-        <span class="tour-play-lbl">Play tour</span><span class="tour-play-time"></span>
+        <span class="tour-play-lbl">Play tour</span>
       </button>
-      <button type="button" class="tour-mute" id="tourMute" aria-pressed="false" aria-label="Mute narration" title="Mute narration (captions stay on)">
+      <button type="button" class="tour-mute" id="tourMute" aria-pressed="false" aria-label="Mute narration" title="Mute narration">
         <svg class="ti-sound" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/><path class="ti-wave" d="M13 7.2a4 4 0 0 1 0 5.6M15.2 5a7 7 0 0 1 0 10"/></svg>
         <svg class="ti-muted" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/><path class="ti-wave" d="M13.5 7.5l4.5 5M18 7.5l-4.5 5"/></svg>
       </button>
+      <button type="button" class="transport-key" id="tourControls" aria-label="Playback controls" title="Playback controls" aria-controls="tourTransport" aria-expanded="false">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h8m4 0h4M2 14h3m4 0h9"/><circle cx="12" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg>
+      </button>
+      <div class="tour-transport" id="tourTransport">
+        <button type="button" class="transport-key" id="tourPrev" aria-label="Previous stop" title="Previous stop"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4v12m12-12L7 10l9 6z"/></svg></button>
+        <button type="button" class="transport-key" id="tourBack10" aria-label="Back 10 seconds" title="Back 10 seconds">−10s</button>
+        <label class="tour-timeline"><input id="tourSeek" type="range" min="0" value="0" step="any" aria-label="Narration position"><span class="tour-clock" aria-hidden="true"></span></label>
+        <button type="button" class="transport-key" id="tourAhead10" aria-label="Forward 10 seconds" title="Forward 10 seconds">+10s</button>
+        <button type="button" class="transport-key" id="tourNext" aria-label="Next stop" title="Next stop"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 4v12M4 4l9 6-9 6z"/></svg></button>
+        <select class="transport-key" id="tourSpeed" aria-label="Playback speed" title="Playback speed"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+        <button type="button" class="transport-key" id="tourCC" aria-label="Captions" title="Captions" aria-pressed="true">CC</button>
+      </div>
     </div>
     <span class="mast-progress" aria-hidden="true"></span>
   </nav>
@@ -2134,7 +2237,7 @@ function gateLockScrollY(gate) {
 }
 
 function barrierBypassed() {
-  return Boolean(RM || opened || previewStop || SHOT || tourSession || window.__storyNarrState?.on || location.hash.startsWith('#concept='));
+  return Boolean(RM || opened || previewStop || SHOT || tourSession || window.__storyNarrState?.on || location.hash.startsWith('#concept=') || isCheckLink());
 }
 
 function nextBarrierGate() {
@@ -2340,6 +2443,149 @@ function drawFx(dt, m2, m5) {
 function anchorInfo(el) {
   const r = el.getBoundingClientRect(); const u = +el.dataset.u || r.width || 1, k = +el.dataset.k || 1; return { x: r.left + r.width / 2, y: r.top + r.height / 2, s: (r.width / u) * k, lab: el.dataset.lab === '0' ? 0 : 1 }; }
 let lastW = '', lastAKey = '', lastScrollY = 0;
+
+/* The check borrows the same travelling token used by the chapter bridges. */
+const CHECKPOINTS = [
+  { bridge: 'b12', id: 'check-tokenization', title: 'Check your understanding · Token boundaries',
+    question: 'When the same text is encoded again with the same tokenizer, what decides where the token boundaries go?',
+    options: ['Learned merge rules', 'Next-token guess', 'Fresh vocabulary'], correct: 0,
+    labels: ['Input text', 'Apply merges', 'Token IDs'], cells: ['cat sat', 'BPE'], result: '“ sat” → one ID',
+    explanation: 'The tokenizer applies the same learned merge rules to the same bytes, producing the same token IDs.' },
+  { bridge: 'b23', id: 'check-loss', title: 'Check your understanding · Training loss',
+    question: 'The model gives the actual next token a much lower probability. What happens to its next-token loss?',
+    options: ['It falls', 'It stays fixed', 'It rises'], correct: 2,
+    labels: ['Target token', 'Low probability', 'Training loss'], cells: ['“ sat”', 'p ↓'], result: 'Higher loss',
+    explanation: 'Next-token loss is the negative log of the probability assigned to the actual token. As that probability falls, the loss rises.' },
+  { bridge: 'b56', id: 'check-tool', title: 'Check your understanding · Tool calls',
+    question: 'A model requests a client-side tool. Who actually runs the tool?',
+    options: ['The model', 'Your application', 'The tokenizer'], correct: 1,
+    labels: ['Tool request', 'Your app', 'Tool result'], cells: ['tool_use', 'Run tool'], result: 'Return to model',
+    explanation: 'Your app executes the client-side tool and sends the result back to the model in a new turn.' },
+  { bridge: 'b67', id: 'check-stream', title: 'Check your understanding · Streaming text',
+    question: 'Only the first bytes of a UTF-8 character have arrived. What should the decoder do?',
+    options: ['Hold the bytes', 'Display them now', 'Discard them'], correct: 0,
+    labels: ['Incoming bytes', 'Buffer', 'Character'], cells: ['E2 82', 'Hold'], result: 'E2 82 AC → €',
+    explanation: 'The decoder holds incomplete bytes until the rest of the character arrives, then emits the complete character.' }
+];
+
+let checkFlight = null;
+function finishCheck(flight) {
+  flight.check.classList.add('check-result');
+  flight.value.textContent = flight.config.result;
+  flight.signal.style.strokeDashoffset = '0';
+  flight.feedback.textContent = (flight.option === flight.config.correct ? 'Correct. ' : 'Try again. ') + flight.config.explanation;
+}
+
+function checkToken(dt, target) {
+  const flight = checkFlight;
+  if (!flight) return null;
+  const matrix = flight.svg.getScreenCTM();
+  if (!flight.check.open || !matrix) {
+    finishCheck(flight);
+    checkFlight = null;
+    return null;
+  }
+  const length = flight.length;
+  const point = p => flight.signal.getPointAtLength(length * p).matrixTransform(matrix);
+  const end = point(1);
+  if (end.y < 44 || end.y > vh - 52) {
+    finishCheck(flight);
+    checkFlight = null;
+    return null;
+  }
+  flight.t = RM ? 1 : clamp(flight.t + dt / 0.88, 0, 1);
+  const u = flight.t;
+  const onTrack = sstep(clamp((u - 0.34) / 0.66, 0, 1));
+  const pos = point(onTrack);
+  const arrive = sstep(clamp(u / 0.34, 0, 1));
+  flight.signal.style.strokeDashoffset = String(1 - onTrack);
+  if (u === 1 && !flight.check.classList.contains('check-result')) finishCheck(flight);
+  const origin = flight.origin;
+  const lift = 22 * Math.sin(Math.PI * arrive);
+  return { x: lerp(origin.x, pos.x, arrive), y: lerp(origin.y, pos.y, arrive) - lift,
+    s: lerp(origin.s, 0.55, arrive), lab: target.lab };
+}
+
+function mountJourneyChecks() {
+  for (const config of CHECKPOINTS) {
+    const check = document.createElement('details');
+    check.id = config.id;
+    check.className = 'journey-check';
+    const heading = document.createElement('summary');
+    heading.textContent = config.title;
+    const body = document.createElement('div');
+    body.className = 'check-body';
+    const question = document.createElement('p');
+    question.className = 'check-question';
+    question.id = config.id + '-question';
+    question.textContent = config.question;
+
+    const diagram = E('svg', { class: 'check-scene', viewBox: '0 0 360 96', 'aria-hidden': 'true' }, body);
+    const track = 'M55 37 C101 37 131 48 180 48 S254 37 305 37';
+    E('path', { class: 'check-track', d: track }, diagram);
+    const signal = E('path', { class: 'check-signal', d: track, pathLength: 1 }, diagram);
+    [55, 180, 305].forEach((x, i) => {
+      const y = i === 1 ? 48 : 37;
+      E('rect', { x: x - 30, y: y - 11, width: 60, height: 22, rx: i === 1 ? 4 : 11,
+        class: 'check-node' + (i === 2 ? ' check-terminal' : '') }, diagram);
+      if (i < config.cells.length) T(diagram, x, y + 4, config.cells[i], 'check-node-value');
+      T(diagram, x, y + 27, config.labels[i], 'check-diagram-label');
+    });
+    const value = T(diagram, 305, 83, '', 'check-diagram-value');
+
+    const options = document.createElement('div');
+    options.className = 'check-options';
+    options.setAttribute('role', 'group');
+    options.setAttribute('aria-labelledby', question.id);
+    const feedback = document.createElement('p');
+    feedback.className = 'check-feedback';
+    feedback.setAttribute('role', 'status');
+    for (const [option, label] of config.options.entries()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.setAttribute('aria-pressed', 'false');
+      button.addEventListener('click', () => {
+        if (checkFlight && checkFlight.check !== check) finishCheck(checkFlight);
+        for (const candidate of options.children) candidate.setAttribute('aria-pressed', String(candidate === button));
+        check.classList.remove('check-result');
+        feedback.textContent = value.textContent = '';
+        signal.style.strokeDashoffset = '1';
+        const origin = { x: th.x, y: th.y, s: th.s };
+        const bounds = diagram.getBoundingClientRect();
+        if (bounds.top < 52 || bounds.bottom > innerHeight - 56) {
+          diagram.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }
+        checkFlight = { check, config, option, origin, svg: diagram, signal, value, feedback,
+          length: signal.getTotalLength(), t: 0 };
+        kick();
+      });
+      options.append(button);
+    }
+    body.prepend(question);
+    body.append(options, feedback);
+    check.append(heading, body);
+    bridgeById[config.bridge].el.append(check);
+    check.addEventListener('toggle', () => {
+      needLayout = true;
+      navTopCache.stale = true;
+      kick();
+    });
+  }
+}
+
+function isCheckLink() {
+  return CHECKPOINTS.some(check => location.hash === '#' + check.id);
+}
+
+function openLinkedCheck() {
+  if (!isCheckLink()) return;
+  const check = document.getElementById(location.hash.slice(1));
+  check.open = true;
+  check.scrollIntoView({ block: 'start', behavior: 'instant' });
+  check.querySelector('summary').focus({ preventScroll: true });
+}
+
 
 /* main update */
 function update(dt) {
@@ -2578,18 +2824,23 @@ function update(dt) {
   const u = bi === 0 ? 1 : clamp((focus - (regions[bi].top - W)) / (2 * W));
   const B = anchorInfo(regions[bi].anchor()); let tgt = B, from = bi;
   if (u < 1 && bi > 0) { const A = anchorInfo(regions[bi - 1].anchor()); const e = RM ? (u < 0.5 ? 0 : 1) : sstep(u); if (RM && u < 0.5) from = bi - 1; tgt = { x: lerp(A.x, B.x, e), y: lerp(A.y, B.y, e), s: lerp(A.s, B.s, e), lab: lerp(A.lab, B.lab, e) }; }
+  const checkpoint = checkToken(dt, tgt);
+  if (checkpoint) {
+    tgt = checkpoint;
+    if (checkFlight.t < 1) busy = true;
+  }
   const fx2 = !RM && vis.ch2 && chapters[1].near ? { m: chapters[1].svg.getScreenCTM(), speed: 1 - 0.85 * sseg(bridges[1].t, 0, 0.6) } : null;
   const fx5 = !RM && vis.ch5 && chapters[4].near && !(api && visible && active >= 21 && active <= 25) ? { m: chapters[4].svg.getScreenCTM(), r: chapters[4].svg.getBoundingClientRect() } : null;
   const mx = 10, tx = clamp(tgt.x, mx, vw - mx), ty = clamp(tgt.y, mx, vh - (mobile ? 72 : mx)), ts = clamp(tgt.s, 0.3, 1.6);
   const vel = Math.abs(y - lastScrollY) / Math.max(dt, 1e-3); lastScrollY = y;
   const jump = Math.hypot(tx - th.x, ty - th.y);
-  if (!th.init || RM || SHOT || jump < 1 || (vel < 2400 && jump < 48)) { th.x = tx; th.y = ty; th.s = ts; th.init = true; }
+  if (checkpoint || !th.init || RM || SHOT || jump < 1 || (vel < 2400 && jump < 48)) { th.x = tx; th.y = ty; th.s = ts; th.init = true; }
   else { const k = 1 - Math.exp(-dt * 24); th.x += (tx - th.x) * k; th.y += (ty - th.y) * k; th.s += (ts - th.s) * k; busy = true; }
   const akey = from + ':' + (regions[from].kind === 'ch' ? regions[from].ch.idx : '');
   if (RM && akey !== lastAKey && lastAKey) { thread.classList.remove('dip'); void thread.offsetWidth; thread.classList.add('dip'); }
   lastAKey = akey;
   thread.style.transform = `translate3d(${th.x.toFixed(2)}px,${th.y.toFixed(2)}px,0) scale(${th.s.toFixed(4)})`;
-  const sw = thW.map(v => Math.pow(v, 8)), sum = sw[0] + sw[1] + sw[2] || 1, wv = sw.map(v => v / sum);
+  const sw = (checkpoint ? [1, 0, 0] : thW).map(v => Math.pow(v, 8)), sum = sw[0] + sw[1] + sw[2] || 1, wv = sw.map(v => v / sum);
   const wkey = wv.map(v => v.toFixed(3)).join() + '|' + (tgt.lab == null ? 1 : tgt.lab).toFixed(2);
   if (wkey !== lastW) { lastW = wkey; [tPill, tDot, tRing].forEach((n, i) => { const v = wv[i]; n.style.opacity = v.toFixed(3); n.style.transform = `scale(${(0.35 + 0.65 * v).toFixed(3)})`; }); tRing.style.setProperty('--lab', (clamp((wv[2] - 0.8) / 0.2) * (tgt.lab == null ? 1 : tgt.lab)).toFixed(3)); }
   drawFx(dt, fx2, fx5);
@@ -2896,6 +3147,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.key==='Escape'){
+    if(e.target.closest?.('.studio-right') && $('#tourControls')?.getAttribute('aria-expanded')==='true')return;
     window.JourneyTour?.pause();
     return;
   }
@@ -2964,10 +3216,22 @@ function resolveStoryConcept(){
 }
 addEventListener('hashchange',resolveStoryConcept);
 if(location.hash.startsWith('#concept='))addEventListener('load',resolveStoryConcept,{once:true});
-if(window.SuiteLinks)SuiteLinks.mountReturnChip(document.getElementById('storyReturnSlot'),'story');
+if(window.SuiteLinks){
+  SuiteLinks.mountSuiteMenu(document.querySelector('.studio-bar .suite-home'), {
+    currentPage: 'story',
+    getState() {
+      const card = previewStop ? chapters[previewStop.ch].steps[previewStop.step] : document.querySelector('.step.is-active');
+      if (!card) return {};
+      const stop = Number(card.id.replace('step-', ''));
+      const step = SuiteLinks.stageFromStop(stop);
+      return { step, stage: step.split('.')[0], pos: card.id, label: 'Stop ' + stop };
+    }
+  });
+  SuiteLinks.mountReturnChip(document.getElementById('storyReturnSlot'),'story');
+}
 /* ---------- Narrated tour: one Play button drives intro -> Training Line stations 1-5 -> ch1..ch6 -> summary ---------- */
 const JourneyTourEngine = (() => {
-  const rate = clamp(Number(qs.get('tourRate')) || 1, 0.25, 16); // test hook: ?tourRate=8 plays clips and holds 8x faster
+  let rate = clamp(Number(qs.get('tourRate')) || 1, 0.25, 16); // test hook: ?tourRate=8 plays clips and holds 8x faster
   const STATION_HOLD = 3, RELEASE_HOLD = 3.2, CLIP_GAP = 0.25;
   /* Stops that follow a bridge. Moving forward into one of them scrolls through that bridge (BRIDGE_S, eased) so the transition and the token's flight are seen, then the stop's clip starts. */
   const BRIDGE_S = 2.3, BRIDGE_BEFORE = { 'station-1': 'b0t', 'step-1': 'bt1', 'step-5': 'b12', 'step-9': 'b23', 'release': 'b34', 'step-13': 'br4', 'step-22': 'b45', 'step-27': 'b56', 'outro': 'b67' };
@@ -2975,6 +3239,7 @@ const JourneyTourEngine = (() => {
   const btn = document.getElementById('tourPlay'), muteBtn = document.getElementById('tourMute');
   const cap = document.getElementById('narrCap'), dock = document.getElementById('tourDock');
   const retBtn = document.getElementById('tourReturn'), deepBtn = document.getElementById('tourDeeper');
+  const seekBar = $('#tourSeek'), clockLabel = $('.tour-clock'), speed = $('#tourSpeed'), cc = $('#tourCC'), controls = $('#tourControls');
   if (!btn || !muteBtn || !cap || !dock || !retBtn || !deepBtn) return null;
 
   let manifest = null;
@@ -2999,9 +3264,16 @@ const JourneyTourEngine = (() => {
   add({ id: 'outro', kind: 'outro', label: 'Summary', clip: outroClip, dur: outroClip?.dur || 6, cues: outroClip?.cues || [{ t: 0, s: 'Thirty stops, one token.' }] });
   stops.forEach(s => { s.bridge = BRIDGE_BEFORE[s.id] || null; s.lead = s.bridge ? BRIDGE_S : 0; });
   const TOTAL = stops.reduce((n, s) => n + s.dur + s.lead, 0);
+  // The media timeline holds still during the camera flight between clips.
+  let duration = 0;
+  for (const st of stops) { st.start = duration; duration += st.dur; }
+  seekBar.max = String(duration);
+  if (![...speed.options].some(option => Number(option.value) === rate)) speed.add(new Option(rate + '×', String(rate)));
+  speed.selectedIndex = [...speed.options].findIndex(option => Number(option.value) === rate);
+  let scrubbing = false;
 
   const S = { status: 'idle', reason: null, index: 0, t: 0, clock: 0, resumeT: 0, muted: qs.get('mute') === '1', audio: null, audioOk: false,
-    audioIdx: -1, lastMediaT: 0, lastMediaWall: 0, tween: null, timer: 0, waiting: false, token: 0, lastTick: 0, align: 0 };
+    audioIdx: -1, lastMediaT: 0, lastMediaWall: 0, tween: null, timer: 0, waiting: false, token: 0, lastTick: 0, align: 0, captions: true };
   const narr = window.__storyNarrState = { on: false, stop: null, u: 0, introU: null, releaseSweepU: null };
   const syncNarr = patch => { Object.assign(narr, patch); kick(); };
   const cur = () => stops[S.index];
@@ -3013,6 +3285,7 @@ const JourneyTourEngine = (() => {
     for (let i = S.index + 1; i < stops.length; i++) r += stops[i].dur + stops[i].lead;
     return r;
   };
+  const elapsed = () => S.status === 'finished' ? duration : cur().start + Math.min(S.t, cur().dur);
 
   /* ---- where each stop lives on the page ---- */
   function targetY(st) {
@@ -3110,8 +3383,10 @@ const JourneyTourEngine = (() => {
     S.audio = a; S.audioIdx = st.index; S.audioOk = true; a.muted = S.muted; a.playbackRate = rate;
     try { a.currentTime = fromT; } catch (_) { /* metadata not loaded yet: starts from 0 */ }
     S.lastMediaT = fromT; S.lastMediaWall = performance.now();
-    a.onerror = () => { S.audioOk = false; };
-    const p = a.play(); if (p && p.catch) p.catch(() => { S.audioOk = false; });
+    const token = S.token;
+    const unavailable = () => { if (S.audio === a && S.token === token) S.audioOk = false; };
+    a.onerror = unavailable;
+    const p = a.play(); if (p && p.catch) p.catch(unavailable);
     const next = stops.slice(st.index + 1).find(x => x.clip); if (next) audioFor(next);
   }
 
@@ -3121,7 +3396,7 @@ const JourneyTourEngine = (() => {
   /* On phones a station's narration goes in the Training Line card's own caption line; everywhere else it floats at the bottom. */
   const bandCap = document.getElementById('trainTourCap');
   function caption(st, t) {
-    const s = cueAt(st, t), inBand = !!bandCap && mobile && st.kind === 'station';
+    const s = S.captions ? cueAt(st, t) : '', inBand = !!bandCap && mobile && st.kind === 'station';
     const el = inBand ? bandCap : cap, off = inBand ? cap : bandCap;
     let changed = false;
     if (el.textContent !== s) { el.textContent = s; changed = true; }
@@ -3140,17 +3415,28 @@ const JourneyTourEngine = (() => {
     ui();
   }
   function ui() {
-    const st = cur(), rem = remaining();
+    const st = cur();
     const label = S.status === 'playing' ? 'Pause' : S.status === 'paused' ? 'Resume' : S.status === 'finished' ? 'Replay' : 'Play tour';
     btn.dataset.state = S.status;
     btn.querySelector('.tour-play-lbl').textContent = label;
-    btn.querySelector('.tour-play-time').textContent = fmt(rem);
+    btn.title = label;
+    if (!scrubbing) showTime(elapsed());
     muteBtn.setAttribute('aria-pressed', String(S.muted));
     muteBtn.setAttribute('aria-label', S.muted ? 'Unmute narration' : 'Mute narration');
+    muteBtn.title = muteBtn.getAttribute('aria-label');
+    cc.setAttribute('aria-pressed', String(S.captions));
     const away = S.status === 'paused' && (S.reason === 'user' || S.reason === 'deeper');
     const canDeep = (S.status === 'playing' || (S.status === 'paused' && S.reason === 'manual')) && hasDeep(st);
     retBtn.hidden = !away; deepBtn.hidden = !canDeep; dock.hidden = !away && !canDeep;
     if (away) { const l = 'Back to tour · ' + st.label, el = retBtn.querySelector('.tour-return-lbl'); if (el.textContent !== l) el.textContent = l; }
+  }
+  function showTime(seconds) {
+    const display = fmt(seconds === duration ? duration : Math.floor(seconds)) + ' / ' + fmt(duration);
+    seekBar.value = String(seconds);
+    if (clockLabel.textContent !== display) {
+      clockLabel.textContent = display;
+      seekBar.setAttribute('aria-valuetext', display.replace(' / ', ' of '));
+    }
   }
   const detail = () => { const st = cur(); return { index: st.index, id: st.id, kind: st.kind, label: st.label, stop: st.kind === 'stop' ? st.stop : null, total: stops.length, status: S.status, reason: S.reason }; };
 
@@ -3190,13 +3476,13 @@ const JourneyTourEngine = (() => {
 
   /* ---- transport ---- */
   function beginSession() { tourSession = true; suspendStageLockOnScrollUp(); }
-  function enterStop(i, play) {
+  function enterStop(i, play, offset = 0, seek = false) {
     stopAudio(); cancelTween();
     const prev = S.index;
-    S.index = i; S.t = 0; S.clock = 0; S.resumeT = 0; S.waiting = false; S.token++;
+    S.index = i; S.t = S.clock = S.resumeT = offset; S.waiting = false; S.token++;
     S.status = play ? 'playing' : 'paused'; S.reason = play ? null : 'manual'; S.align = performance.now();
-    const st = cur(), via = play && !RM && i === prev + 1 && st.bridge ? bridgeById[st.bridge] : null;
-    progress(st, 0);
+    const st = cur(), via = play && !seek && !RM && i === prev + 1 && st.bridge ? bridgeById[st.bridge] : null;
+    progress(st, offset);
     if (via) {
       /* silent flight through the bridge: the clock holds, the previous caption stays, then the stop's clip starts */
       const tok = S.token; S.waiting = true;
@@ -3206,8 +3492,9 @@ const JourneyTourEngine = (() => {
       }, via);
       startTimer();
     } else {
-      caption(st, 0); scrollTween(targetY(st));
-      if (play) { startAudio(st, 0); startTimer(); } else stopTimer();
+      caption(st, offset);
+      if (seek) { window.scrollTo({top: targetY(st), behavior: 'instant'}); kick(); } else scrollTween(targetY(st));
+      if (play) { startAudio(st, offset); startTimer(); } else stopTimer();
     }
     applyMode(); emit('tour:stop', detail());
   }
@@ -3256,6 +3543,14 @@ const JourneyTourEngine = (() => {
       const near = S.status === 'finished' || Math.abs(targetY(stops[i]) - scrollY) < 80;
       goTo(clamp(i + (near ? d : 0), 0, stops.length - 1));
     } else goTo(clamp(S.index + d, 0, stops.length - 1));
+  }
+  function seekTo(seconds) {
+    if (!Number.isFinite(seconds)) return;
+    beginSession();
+    const time = clamp(seconds, 0, duration);
+    const st = stops.find(s => time < s.start + s.dur) || stops[stops.length - 1];
+    enterStop(st.index, S.status === 'playing' && time < duration, time - st.start, true);
+    if (time === duration) finish();
   }
   function goDeeper() {
     const st = cur();
@@ -3327,13 +3622,39 @@ const JourneyTourEngine = (() => {
 
   btn.addEventListener('click', () => { if (S.status === 'playing') pause('manual'); else play(); });
   muteBtn.addEventListener('click', () => setMuted(!S.muted));
+  $('#tourPrev').onclick = () => step(-1);
+  $('#tourNext').onclick = () => step(1);
+  $('#tourBack10').onclick = () => seekTo(elapsed() - 10);
+  $('#tourAhead10').onclick = () => seekTo(elapsed() + 10);
+  seekBar.oninput = () => { scrubbing = true; showTime(seekBar.valueAsNumber); };
+  seekBar.onchange = () => { scrubbing = false; seekTo(seekBar.valueAsNumber); };
+  seekBar.onblur = () => { scrubbing = false; ui(); };
+  speed.onchange = () => { rate = Number(speed.value); if (S.audio) S.audio.playbackRate = rate; };
+  cc.onclick = () => {
+    S.captions = !S.captions;
+    document.body.classList.toggle('tour-captions-off', !S.captions);
+    if (S.status === 'playing' || S.status === 'paused') caption(cur(), S.t);
+    ui();
+  };
+  controls.onclick = () => controls.setAttribute('aria-expanded', String(controls.getAttribute('aria-expanded') !== 'true'));
+  $('.studio-right').addEventListener('focusout', e => {
+    if (!e.currentTarget.contains(e.relatedTarget)) controls.setAttribute('aria-expanded', 'false');
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!e.target.closest?.('.studio-right')) controls.setAttribute('aria-expanded', 'false');
+  });
+  $('.studio-right').addEventListener('keydown', e => {
+    if (e.key === 'Escape' && controls.getAttribute('aria-expanded') === 'true') {
+      controls.setAttribute('aria-expanded', 'false'); controls.focus(); e.preventDefault();
+    }
+  });
   retBtn.addEventListener('click', () => play());
   deepBtn.addEventListener('click', () => goDeeper());
 
   const api = {
-    version: 1, rate,
+    version: 1, get rate() { return rate; },
     play, pause: () => pause('manual'), toggle: () => (S.status === 'playing' ? pause('manual') : play()),
-    goTo, next: () => step(1), prev: () => step(-1), goDeeper, backToTour: play,
+    goTo, seekTo, next: () => step(1), prev: () => step(-1), goDeeper, backToTour: play,
     mute: setMuted, toggleMute: () => setMuted(!S.muted),
     openStudio(all = true) { if (S.status === 'playing') pause('manual'); openDrawer(all); },
     get stops() { return stops.map(s => ({ index: s.index, id: s.id, kind: s.kind, label: s.label, stop: s.kind === 'stop' ? s.stop : null, dur: s.dur, deep: hasDeep(s), clip: s.clip?.id || null })); },
@@ -3341,7 +3662,7 @@ const JourneyTourEngine = (() => {
     get state() {
       const st = cur();
       return { status: S.status, reason: S.reason, index: S.index, id: st.id, kind: st.kind, label: st.label, stop: st.kind === 'stop' ? st.stop : null,
-        t: S.t, dur: st.dur, remaining: remaining(), total: TOTAL, muted: S.muted, rate, session: tourSession, away: S.status === 'paused' && S.reason !== 'manual' };
+        t: S.t, dur: st.dur, elapsed: elapsed(), duration, remaining: remaining(), total: TOTAL, muted: S.muted, captions: S.captions, rate, session: tourSession, away: S.status === 'paused' && S.reason !== 'manual' };
     }
   };
   ui();
@@ -3386,6 +3707,10 @@ window.JourneyTour = JourneyTourEngine;
     document.addEventListener('tour:stop', e => { if (e.detail?.id === 'outro') reveal(); });
   }
 }
+mountJourneyChecks();
+addEventListener('hashchange', openLinkedCheck);
+if (location.hash.startsWith('#check-')) addEventListener('load', openLinkedCheck, { once: true });
+
 window.__stageLock={get state(){return {active:stageLock.active,paused:stageLock.paused,id:stageLock.gate?.id||null,u:stageLock.u,scrollY:stageLock.scrollY,barrierY:activeBarrierY(),completed:[...completedGates]}},engage:id=>engageStageLock(STAGE_GATES.find(g=>g.id===id))};
 window.__journey={get state(){return {active,opened,pos,phase:currentJourneyPhase}},get bridges(){return allBridges.map(b=>({id:b.id,t:+b.t.toFixed(3),max:+(b.maxT||0).toFixed(3),top:Math.round(b.top),bottom:Math.round(b.bottom)}))},refresh:refreshHost,stagePool};
 window.__tokenJourney = { DBG, setRM, setMode, jumpShot, kick, layout: () => { needLayout = true; kick(); } };

@@ -139,6 +139,7 @@ async function verifyLearning(browser, base, artifacts) {
     console.log('journey 1440 downward scroll barrier until animation completion passed');
   } finally { await page.close(); }
   await verifyLabFeedback(browser, base);
+  await verifyJourneyChecks(browser, base, artifacts);
 }
 // Change feedback: one shared helper (MicroLabs.flash) pulses the dependent element in orange, then settles.
 async function verifyLabFeedback(browser, base) {
@@ -194,4 +195,45 @@ async function verifyLabFeedback(browser, base) {
     } finally { await page.close(); }
   }
 }
-module.exports = {verifyLearning, verifyLabFeedback};
+// The bridge token itself lands in each result socket. Keyboard selection also works through a direct link.
+async function verifyJourneyChecks(browser, base, artifacts) {
+  const checks = [['tokenization', 0], ['loss', 2], ['tool', 1], ['stream', 0]];
+  for (const [width, height, reducedMotion] of [[1440, 900, 'no-preference'], [390, 844, 'reduce']]) {
+    const page = await browser.newPage({viewport: {width, height}, reducedMotion});
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    try {
+      await page.route('https://fonts.googleapis.com/**', route => route.fulfill({contentType: 'text/css', body: ''}));
+      await page.goto(base);
+      await page.waitForFunction(() => window.__ready);
+      assert.equal(await page.locator('.journey-check:not([open])').count(), checks.length);
+      for (const [id, answer] of checks) {
+        await page.goto(base + '#check-' + id);
+        const check = page.locator('#check-' + id);
+        await check.locator('summary').waitFor({state: 'visible'});
+        await page.waitForFunction(id => document.getElementById('check-' + id).open, id);
+        const choice = check.getByRole('button').nth(answer);
+        await choice.press('Enter');
+        await page.waitForFunction(id => {
+          const check = document.getElementById('check-' + id);
+          const svg = check.querySelector('svg'), signal = svg.querySelector('.check-signal');
+          if (!check.classList.contains('check-result')) return false;
+          const end = signal.getPointAtLength(signal.getTotalLength()).matrixTransform(svg.getScreenCTM());
+          const {x, y} = document.getElementById('thread').getBoundingClientRect();
+          return Math.hypot(x - end.x, y - end.y) < 3;
+        }, id);
+        assert.match(await check.getByRole('status').textContent(), /^Correct\./);
+        assert.equal(await choice.getAttribute('aria-pressed'), 'true');
+        assert(await choice.evaluate(el => el === document.activeElement), 'answer retains keyboard focus');
+      }
+      const last = page.locator('#check-stream');
+      await last.getByRole('button').nth(1).press('Enter');
+      await page.waitForFunction(() => document.querySelector('#check-stream .check-feedback').textContent.startsWith('Try again.'));
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      await page.screenshot({path: path.join(artifacts, 'journey-check-' + width + '.png')});
+      assert.deepEqual(errors, []);
+      console.log('Journey checks at', width, reducedMotion, 'passed');
+    } finally { await page.close(); }
+  }
+}
+module.exports = {verifyLearning, verifyLabFeedback, verifyJourneyChecks};

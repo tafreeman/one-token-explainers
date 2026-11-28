@@ -348,29 +348,19 @@
     if (typeof document === 'undefined' || !anchorEl || !anchorEl.parentNode) return null;
     const currentPage = opts.currentPage || '';
     const getState = typeof opts.getState === 'function' ? opts.getState : () => ({});
-    const details = document.createElement('details');
+    // Journey ships a working static directory. The other editions keep a home link
+    // until their stage state is ready to enhance it into the same disclosure.
+    const existing = anchorEl.closest('details.suite-menu');
+    const details = existing || document.createElement('details');
     details.className = 'suite-menu';
-    const summary = document.createElement('summary');
-    summary.className = 'suite-menu-btn';
-    summary.title = 'Switch between all 6 views & 7 labs at this stage';
-    const lbl = document.createElement('span');
-    lbl.className = 'suite-menu-lbl';
-    lbl.textContent = 'Views';
-    const chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    chev.setAttribute('viewBox', '0 0 12 12');
-    chev.setAttribute('aria-hidden', 'true');
-    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    path.setAttribute('d', 'm2.5 4.5 3.5 3.5 3.5-3.5');
-    path.setAttribute('fill', 'none');
-    path.setAttribute('stroke', 'currentColor');
-    path.setAttribute('stroke-width', '1.5');
-    path.setAttribute('stroke-linecap', 'round');
-    path.setAttribute('stroke-linejoin', 'round');
-    chev.appendChild(path);
-    summary.append(lbl, chev);
+    const summary = existing ? anchorEl : document.createElement('summary');
+    if (!existing) summary.append(...anchorEl.childNodes);
+    summary.className = 'suite-home suite-menu-btn';
+    summary.setAttribute('aria-label', 'One Token navigation');
 
-    const panel = document.createElement('div');
+    const panel = document.createElement('nav');
     panel.className = 'suite-menu-panel';
+    panel.setAttribute('aria-label', 'One Token destinations');
     const syncNote = document.createElement('p');
     syncNote.className = 'suite-menu-sync';
     syncNote.textContent = 'Switch edition at this point';
@@ -381,10 +371,12 @@
     for (const key of EDITION_ORDER) {
       const ed = PAGES[key];
       const isCurrent = key === currentPage;
-      const item = document.createElement(isCurrent ? 'span' : 'a');
+      const journeyStart = isCurrent && key === 'story';
+      const item = document.createElement(isCurrent && !journeyStart ? 'span' : 'a');
       item.className = 'suite-menu-item';
       if (isCurrent) item.setAttribute('aria-current', 'page');
-      else item.href = editionHref(currentPage, key, {});
+      if (journeyStart) item.href = '#intro';
+      else if (!isCurrent) item.href = editionHref(currentPage, key, {});
       const top = document.createElement('span');
       top.className = 'suite-menu-top';
       const title = document.createElement('strong');
@@ -431,9 +423,18 @@
       labLinks.set(slug, a);
     }
     labsWrap.append(labsHd, labsList);
+    const check = document.createElement('a');
+    check.className = 'suite-menu-lab';
+    check.textContent = 'Knowledge checks';
+    check.href = (currentPage === 'story' ? '' : fileFrom(currentPage, 'story')) + '#check-tokenization';
+    labsList.prepend(check);
     panel.append(syncNote, list, labsWrap);
-    details.append(summary, panel);
-    anchorEl.after(details);
+    if (existing) {
+      details.querySelector('.suite-menu-panel').replaceWith(panel);
+    } else {
+      details.append(summary, panel);
+      anchorEl.replaceWith(details);
+    }
 
     function refresh() {
       const rm = new URLSearchParams(location.search).get('rm') === '1';
@@ -455,6 +456,9 @@
       panel.classList.toggle('align-right', rect.left > window.innerWidth * 0.55);
     }
     details.addEventListener('toggle', () => { if (details.open) refresh(); });
+    panel.addEventListener('click', e => {
+      if (e.target.closest('a') && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) details.open = false;
+    });
     summary.addEventListener('pointerdown', refresh);
     summary.addEventListener('focus', refresh);
     document.addEventListener('pointerdown', e => {

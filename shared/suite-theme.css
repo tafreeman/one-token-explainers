@@ -202,7 +202,7 @@ html.rm .suite-arrived {
   animation: none;
 }
 
-/* Universal 6-view suite switcher mounted across secondary explainers */
+/* The One Token mark opens the suite directory. */
 .suite-menu {
   position: relative;
   display: inline-block;
@@ -212,40 +212,24 @@ html.rm .suite-arrived {
   list-style: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
   min-height: 32px;
-  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
   border-radius: var(--r-control, 4px);
-  background: color-mix(in srgb, currentColor 6%, transparent);
-  color: inherit;
-  font-family: var(--mono, ui-monospace, monospace);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  text-transform: none;
-  white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background-color 150ms var(--suite-ease), border-color 150ms var(--suite-ease);
 }
 .suite-menu > summary.suite-menu-btn::-webkit-details-marker {
   display: none;
 }
-.suite-menu > summary.suite-menu-btn svg {
-  width: 11px;
-  height: 11px;
-  flex: none;
-  transition: transform 160ms var(--suite-ease);
+.suite-menu-btn::after, .brand[popovertarget]::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1px) rotate(45deg);
 }
-.suite-menu[open] > summary.suite-menu-btn svg {
-  transform: rotate(180deg);
-}
-.suite-menu > summary.suite-menu-btn:hover,
-.suite-menu > summary.suite-menu-btn:focus-visible {
-  background: color-mix(in srgb, currentColor 13%, transparent);
-  border-color: currentColor;
+.suite-menu[open] > summary.suite-menu-btn::after, body:has(#views-panel:popover-open) .brand[popovertarget]::after {
+  transform: translateY(2px) rotate(225deg);
 }
 .suite-menu-panel {
   position: absolute;
@@ -254,7 +238,9 @@ html.rm .suite-arrived {
   z-index: 90;
   width: min(300px, calc(100vw - 24px));
   max-height: min(76svh, 520px);
+  box-sizing: border-box;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px;
   border-radius: 6px;
   background: #F8F7F2;
@@ -590,8 +576,6 @@ html.rm .spine-slot-launch {
   .suite-menu > summary.suite-menu-btn {
     min-height: 44px;
     min-width: 44px;
-    padding: 6px 10px;
-    font-size: 12px;
   }
   .spine-slot-launch {
     min-height: 44px;

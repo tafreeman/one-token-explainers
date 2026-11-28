@@ -76,7 +76,8 @@
     max-height: calc(100dvh - max(4.5rem, 50dvh - 22rem) - 1.5rem);
   }
 }
-.vector-sections { display: grid; gap: .8rem; margin-top: .4rem; }
+.vector-sections { display: grid; gap: .8rem; margin-top: .4rem; min-width: 0; }
+.vector-sections section { min-width: 0; }
 .vector-sections section + section { border-top: 1px solid var(--rule); padding-top: .75rem; }
 .vector-sections h4 { margin: 0; font: 600 .98rem/1.4 var(--display); }
 .vector-sections svg { max-width: 22rem; margin: .55rem auto; }
@@ -104,6 +105,12 @@
 .act-strip .act-pos { fill: var(--matrix); }
 .act-strip .act-neg { fill: var(--coordinate); }
 .act-strip .act-lbl { font-size: 11px; opacity: .82; }
+.lens-source { margin: .45rem 0 .5rem; }
+.lens-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: .25rem 0; font: .78rem var(--mono); max-width: 100%; min-width: 0; }
+.lens-pick select { font: inherit; color: inherit; background: color-mix(in srgb, currentColor 4%, transparent); border: 1px solid var(--rule); border-radius: 4px; padding: .25rem .4rem; max-width: 100%; min-width: 0; flex: 1 1 12rem; box-sizing: border-box; }
+.norm-strip { max-width: 22rem; margin: .55rem auto .35rem; }
+.norm-strip .norm-line { stroke: var(--matrix); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.norm-strip .norm-dot { fill: var(--ml-orange, #E5672F); stroke: var(--ml-orange-ink, #1B1209); stroke-width: 1; }
 .steer-svg { max-width: 23rem; margin: .5rem auto .55rem; }
 .steer-cols text { font-size: 11px; opacity: .82; }
 .steer-svg [data-edge] { stroke: var(--matrix); transition: opacity .16s ease, stroke-width .16s ease; }

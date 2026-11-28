@@ -378,8 +378,77 @@
     input.addEventListener('input', update); update();
   }
 
+  // Measured causal attention arcs from shared/real-traces.js (schema v2), beside the 2D toy matrix.
+  function realAttention(box, sim, T) {
+    const st = {p: 0, l: T.layers.length - 1, mode: 'mean'};
+    const src = setA(el('div', undefined, 'ml-presets ml-source'), {role: 'group', 'aria-label': 'Attention data'});
+    const bSim = btn('Simulated · 2D toy', undefined, true);
+    const bReal = btn('Real trace · ' + T.modelId.split('/').pop(), undefined, false);
+    const real = el('div', undefined, 'ml-real');
+    real.hidden = true; src.append(bSim, bReal); box.append(src, sim, real);
+    const show = on => {
+      sim.hidden = on; real.hidden = !on;
+      bSim.setAttribute('aria-pressed', String(!on)); bReal.setAttribute('aria-pressed', String(on));
+      if (on) paint();
+    };
+    bSim.onclick = () => show(false); bReal.onclick = () => show(true);
+    const pick = (label, items, key) => {
+      const s = el('select'), l = el('label', label + ' ', 'ml-pick');
+      items.forEach((x, i) => { const o = el('option', x); o.value = String(i); s.append(o); });
+      s.value = String(st[key]);
+      s.onchange = () => { st[key] = Number(s.value); paint(); };
+      l.append(s); real.append(l);
+    };
+    pick('Prompt', T.prompts.map(p => p.text), 'p');
+    pick('Layer', T.layers.map(n => (n + 1) + ' of ' + T.numLayers), 'l');
+    const modeRow = setA(el('div', undefined, 'ml-presets'), {role: 'group', 'aria-label': 'Attention head view'});
+    const bMean = btn('Mean across heads', undefined, true);
+    const bPeak = btn('Peak head', undefined, false);
+    bMean.onclick = () => { st.mode = 'mean'; paint(); };
+    bPeak.onclick = () => { st.mode = 'peak'; paint(); };
+    modeRow.append(bMean, bPeak); real.append(modeRow);
+    const fig = graphic(real, '0 0 296 112', 'Measured causal attention arcs from the tracked token to earlier tokens');
+    const info = readout();
+    real.append(info);
+    note(real, 'Measured, not simulated: ' + T.modelId + ' @ ' + T.revision.slice(0, 7) + ', extracted ' + T.extractedAt +
+      '. Causal attention weights for the tracked token (re-normalized across visible tokens; BOS sink share noted above).').classList.add('ml-prov');
+    function paint() {
+      const p = T.prompts[st.p], rec = p.attn[st.l];
+      const weights = st.mode === 'peak' ? rec.peak : rec.mean;
+      bMean.setAttribute('aria-pressed', String(st.mode === 'mean'));
+      bPeak.setAttribute('aria-pressed', String(st.mode === 'peak'));
+      bPeak.textContent = 'Peak head (H' + rec.peakHead + ')';
+      fig.replaceChildren();
+      const vis = p.tokens.slice(0, p.focus + 1), n = vis.length;
+      const step = n > 1 ? 248 / (n - 1) : 0;
+      const xs = vis.map((_, i) => 24 + i * step);
+      const qx = xs[n - 1];
+      weights.forEach((w, i) => {
+        const kx = xs[i], span = Math.max(18, qx - kx), lift = Math.min(72, 16 + span * 0.28);
+        const d = i === n - 1
+          ? `M${qx - 6} 78 C${qx - 18} 48 ${qx + 18} 48 ${qx + 6} 78`
+          : `M${qx} 78 Q${((qx + kx) / 2).toFixed(1)} ${(78 - lift).toFixed(1)} ${kx} 78`;
+        svg('path', {d, fill: 'none', class: w >= 0.25 ? 'ml-sel-line' : 'ml-curve', 'stroke-width': (0.8 + 4.2 * w).toFixed(2), opacity: (0.18 + 0.82 * w).toFixed(2)}, fig);
+      });
+      vis.forEach((tok, i) => {
+        const isFocus = i === n - 1;
+        svg('circle', {cx: xs[i], cy: 82, r: isFocus ? 5 : 3.5, class: isFocus ? 'ml-sel' : 'ml-active'}, fig);
+        svg('text', {x: xs[i], y: 98, 'text-anchor': 'middle', class: isFocus ? 'ml-on-sel' : ''}, fig, tok.replace(/^ /, '␣').slice(0, 6));
+        svg('text', {x: xs[i], y: 110, 'text-anchor': 'middle'}, fig, Math.round(weights[i] * 100) + '%');
+      });
+      const topIdx = weights.indexOf(Math.max(...weights));
+      info.textContent = 'Query “' + p.tokens[p.focus].replace(/^ /, '␣') + '” at L' + (T.layers[st.l] + 1) +
+        ' (' + (st.mode === 'peak' ? 'H' + rec.peakHead : 'mean') + ') · strongest visible key: “' +
+        vis[topIdx].replace(/^ /, '␣') + '” (' + (weights[topIdx] * 100).toFixed(1) + '%) · BOS sink ' + (rec.bos * 100).toFixed(1) + '%';
+    }
+  }
+
   function attentionLab(box) {
-    const weights = attention(), fig = graphic(box, '0 0 294 148', 'Causal attention weights by query row and key column');
+    const traces = typeof window !== 'undefined' && (window.RealTokenTraces || window.RealMoETraces);
+    const hasRealAttn = Boolean(traces?.prompts?.some(p => Array.isArray(p.attn) && p.attn.length));
+    const sim = hasRealAttn ? el('div') : box;
+    if (hasRealAttn) realAttention(box, sim, traces);
+    const weights = attention(), fig = graphic(sim, '0 0 294 148', 'Causal attention weights by query row and key column');
     const info = el('div', '', 'ml-readout'), controls = el('div', undefined, 'ml-tokens'), rows = [], btns = [], chips = [];
     const ring = svg('rect', {x: 39, width: 250, height: 29, rx: 4, class: 'ml-ring'}, fig);
     function select(i) {
@@ -402,9 +471,9 @@
         svg('text', {x: x + 28, y: y + 18, 'text-anchor': 'middle'}, row, j > i ? '×' : w.toFixed(2));
       });
     });
-    box.append(controls, info);
-    eq(box, ['softmax(', ['q', 'q', 'The query asks which earlier tokens matter.'], ' · ', ['keys', 'Kᵀ', 'Each column scores the query against one key.'], ' / √d + ', ['mask', 'mask', 'Future positions receive zero probability.'], ')']);
-    note(box, 'Four illustrative 2D query/key vectors. Choose a token to inspect its row.');
+    sim.append(controls, info);
+    eq(sim, ['softmax(', ['q', 'q', 'The query asks which earlier tokens matter.'], ' · ', ['keys', 'Kᵀ', 'Each column scores the query against one key.'], ' / √d + ', ['mask', 'mask', 'Future positions receive zero probability.'], ')']);
+    note(sim, 'Four illustrative 2D query/key vectors. Choose a token to inspect its row.');
     fig.append(ring); // draw the orange ring above the cells
     select(2);
   }

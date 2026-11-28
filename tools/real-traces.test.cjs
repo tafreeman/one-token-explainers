@@ -9,7 +9,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const file = path.join(__dirname, '..', 'shared', 'real-traces.js');
-const MAX_BYTES = 25000;
+const MAX_BYTES = 60000;
 const PROMPTS = ['The cat sat on the mat', 'The Eiffel Tower is in Paris.', "What's the weather in Paris?", 'def fib(n): return n'];
 
 function load() {
@@ -93,4 +93,33 @@ test('per-layer load counts every token assignment exactly once', () => {
     for (const p of T.prompts) for (const r of p.routes) for (const e of r[li].e) tally[e] += 1;
     assert.deepEqual([...counts], tally, `layer ${T.layers[li]} load matches routes`);
   });
+});
+
+test('schema v2 full-lifecycle traces (norms, causal attention, logit lens) obey mathematical bounds when present', () => {
+  const T = load();
+  if ((T.schemaVersion || 1) < 2) return;
+  assert.ok(Array.isArray(T.lensLayers) && T.lensLayers.length > 0, 'lensLayers present');
+  assert.deepEqual([...T.lensLayers].sort((a, b) => a - b), [...T.lensLayers], 'lensLayers ascending');
+  for (const p of T.prompts) {
+    assert.ok(Number.isInteger(p.focus) && p.focus >= 0 && p.focus < p.tokens.length, p.text + ' focus');
+    assert.equal(p.norms.length, T.numLayers, p.text + ' norms length');
+    assert.ok(p.norms.every(v => Number.isFinite(v) && v > 0), p.text + ' positive norms');
+    assert.equal(p.attn.length, T.layers.length, p.text + ' attn layers');
+    for (const a of p.attn) {
+      assert.equal(a.mean.length, p.focus + 1, p.text + ' causal mean len');
+      assert.equal(a.peak.length, p.focus + 1, p.text + ' causal peak len');
+      assert.ok(Math.abs(a.mean.reduce((s, w) => s + w, 0) - 1) <= 1e-3, p.text + ' mean sum');
+      assert.ok(Math.abs(a.peak.reduce((s, w) => s + w, 0) - 1) <= 1e-3, p.text + ' peak sum');
+      assert.ok(Number.isInteger(a.peakHead) && a.peakHead >= 0, p.text + ' peakHead');
+      assert.ok(a.bos >= 0 && a.bos <= 1, p.text + ' bos mass');
+    }
+    assert.equal(p.lens.length, T.lensLayers.length, p.text + ' lens layers');
+    for (const l of p.lens) {
+      assert.equal(l.top.length, 3, p.text + ' top-3 lens');
+      const probs = l.top.map(([, prob]) => prob);
+      assert.ok(probs.every((v, i) => v >= 0 && v <= 1 && (i === 0 || v <= probs[i - 1] + 1e-9)), p.text + ' descending');
+      assert.ok(probs.reduce((s, v) => s + v, 0) <= 1.001, p.text + ' top-3 sum <= 1');
+      assert.ok(l.h >= 0, p.text + ' entropy >= 0');
+    }
+  }
 });
