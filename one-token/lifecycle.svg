@@ -41,7 +41,7 @@
     <text class="sample" x="5" y="2">␣Paris</text>
   </g>
   <text class="label" x="80" y="102">Corpus &amp; BPE</text>
-  <text class="sub" x="80" y="113">ID 12842</text>
+  <text class="sub" x="80" y="113">ID 11111</text>
 
   <!-- 2. Train 61-layer Tower -->
   <g transform="translate(220 60)">

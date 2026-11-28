@@ -46,7 +46,7 @@
     document.body.dataset.view = state.view;
     articles.forEach((el, idx) => el?.toggleAttribute('data-active', !state.opening && !state.overview && idx === state.index));
     get('token-form').textContent = form;
-    get('token-id').textContent = (isArgument ? 'ID 9021' : 'ID 12842') + ' · illustrative';
+    get('token-id').textContent = (isArgument ? 'ID 51119' : 'ID 11111') + ' · DeepSeek‑V4';
     $('.space-mark').style.visibility = isArgument ? 'hidden' : '';
     const stageVisual = ({
       1: ['#st-doc', 'token'], 2: ['#st-chip', 'token'], 3: ['#st-train', 'fault'],

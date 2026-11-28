@@ -94,7 +94,14 @@ check('Landing Observatory footer link opens interactive standalone view (no emb
   landing.includes('shared/obs-core.html?realm=MODEL') && !/obs-core\.html\?embed=1/.test(landing));
 check('Swiss has 7 quiet concept bridge links and stays free of micro-labs',
   (src.swiss.match(/class="concept-bridge"/g) || []).length === 7 && !src.swiss.includes('micro-labs'));
-check('Beamline aligns token ID to 12842', src.beamline.includes('>12842<'));
+// " Paris" is DeepSeek-V4-Pro's real token 11111, the ID the BPE lab encodes (tools/bpe-golden.json).
+// The lessons once showed an illustrative 12842; it must not come back beside the lab's real ID.
+const parisGolden = JSON.parse(read('tools/bpe-golden.json')).cases.find(c => c.text === ' Paris');
+const parisSources = [...Object.values(src), ...['reader.js', 'glossary.js', 'scene-diagram.js', 'stops-manifest.js',
+  'learning-panels.js', 'lifecycle.svg'].map(f => read('one-token/' + f))];
+check('Lesson pages show the real " Paris" ID 11111 that the BPE lab encodes, never the old 12842',
+  parisGolden?.ids.join() === '11111' && src.beamline.includes('>11111<') && src.swiss.includes('E[11111]') &&
+  parisSources.every(s => !/12842/.test(s)));
 check('3-bound roofline states per-GPU NVLink scope and marks EP model illustrative',
   /NVLink 5 900 GB\/s unidirectional \(1\.8 TB\/s bidirectional\) per GPU/.test(microLabsSrc) &&
   /illustrative top-6 BF16 dispatch\/combine/.test(microLabsSrc));

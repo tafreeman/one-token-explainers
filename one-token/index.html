@@ -105,7 +105,7 @@
   <figure id="figure" aria-labelledby="figure-name">
     <header class="figure-head">
       <div class="specimen" aria-label="Paris with a leading space"><span class="space-mark" aria-hidden="true"></span><span id="glyph">Paris</span></div>
-      <div class="form-meta"><svg class="state-glyph" aria-hidden="true" viewBox="0 0 28 18"><use id="state-icon" href="#st-doc"/></svg><div class="form-readout"><span id="token-form">Word in a document</span><span id="token-id">ID 12842 · illustrative</span></div></div>
+      <div class="form-meta"><svg class="state-glyph" aria-hidden="true" viewBox="0 0 28 18"><use id="state-icon" href="#st-doc"/></svg><div class="form-readout"><span id="token-form">Word in a document</span><span id="token-id">ID 11111 · DeepSeek‑V4</span></div></div>
     </header>
     <div id="viewport" data-render="fallback">
       <canvas id="scene" aria-hidden="true"></canvas>
@@ -153,7 +153,7 @@
         <a class="primary" id="follow" href="#s-1">Start scrolling cards <svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-down"/></svg></a>
         <button type="button" class="depth-inline interactive" id="depth-inline">Switch to Basic mode</button>
       </div>
-      <p class="credits"><b>Claude Fable 5.2</b> for the public API. <b>DeepSeek‑V4‑Pro</b> for representative internals. The token ID and weather example are illustrative. <a href="#sources">Sources</a></p>
+      <p class="credits"><b>Claude Fable 5.2</b> for the public API. <b>DeepSeek‑V4‑Pro</b> for representative internals. Token IDs come from DeepSeek‑V4‑Pro’s tokenizer; the weather example is illustrative. <a href="#sources">Sources</a></p>
     </header>
     <!-- 01 CORPUS -->
     <section class="station" id="s-1" data-i="0" aria-labelledby="h-1">
@@ -203,11 +203,11 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
         <div class="depth-sheet">
       <article class="step" id="step-2.1" data-step="2.1">
         <h3><span class="sn">2.1</span>Byte-pair encoding</h3>
-        <p>When training a byte-level BPE tokenizer, frequent adjacent byte sequences are merged to build a vocabulary. Encoding new text applies those learned merge rules. Common words can form one piece with a leading space; this example treats “&nbsp;Paris” as one token. Its segmentation and ID are illustrative.</p>
+        <p>When training a byte-level BPE tokenizer, frequent adjacent byte sequences are merged to build a vocabulary. Encoding new text applies those learned merge rules. Common words can form one piece with a leading space; DeepSeek‑V4‑Pro’s tokenizer makes “&nbsp;Paris” one token, ID 11111.</p>
         <p class="concept-bridge-row"><a class="concept-bridge try-it" data-inspect="tokenization" href="../journey-tour/index.html#concept=tokenization" aria-label="Try it → Tokenizer, with labs and a 3D cutaway">Try it → Tokenizer</a></p>
         <div class="technical-detail">
           <pre class="eq"><code>ids = tokenizer.encode("is in Paris.")
-# [382, 304, 12842, 13]   illustrative IDs</code></pre>
+# [278, 295, 11111, 16]   DeepSeek‑V4‑Pro IDs</code></pre>
           <dl class="spec">
           <div><dt>Algorithm</dt><dd>Byte-level BPE</dd><dd class="src">Sennrich et al., 2016; Radford et al., 2019</dd></div>
         </dl>
@@ -457,7 +457,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
         <h3><span class="sn">7.1</span>Look up a vector</h3>
         <p>The ID selects one row of the embedding table: a lookup, not a multiplication. Out comes a vector of 7,168 numbers, the start of the residual stream.</p>
         <div class="technical-detail">
-          <pre class="eq"><code>h = E[12842]        # float[7168]</code></pre>
+          <pre class="eq"><code>h = E[11111]        # float[7168]</code></pre>
           <dl class="spec">
           <div><dt>Hidden size</dt><dd>7,168<span class="rep">*</span></dd><dd class="src">DeepSeek‑V4‑Pro config</dd></div>
           <div><dt>Embedding table</dt><dd>129,280 × 7,168<span class="rep">*</span></dd><dd class="src">DeepSeek‑V4‑Pro config</dd></div>
