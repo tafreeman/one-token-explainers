@@ -21,10 +21,12 @@ const ready = page => page.waitForFunction(() => document.querySelector('#viewpo
 const LABEL_OVERLAYS = '#spoken-caption, .figure-head, .figure-note, figcaption .camera, #explain, #fallback-status';
 // With a stepId, only a settled frame that actually drew that stop counts. A frame already in
 // flight when the page changed step is otherwise accepted, and records the previous shot.
-const cameraSettled = (page, afterFrames = -1, stepId = null) => page.waitForFunction(([frames, id]) => {
+// A camera preset works the same way: a glide frame queued before the select's change event
+// would otherwise be accepted as the new preset's settled shot.
+const cameraSettled = (page, afterFrames = -1, stepId = null, camera = null) => page.waitForFunction(([frames, id, cam]) => {
   const stats = window.OneToken.scene.stats();
-  return stats.frames > frames && stats.moving === false && (!id || stats.step === id);
-}, [afterFrames, stepId], {timeout});
+  return stats.frames > frames && stats.moving === false && (!id || stats.step === id) && (!cam || stats.camera === cam);
+}, [afterFrames, stepId, camera], {timeout});
 
 function collectErrors(page) {
   const errors = [];
@@ -645,7 +647,7 @@ async function cameraNavigation(browser, url) {
         for (const preset of ['close', 'overhead', 'director']) {
           const before = (await stat(page)).frames;
           await page.locator('#camera').selectOption(preset);
-          await cameraSettled(page, before);
+          await cameraSettled(page, before, '7.2', preset);
           const pose = (await stat(page)).cameraPose;
           if (poses.has(preset)) assert.deepEqual(pose, poses.get(preset), label + ' Director restores canonical shot');
           else poses.set(preset, pose);

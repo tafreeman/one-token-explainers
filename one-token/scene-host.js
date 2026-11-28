@@ -24,7 +24,7 @@
     let quality = 1, qualityTier = 'high', appliedSpatialQuality = null, primePending = null;
     let frames = 0, calls = 0, raf = 0, width = 0, height = 0, pixelRatio = 0;
     const spatialFrameCosts = [];
-    let revision = null, signature, renderedView, renderedStep;
+    let revision = null, signature, renderedView, renderedStep, renderedCamera;
     let lastFrame = null, lastCameraPose = null;
     let lost = false, suspended = false, failed = false;
 
@@ -386,6 +386,7 @@
       }
       renderedView = view;
       renderedStep = state.stepId;
+      renderedCamera = state.camera;
       // The scene owns convergence; no timed final snap interrupts a camera flight.
       if (moving && !reduced.matches) schedule();
     }
@@ -441,8 +442,9 @@
       stats() {
         const sorted = spatialFrameCosts.slice().sort((a, b) => a - b);
         const p95FrameMs = sorted.length ? sorted[Math.ceil(.95 * sorted.length) - 1] : 0;
-        // step/view name what the last frame actually drew, which can trail the page's step.
-        return { frames, calls, revision, lost, suspended, moving, step: renderedStep ?? null, view: renderedView ?? null, frame: lastFrame,
+        // step/view/camera name what the last frame actually drew, which can trail the page's state.
+        return { frames, calls, revision, lost, suspended, moving, step: renderedStep ?? null, view: renderedView ?? null,
+          camera: renderedCamera ?? null, frame: lastFrame,
           qualityTier, pixelRatio, p95FrameMs, cameraPose: lastCameraPose, triangles: renderer?.info.render.triangles ?? 0,
           buffer: renderer ? [canvas.width, canvas.height] : [0, 0] };
       }

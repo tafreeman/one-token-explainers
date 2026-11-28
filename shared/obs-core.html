@@ -6188,7 +6188,9 @@ let gantryShell=null;
         panels.forEach(([el], i) => { if (!next[i]) el.inert = false; });
         panels.forEach(([el, , fallback], i) => {
           if (!next[i] || el.inert) return;
-          if (el.contains(document.activeElement)) fallback()?.focus({preventScroll: true});
+          // Only rescue focus the reader actually has: focus() in an unfocused embed pulls the
+          // parent's focus into the iframe, e.g. right after the drawer restored its opener.
+          if (document.hasFocus() && el.contains(document.activeElement)) fallback()?.focus({preventScroll: true});
           el.inert = true;
         });
       }
