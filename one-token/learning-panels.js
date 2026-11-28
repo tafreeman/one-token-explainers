@@ -433,7 +433,7 @@
   /* ---------- Swiss / Beamline Stage Companion Graphic ---------- */
   const STAGE_META = [
     ['UTF-8 text', 'MinHash + mix → clean stream', 'TRAINING · DATA'],
-    ['ID 12842*', 'BPE merge → 129,280-row table', 'TRAINING · TOKENS'],
+    ['ID 11111*', 'BPE merge → 129,280-row table', 'TRAINING · TOKENS'],
     ['−ln p(target)', 'forward ↑ · loss · gradients ↓ Δθ', 'PRETRAIN · Δθ'],
     ['group attempt', 'SFT + GRPO + KL anchor → tuned θ', 'POST-TRAIN · Δθ'],
     ['checkpoint θ*', 'evals + red-team + classifiers → freeze', 'RELEASE · SEAL'],

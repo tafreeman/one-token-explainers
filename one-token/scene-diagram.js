@@ -197,7 +197,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     const cOf=t=>lin(t,0.03,0.35)*1.22;
     const cg=bg(0.3,0.3,0.3),VM=[];for(let c=0;c<28;c++) for(let r=0;r<9;r++) VM.push(mT(-1.8+c*0.42,2.4+r*0.42,-4.6));
     const wall=instFill(cg,VM),wallE=mergedEdges(cg,VM,MAT.ghost);G.add(wall,wallE);
-    // Architectural vocabulary matrix frame + coordinate crosshair on ID 12842
+    // Architectural vocabulary matrix frame + coordinate crosshair on ID 11111
     G.add(at(box(12.1,4.05,0.12,null,MAT.edge),3.87,4.08,-4.66));
     const cell=V(-1.8+17*0.42,2.4+5*0.42,-4.6),cellB=at(box(0.38,0.38,0.38,MAT.ink),cell.x,cell.y,cell.z);G.add(cellB);
     const xhair=segs([V(-2.15,cell.y,-4.42),V(9.9,cell.y,-4.42),V(cell.x,2.08,-4.42),V(cell.x,6.08,-4.42)],MAT.ghostDash);G.add(xhair);
@@ -214,7 +214,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       labels:[
         ['byte-level BPE',V(BX,3.7,0),0.04,0.36],
         ['vocabulary · 129,280 tokens*',V(-1.8,6.4,-4.6),0.36,0.68],
-        ['ID 12842 (illustrative)',cell.clone().add(V(0.3,0.1,0)),0.42,0.68],
+        ['ID 11111 (DeepSeek-V4)',cell.clone().add(V(0.3,0.1,0)),0.42,0.68],
         ['image → patches → vectors',V(IX+2.2,2.4,IZ),0.68,0.98],
         ...[0,1,2,3,4,6].map(i=>[WORDS[i],t=>{const p=C.piece(i,cOf(t));return p?p.add(V(0,0.8+(i%2)*0.32,0)):V(-99,-99,0);},0.18,0.66])
       ]
@@ -514,7 +514,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       cams:[{t:0,c:cam(-11,0,-5.6,3.4,T.top+0.4,3.4,-30,18)},{t:0.23,c:cam(-13,yA-1.6,-0.8,5.4,yA+3.4,3.8,-26,24)},{t:0.434,c:cam(-5.6,yM-0.6,-5.6,5.6,yM+2.0,5.6,-30,34)},{t:0.622,c:cam(-3.4,0,-3.4,3.4,T.top+1,3.4,-30,16)},{t:0.81,c:cam(-4.6,T.top-4,-2.6,4.6,T.top+4.3,2.6,-28,16)}],
       labels:[
         ['embedding table · 129,280 × 7,168*',V(EX,6.6,EZ),0,0.22],
-        ['E[12842] → float[7,168]',V(-3.6,4.3,-1.2),0.06,0.23],
+        ['E[11111] → float[7,168]',V(-3.6,4.3,-1.2),0.06,0.23],
         [()=>KV_MODE==='dense'?'dense: attend stored history':'CSA: selected + recent KV',V(-9.6,yA-1.0,AZ),0.24,0.43],
         ['RMSNorm + RoPE, then attention',V(0.6,yA+1.9,0),0.24,0.43],
         ['router · top-6 of 384* (layer 18)',V(0.8,yM+1.4,0),0.434,0.62],

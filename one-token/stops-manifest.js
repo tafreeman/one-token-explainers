@@ -6,7 +6,7 @@
 
   const stages = [
     { name: 'Corpus', tokenForm: 'word in a document', glyphAxes: [151, 220] },
-    { name: 'Tokens', tokenForm: 'token · ID 12842', glyphAxes: [56, 520] },
+    { name: 'Tokens', tokenForm: 'token · ID 11111', glyphAxes: [56, 520] },
     { name: 'Pretrain', tokenForm: 'training target', glyphAxes: [100, 900] },
     { name: 'Post-train', tokenForm: 'part of a graded attempt', glyphAxes: [118, 700] },
     { name: 'Release', tokenForm: 'frozen into the weights', glyphAxes: [100, 620] },
