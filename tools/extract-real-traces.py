@@ -228,8 +228,14 @@ def resolve_focus_index(text: str, tokens: list[str]) -> int:
         for i, tok in enumerate(tokens):
             if tok == wanted:
                 return i
+        stripped = wanted.strip()
         for i, tok in enumerate(tokens):
-            if wanted.strip() and tok.strip() == wanted.strip():
+            if stripped and tok.strip() == stripped:
+                return i
+        # If a tokenizer splits the tracked word (e.g., " Paris" -> " Par" + "is"), track its leading piece.
+        for i, tok in enumerate(tokens):
+            piece = tok.strip()
+            if len(piece) >= 3 and stripped.startswith(piece):
                 return i
     return max(0, len(tokens) - 1)
 
