@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="../journey-story/component-math.css"><link rel="stylesheet" href="./learning-panels.css">
 <link rel="stylesheet" href="./reader.css"><link rel="stylesheet" href="./inspector.css">
 <script src="../shared/theme-tokens.js"></script>
-</head><body id="top" data-mode="read" data-depth="deep">
+</head><body id="top" data-mode="read" data-depth="basic">
 <a class="skip" href="#lesson">Skip to lesson</a>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
 <symbol id="i-cube" viewBox="0 0 20 20"><path d="m3 6 7-4 7 4v8l-7 4-7-4z M3 6l7 4 7-4 M10 10v8"/></symbol>
@@ -41,7 +41,7 @@
 </defs></svg>
 <header class="mast suite-bar-slot">
   <div class="mast-lead">
-    <button type="button" id="views-btn" class="brand" popovertarget="views-panel" aria-label="One Token navigation"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-cube"/></svg><span class="brand-name">One Token</span></button>
+    <a href="../index.html" class="suite-home brand" aria-label="One Token navigation"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-cube"/></svg><span class="brand-name">One Token</span></a>
     <span class="suite-edition">Reader</span>
   </div>
   <div class="view-switch interactive" role="group" aria-label="Figure view: overview diagram, then 3D model">
@@ -49,7 +49,7 @@
     <button type="button" data-view="spatial" aria-pressed="false" title="3D model"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-spatial"/></svg>Spatial</button>
   </div>
   <nav aria-label="Reader tools">
-    <button type="button" class="interactive" id="depth-btn" aria-pressed="true" aria-label="Toggle technical depth: Basic or Deep" title="Basic: plain cards · Deep: equations &amp; specs"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-layers"/></svg><span>Deep</span></button>
+    <button type="button" class="interactive" id="depth-btn" aria-pressed="false" aria-label="Toggle technical depth: Basic or Deep" title="Basic: plain cards · Deep: equations &amp; specs"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-layers"/></svg><span>Basic</span></button>
     <button type="button" class="interactive" id="present" aria-pressed="false" aria-label="Present"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-present"/></svg><span>Present</span></button>
     <button type="button" class="interactive" popovertarget="audio-panel" id="narrate" aria-label="Narrate"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-audio"/></svg><span>Narrate</span><span class="narr-live" hidden aria-hidden="true"></span></button>
     <a href="#sources" aria-label="Sources"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-book"/></svg><span>Sources</span></a>
@@ -70,28 +70,6 @@
   <div class="audio-controls"><button id="play-audio" class="primary" type="button">Play narration</button><output id="audio-time">0:00 / 9:41</output></div>
   <p id="audio-status" role="status" hidden></p>
   <nav class="audio-full audio-chapters" aria-label="Narration chapters, one per stage"><h3>Jump to a stage</h3><ol id="chapters"></ol></nav>
-</section>
-<section popover id="views-panel" aria-labelledby="views-heading">
-  <div class="audio-head">
-    <h2 id="views-heading">One Token</h2>
-    <button type="button" class="audio-icon" popovertarget="views-panel" popovertargetaction="hide" aria-label="Close labs and archive views" title="Close"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-close"/></svg></button>
-  </div>
-  <div class="views-labs views-labs-first interactive">
-    <h3>Hands-on labs</h3>
-    <div class="views-lab-list" id="views-labs"><a class="views-lab-btn" href="../index.html#check-tokenization">Knowledge checks</a></div>
-  </div>
-  <div class="views-archive">
-    <h3>Views</h3>
-    <p class="views-sync" id="views-sync">Switch format without losing your place</p>
-    <nav class="views-editions" aria-label="Six explainer editions">
-      <a class="views-card" data-edition="story" href="../index.html"><strong>Journey (Central Hub)</strong><span>6 chapters + 3D cutaways</span></a>
-      <span class="views-card" aria-current="page"><strong>12-Stage Reader<em>Current</em></strong><span>Unified 2D + 3D + labs</span></span>
-      <a class="views-card" data-edition="swiss" href="../end-to-end-swiss/index.html"><strong>Swiss</strong><span>Editorial 12-stage poster</span></a>
-      <a class="views-card" data-edition="beamline" href="../end-to-end-beamline/index.html"><strong>Beamline</strong><span>3D rail · Watch &amp; Study</span></a>
-      <a class="views-card" data-edition="tour" href="../journey-tour/index.html"><strong>Guided Tour</strong><span>30 stops + catalog</span></a>
-      <a class="views-card" data-edition="obs" href="../shared/obs-core.html?realm=MODEL"><strong>3D Observatory</strong><span>31-assembly studio</span></a>
-    </nav>
-  </div>
 </section>
 <section popover id="steps-panel" aria-labelledby="steps-heading">
   <div class="audio-head">
@@ -150,7 +128,7 @@
       </div>
       <div class="opening-actions">
         <a class="primary" id="follow" href="#s-1">Start scrolling cards <svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><use href="#i-down"/></svg></a>
-        <button type="button" class="depth-inline interactive" id="depth-inline">Switch to Basic mode</button>
+        <button type="button" class="depth-inline interactive" id="depth-inline">Switch to Deep mode</button>
       </div>
       <p class="credits"><b>Claude Fable 5.2</b> for the public API. <b>DeepSeek‑V4‑Pro</b> for representative internals. Token IDs come from DeepSeek‑V4‑Pro’s tokenizer; the weather example is illustrative. <a href="#sources">Sources</a></p>
     </header>

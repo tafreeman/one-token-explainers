@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How AI Writes One Word</title>
+<meta name="description" content="Ask about the weather in Paris. In four minutes, try five small experiments that show how a writing assistant puts together a reply.">
+<meta property="og:title" content="How AI Writes One Word">
+<meta property="og:description" content="Follow a question about Paris through five small experiments, from word puzzles to a weather check.">
+<meta property="og:url" content="https://tafreeman.github.io/one-token-explainers/everyday/">
+<meta property="og:image" content="https://tafreeman.github.io/one-token-explainers/shared/og-one-token.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="One token travelling along a line of stages, from training data to a streamed reply.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../shared/suite-theme.css">
+<link rel="stylesheet" href="everyday.css">
+<script defer src="../shared/concept-map.js"></script>
+<script defer src="../shared/concept-links.js"></script>
+<script defer src="../shared/real-traces.js"></script>
+<script defer src="everyday.js"></script>
+</head>
+<body>
+<header class="topbar"><a class="suite-home" href="../index.html">One Token</a><span>Everyday</span></header>
+<main>
+<header class="opening">
+  <p class="time">Five beats · Four minutes</p>
+  <h1>How AI Writes<br><em>One Word</em></h1>
+  <p>You’re packing for Paris. Should you take an umbrella? Follow that question from the moment you type it to the moment a reply appears.</p>
+</header>
+
+<section id="pieces" aria-labelledby="pieces-title">
+<div class="stage" role="img" aria-label="A ribbon of text runs into a cutter and comes out as separate pieces."><div class="spine-stage-slot" data-slot-id="ev-pieces" data-engine="spatial" data-skin="light" data-camera="director" data-step="2.1" data-spatial-beat="1c" data-local-t="0"></div></div>
+<div class="story"><p class="time">Beat 1 · 45 seconds</p><h2 id="pieces-title">Take the words apart.</h2>
+<p>An assistant reads with a box of puzzle pieces. A familiar word might fit on one piece. Another might take three. Even the little space before a word can travel with it.</p>
+<p>Pick a phrase. Could you put it back together if the borders disappeared?</p></div>
+<div class="workbench">
+<div class="choices" aria-label="Phrases" role="group"><button data-phrase="tower" aria-pressed="true">The Eiffel Tower</button><button data-phrase="cat" aria-pressed="false">The cat sat</button><button data-phrase="weather" aria-pressed="false">What's the weather</button></div>
+<div class="piece-tray" id="puzzle" aria-hidden="true"></div><p class="note" id="piece-note" role="status"></p>
+</div>
+<a class="bridge" href="../one-token/index.html#concept=tokenization">Curious how engineers build this? →</a>
+</section>
+
+<section id="practice" aria-labelledby="practice-title">
+<div class="stage" role="img" aria-label="A tall model tower guesses the next piece, gets corrected and is trained across many computers."><div class="spine-stage-slot" data-slot-id="ev-practice" data-engine="spatial" data-skin="light" data-camera="director" data-step="3.1" data-spatial-beat="2a" data-local-t="0"></div></div>
+<div class="story"><p class="time">Beat 2 · 45 seconds</p><h2 id="practice-title">Get a feel for what fits.</h2>
+<p>Finish this line in your head: “I opened my umbrella in the…” Years of reading have given you a feel for the next word. An assistant gets practice by hiding the next piece of real text, guessing it, then seeing what the writer used.</p>
+<p>Every miss nudges its future guesses. Try the same unfinished line before and after practice.</p></div>
+<div class="workbench">
+<div class="choices" role="group" aria-label="Show guesses"><button data-practice="before" aria-pressed="true">Before training</button><button data-practice="after" aria-pressed="false">After training</button></div>
+<blockquote>I opened my umbrella in the <em>…</em></blockquote>
+<div class="guesses" aria-hidden="true"><span>rain<i></i></span><span>street<i></i></span><span>toast<i></i></span></div>
+<p class="note" role="status" id="practice-note"></p>
+</div>
+<a class="bridge" href="../one-token/index.html#concept=training">Curious how engineers build this? →</a>
+</section>
+
+<section id="clues" aria-labelledby="clues-title">
+<div class="stage" role="img" aria-label="Inside the tower, the newest piece looks back across the pieces before it."><div class="spine-stage-slot" data-slot-id="ev-clues" data-engine="spatial" data-skin="light" data-camera="director" data-step="7.2" data-spatial-beat="5c" data-local-t="0"></div></div>
+<div class="story"><p class="time">Beat 3 · 50 seconds</p><h2 id="clues-title">Glance back for clues.</h2>
+<p>You read “Paris” differently in a weather question than on a dinner menu. As the assistant reads a piece, it can give different amounts of attention to the pieces already on the page.</p>
+<p>Pick an underlined word. The ribbon shows its share of attention in a real reading by an assistant called Granite, just as it reached the first piece of “Paris.” The word “today” still lies ahead.</p></div>
+<div class="workbench">
+<p class="question">What's the <button data-clue=" weather" aria-pressed="false">weather</button> <button data-clue=" in" aria-pressed="true">in</button> <button data-clue=" Par" aria-pressed="false">Paris</button> today?</p>
+<div class="ribbon" id="ribbon" aria-hidden="true"></div><p class="note" role="status" id="clue-note"></p>
+</div>
+<a class="bridge" href="../one-token/index.html#concept=attention">Curious how engineers build this? →</a>
+</section>
+
+<section id="helpers" aria-labelledby="helpers-title">
+<div class="stage" role="img" aria-label="A dispatcher sends the piece to six of three hundred and eighty-four helpers."><div class="spine-stage-slot" data-slot-id="ev-helpers" data-engine="spatial" data-skin="light" data-camera="director" data-step="7.3" data-spatial-beat="5e" data-local-t="0"></div></div>
+<div class="story"><p class="time">Beat 4 · 45 seconds</p><h2 id="helpers-title">Call a small team.</h2>
+<p>A hospital can call the people a patient needs while everyone else carries on. Some assistants work a little like that. For each piece of writing, they hand part of the job to a few helpers.</p>
+<p>Pick a subject to call six helpers. These are pretend teams. In a real assistant the groups grow out of practice, and a helper can turn up on more than one team.</p></div>
+<div class="workbench">
+<div class="choices" role="group" aria-label="Choose a subject"><button data-team="travel" aria-pressed="true">Travel</button><button data-team="cooking" aria-pressed="false">Cooking</button><button data-team="music" aria-pressed="false">Music</button></div>
+<div class="team-grid" id="team-grid" aria-hidden="true"></div><p class="note" role="status" id="team-note"></p>
+</div>
+<a class="bridge" href="../one-token/index.html#concept=router">Curious how engineers build this? →</a>
+</section>
+
+<section id="reply" aria-labelledby="reply-title">
+<div class="stage" role="img" aria-label="The next piece is picked, then a weather app is called and its answer read back."><div class="spine-stage-slot" data-slot-id="ev-reply" data-engine="spatial" data-skin="light" data-camera="director" data-step="10.4" data-spatial-beat="6d" data-local-t="0"></div></div>
+<div class="story"><p class="time">Beat 5 · 55 seconds</p><h2 id="reply-title">Write one more word.</h2>
+<p>The assistant picks a piece, adds it to the reply and reads the longer line to pick again. Here each tap adds a whole word so you can watch the sentence grow.</p>
+<p>What if a perfectly good sentence gets the weather wrong? Give the assistant a weather report, then try the reply again. This practice report works offline.</p></div>
+<div class="workbench">
+<label class="weather-switch"><input type="checkbox" id="weather-tool"> Check live weather tool</label>
+<p class="note" id="weather-note" role="status">No report checked. The assistant can only guess.</p>
+<blockquote id="answer" aria-live="polite" aria-atomic="true">In Paris it…</blockquote>
+<button id="guess">Guess the next word</button>
+</div>
+<a class="bridge" href="../one-token/index.html#concept=tools">Curious how engineers build this? →</a>
+</section>
+</main>
+<nav class="beat-bar" aria-label="Beats" hidden>
+  <div class="stepper">
+    <button type="button" id="beat-prev" aria-label="Previous beat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+    <span id="beat-pos">Start · 4 min</span>
+    <button type="button" id="beat-next" aria-label="Next beat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+  </div>
+  <button type="button" id="beat-narrate"><svg class="solid" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg><span>Play narration</span></button>
+  <details class="beat-deeper">
+    <summary>Go deeper</summary>
+    <div class="beat-deeper-menu">
+      <a id="deeper-beat" href="../one-token/index.html#concept=tokenization">This beat, as engineers build it</a>
+      <a href="../index.html?depth=basic#ch1">Guided story · 7–10 min</a>
+      <a href="../one-token/index.html?depth=deep">Engineering deep dive · 20+ min</a>
+    </div>
+  </details>
+</nav>
+<!-- The Journey's 3D stage engine: one canvas follows the beat on screen. -->
+<script src="../shared/vendor/three-r160.min.js"></script>
+<script src="../shared/three-loader.js"></script>
+<script src="../shared/theme-tokens.js"></script>
+<script>
+/* theme-tokens.js writes its light palette inline on <html>; this page keeps its own palette, and the engines read window.ReaderTheme directly. */
+(() => { const s = document.documentElement.style; Object.keys((window.ReaderTheme && window.ReaderTheme.css) || {}).forEach(k => s.removeProperty('--' + k)); })();
+</script>
+<script src="../one-token/scene-diagram.js"></script>
+<script src="../one-token/spatial-models.js"></script>
+<script src="../one-token/spatial-materials.js"></script>
+<script src="../one-token/scene-spatial.js"></script>
+<script src="../shared/spine-stage-pool.js"></script>
+</body>
+</html>

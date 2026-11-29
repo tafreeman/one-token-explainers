@@ -107,7 +107,7 @@
         clearTimeout(speechTimer);
         speechTimer = setTimeout(() => { get('announce').textContent = 'Step ' + stop.id + '. ' + stop.title; }, 280);
       }
-      syncSuiteNavigation(stop, stage);
+      syncSuiteNavigation(stop);
     }
     updateExplanation();
     const overallT = sceneBeat === 'f1' ? state.localT : (state.index + state.localT) / stops.length;
@@ -203,31 +203,12 @@
     if (index >= 0) move(index, options);
   }
   function hideAuxPopovers() {
-    for (const id of ['views-panel', 'steps-panel']) {
-      const pop = get(id);
-      if (pop?.matches(':popover-open')) pop.hidePopover();
-    }
+    const steps = get('steps-panel');
+    if (steps.matches(':popover-open')) steps.hidePopover();
+    const menu = document.querySelector('.mast .suite-menu');
+    if (menu) menu.open = false;
   }
-  function syncSuiteNavigation(stop, stage) {
-    if (!window.SuiteLinks) return;
-    const rm = new URLSearchParams(location.search).get('rm') === '1';
-    const syncState = state.opening ? { rm } : {
-      rm,
-      stage: stop.stage,
-      step: stop.id,
-      pos: stop.id,
-      label: 'Step ' + stop.id + ' · ' + stage.name
-    };
-    const viewsSync = get('views-sync');
-    if (viewsSync) {
-      viewsSync.textContent = state.opening
-        ? 'Switch format at the start of the journey'
-        : 'Synced to ' + pad(stop.stage) + ' · ' + stage.name + ' (' + stop.id + ')';
-    }
-    for (const link of document.querySelectorAll('a[data-edition]')) {
-      const href = window.SuiteLinks.editionHref('reader', link.dataset.edition, syncState);
-      if (href) link.href = href;
-    }
+  function syncSuiteNavigation(stop) {
     for (const btn of document.querySelectorAll('#steps-grid .steps-jump')) {
       if (btn.dataset.stepJump === stop.id && !state.opening) btn.setAttribute('aria-current', 'step');
       else btn.removeAttribute('aria-current');
@@ -235,22 +216,19 @@
   }
   function buildQuickNav() {
     if (window.SuiteLinks) {
+      window.SuiteLinks.mountSuiteMenu(document.querySelector('.mast .suite-home'), {
+        currentPage: 'reader',
+        getState() {
+          const stop = stops[state.index];
+          return state.opening ? {} : { stage: stop.stage, step: stop.id, pos: stop.id,
+            label: 'Step ' + stop.id + ' · ' + stages[stop.stage - 1].name };
+        },
+        onLabSelect(slug, entry) {
+          goToStep(entry.step, {hash: false});
+          inspector.open(slug, document.querySelector('.mast .suite-menu-btn'));
+        }
+      });
       window.SuiteLinks.mountReturnChip(get('readerReturnSlot'), 'reader');
-    }
-    const labHost = get('views-labs');
-    if (labHost && window.ConceptMap) {
-      for (const [slug, info] of Object.entries(window.ConceptMap.CONCEPTS)) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'views-lab-btn';
-        btn.dataset.inspect = slug;
-        btn.dataset.stepJump = info.step;
-        const name = document.createTextNode(info.button + ' ');
-        const stepBadge = document.createElement('span');
-        stepBadge.textContent = info.step;
-        btn.append(name, stepBadge);
-        labHost.appendChild(btn);
-      }
     }
     const stepsGrid = get('steps-grid');
     if (stepsGrid) {
@@ -305,13 +283,19 @@
   }
   function toggleDepth() {
     const next = document.body.dataset.depth === 'deep' ? 'basic' : 'deep';
-    try { sessionStorage.setItem('oneTokenDepth', next); } catch {}
+    try { localStorage.setItem('ot-depth-v1', next); } catch {}
+    const url = new URL(location.href);
+    if (url.searchParams.has('depth')) {
+      url.searchParams.set('depth', next);
+      history.replaceState(history.state, '', url);
+    }
     applyDepth(next);
   }
   function initDepth() {
     let saved = null;
-    try { saved = sessionStorage.getItem('oneTokenDepth'); } catch {}
-    applyDepth(saved === 'basic' || saved === 'deep' ? saved : 'deep');
+    const requested = new URLSearchParams(location.search).get('depth');
+    try { saved = localStorage.getItem('ot-depth-v1'); } catch {}
+    applyDepth(['basic', 'deep'].includes(requested) ? requested : saved);
     for (const stepEl of articles) {
       const tech = stepEl?.querySelector('.technical-detail');
       if (!tech || stepEl.querySelector('.card-deep-btn')) continue;
@@ -478,6 +462,10 @@
 
   function followHash() {
     const hash = location.hash;
+    if (hash === '#concept=training') {
+      goToStep('3.2', {hash: false});
+      return;
+    }
     const concept = window.SuiteLinks.parseConceptHash(hash);
     if (concept) {
       const stop = stops.find(s => s.conceptSlug === concept.slug);
@@ -505,7 +493,7 @@
       event.preventDefault();
       hideAuxPopovers();
       if (target.dataset.stepJump) goToStep(target.dataset.stepJump, {hash: false});
-      inspector.open(target.dataset.inspect, target.closest('#views-panel') ? (articles[state.index]?.querySelector('[data-inspect]') || get('views-btn')) : target);
+      inspector.open(target.dataset.inspect, target);
     } else if (target.dataset.stepJump) {
       event.preventDefault();
       hideAuxPopovers();
@@ -570,7 +558,7 @@
   get('lesson').addEventListener('change', event => applySettingChange(event.target));
   get('explanation')?.addEventListener('change', event => applySettingChange(event.target));
   window.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || inspector.isOpen || get('audio-panel').matches(':popover-open') || get('views-panel')?.matches(':popover-open') || get('steps-panel')?.matches(':popover-open') || document.getElementById('gloss-pop')?.matches(':popover-open')) return;
+    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || inspector.isOpen || get('audio-panel').matches(':popover-open') || document.querySelector('.mast .suite-menu[open]') || get('steps-panel')?.matches(':popover-open') || document.getElementById('gloss-pop')?.matches(':popover-open')) return;
     if (event.key === 'Escape') {
       if (!get('explanation').hidden && !('leaving' in get('explanation').dataset)) setExplanation(false);
       else if (state.present) togglePresent();

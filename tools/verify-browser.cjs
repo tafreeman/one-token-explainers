@@ -10,6 +10,7 @@ const {chromium} = require('playwright');
 const {createApp} = require('../server');
 const {verifyReader, verifyReaderWarp} = require('./reader-browser.cjs');
 const {verifyLearning} = require('./learning-browser.cjs');
+const {verifyNavigation} = require('./navigation-browser.cjs');
 const {verifyTour} = require('./tour-browser.cjs');
 
 const root = path.resolve(__dirname, '..');
@@ -19,7 +20,7 @@ const warp = process.argv.includes('--warp');
 // 24-thread workstation; CI's 4-vCPU runner passes its own calibrated WARP_P95_BUDGET_MS.
 const WARP_P95_BUDGET_MS = Number(process.env.WARP_P95_BUDGET_MS) || 160;
 const WARP_TRIALS = 5;
-// --only=learning,reader,tour,layout,keyboard,focus,sampling,claims,depth,instrument,context,mirrors runs a subset; default runs every section.
+// --only=learning,navigation,reader,tour,layout,keyboard,focus,sampling,claims,depth,instrument,context,mirrors runs a subset; default runs every section.
 const onlyArg = process.argv.find(arg => arg.startsWith('--only='));
 const only = onlyArg ? new Set(onlyArg.slice(7).split(',')) : null;
 const runs = section => !only || only.has(section);
@@ -29,6 +30,7 @@ const pages = [
   ['Story', '', 'window.__ready'],
   ['Tour', 'journey-tour/', 'window.__ready'],
   ['Observatory', 'shared/obs-core.html', 'window.__ready'],
+  ['Everyday', 'everyday/', 'document.querySelector(".suite-menu")'],
 ];
 
 async function ready(page, url, condition) {
@@ -761,6 +763,7 @@ async function main() {
       return await verifyReaderWarp(browser, base, WARP_P95_BUDGET_MS);
     }
     if (runs('learning')) await verifyLearning(browser, base, artifacts);
+    if (runs('navigation')) await verifyNavigation(browser, base);
     if (runs('reader')) await verifyReader(browser, base, artifacts);
     if (runs('tour')) await verifyTour(browser, base);
     if (runs('layout')) await layoutAndAxe(browser, base, artifacts);

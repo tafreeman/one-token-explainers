@@ -507,7 +507,7 @@ const Serve = (() => {
     c.fillStyle = theme.css.ink; c.fillRect(0, 0, w, 72);
     c.fillStyle = theme.css.token; c.fillRect(28, 22, 16, 28);
     c.fillStyle = theme.css.plate; c.font = '700 30px "Roboto Flex", sans-serif'; c.fillText('your app', 58, 46);
-    c.fillStyle = theme.css.inset; c.font = '500 23px "Martian Mono", monospace'; c.fillText('POST /v1/messages · SSE', w - 365, 45);
+    c.fillStyle = theme.css.inset; c.font = '500 23px "Martian Mono", monospace'; c.fillText(state.plain?.header ?? 'POST /v1/messages · SSE', w - 365, 45);
     // user bubble
     c.fillStyle = theme.css.inset; c.fillRect(w - 636, 98, 604, 78);
     c.strokeStyle = theme.css.grid; c.lineWidth = 2; c.strokeRect(w - 636, 98, 604, 78);
@@ -518,7 +518,7 @@ const Serve = (() => {
     if (state.call) {
       c.fillStyle = theme.css.ground; c.fillRect(26, y - 34, w - 52, 102);
       c.strokeStyle = theme.css.ink; c.lineWidth = 2.5; c.strokeRect(26, y - 34, w - 52, 102);
-      line('tool_use · get_weather', theme.css.mark, '700 25px "Martian Mono", monospace');
+      line(state.plain?.tool ?? 'tool_use · get_weather', theme.css.mark, '700 25px "Martian Mono", monospace');
       line(state.call, theme.css.ink, '600 26px "Martian Mono", monospace'); y += 16;
     }
     if (state.result) {
@@ -911,9 +911,23 @@ function kvFromJ(Jv) {
   switch (s.k) { case 'serve-up': return Math.round(14 * u); case 'decode': case 'stream': return 15; case 'tool': return 16;
     case 'cached': return 17; case 'answer': return 17 + Math.round(5 * u); default: return Jv > SEG.answer.j1 - 1e-6 ? 22 : 0; }
 }
+const SCREEN_ANSWER = 'It’s 18 °C and clear in Paris.';
+// Optional plain wording for the in-world screen (labels.screen): keeps the same beats, swaps the API text.
+function plainScreen(screen, plain) {
+  if (!plain) return screen;
+  const typed = screen.answer && plain.answer ? plain.answer.slice(0, Math.round(plain.answer.length * screen.answer.length / SCREEN_ANSWER.length)) : screen.answer;
+  return {
+    plain, answer: typed,
+    status: screen.status && (plain.status ?? screen.status),
+    call: screen.call && (plain.call ?? screen.call),
+    result: screen.result && (plain.result ?? screen.result),
+    stop: screen.stop && (plain.stop ?? screen.stop)
+  };
+}
+
 function screenFromJ(Jv) {
   const s = segAtJ(Jv), u = uIn(s, Jv);
-  const call = '{"city": "Paris"}', ans = 'It’s 18 °C and clear in Paris.';
+  const call = '{"city": "Paris"}', ans = SCREEN_ANSWER;
   if (Jv < SEG.request.j0) return { status: 'waiting for input' };
   switch (s.k) {
     case 'request': return { status: 'sending request…' };
@@ -1139,7 +1153,7 @@ function update(state, aspect, viewportWidth) {
   S.headHot = ((sk === 'train-up' || sk === 'serve-up') && t > .85) || sk === 'absorb'
     || ((sk === 'decode' || sk === 'answer') && t < .25) ? 1 : 0;
   S.winnerHot = b.winner || (sk === 'decode' && t < .2) || (sk === 'answer' && t < .15) ? 1 : 0;
-  S.screen = screenFromJ(j);
+  S.screen = plainScreen(screenFromJ(j), state.labels?.screen);
   const shownBefore = { ...S.v };
   for (const key of SHOW_KEYS) S.v[key] = b.show?.[key] ?? 0;
   if (b === B.hero || b === B.f1) {
@@ -1303,10 +1317,10 @@ function update(state, aspect, viewportWidth) {
   let pinState;
   if (tag && TAGS[tag]) {
     const [label, getAnchor] = TAGS[tag];
-    pinState = { anchor: getAnchor(), label: b === B['5d'] && settings.kv === 'dense' ? 'dense attention' : label, frame };
+    pinState = { anchor: getAnchor(), label: state.labels?.[tag] ?? (b === B['5d'] && settings.kv === 'dense' ? 'dense attention' : label), frame };
   } else {
-    pinState = S.bead.visible ? { anchor: S.bead.pos, label: '“ Paris”', activeCoverage, frame }
-      : { anchor: V3(S.tower.x, TOWER_TOP, 0), label: 'model weights', frame };
+    pinState = S.bead.visible ? { anchor: S.bead.pos, label: state.labels?.bead ?? '“ Paris”', activeCoverage, frame }
+      : { anchor: V3(S.tower.x, TOWER_TOP, 0), label: state.labels?.weights ?? 'model weights', frame };
   }
   // One motivated studio accent follows the active mechanism; neutral hardware stays desaturated.
   lightRig.active.position.copy(pinState.anchor).add(V3(-3.5, 7, 5));

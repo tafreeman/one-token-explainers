@@ -5,7 +5,7 @@ const path = require('node:path');
 async function verifyLearning(browser, base, artifacts) {
   for (const width of [1440, 390]) {
     for (const [name, route, count, lossId] of [
-      ['journey', '', 30, 'step-6'], ['reader', 'one-token/', 43, 'step-3.2']
+      ['journey', '?depth=deep', 30, 'step-6'], ['reader', 'one-token/?depth=deep', 43, 'step-3.2']
     ]) {
       const page = await browser.newPage({viewport: {width, height: 900}, reducedMotion: 'reduce'});
       const errors = [];
@@ -149,7 +149,7 @@ async function verifyLabFeedback(browser, base) {
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     try {
-      await page.goto(base);
+      await page.goto(base + '?depth=deep');
       await page.waitForFunction(() => window.__journey && window.__ready);
       const card = page.locator('#step-15');
       await card.scrollIntoViewIfNeeded();
