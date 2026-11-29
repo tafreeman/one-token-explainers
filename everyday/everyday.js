@@ -274,10 +274,19 @@
         if (utterance) { stopNarration(); return; }
         const spoken = new SpeechSynthesisUtterance(beatText(current));
         spoken.lang = document.documentElement.lang || 'en';
-        spoken.onend = spoken.onerror = () => {
+        spoken.onend = () => {
           if (utterance !== spoken) return;
           utterance = null;
           setNarrating(false);
+        };
+        // A device with no working voice errors at once; say so instead of a silent button.
+        spoken.onerror = event => {
+          if (utterance !== spoken) return;
+          utterance = null;
+          setNarrating(false);
+          if (event.error === 'interrupted' || event.error === 'canceled') return;
+          narrate.disabled = true;
+          narrate.querySelector('span').textContent = 'Narration unavailable';
         };
         synth.cancel();
         utterance = spoken;

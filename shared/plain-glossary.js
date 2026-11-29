@@ -110,15 +110,29 @@
       if (canPop) { if (pop.matches(':popover-open')) pop.hidePopover(); } else pop.hidden = true;
     }
     const termOf = event => event.target.closest?.('button.plain-term');
-    document.addEventListener('pointerover', event => { const b = termOf(event); if (b) show(b); });
+    // Hover belongs to the mouse. A tap toggles, judged by whether the definition was already
+    // open when the finger came down, because the tap's own focus would otherwise reopen it first.
+    let openAtPress = false;
+    document.addEventListener('pointerover', event => {
+      const b = termOf(event);
+      if (b && event.pointerType === 'mouse') show(b);
+    });
     document.addEventListener('pointerout', event => {
       const b = termOf(event);
-      if (b && b === active && b !== document.activeElement && !b.contains(event.relatedTarget)) hide();
+      if (b && event.pointerType === 'mouse' && b === active && b !== document.activeElement && !b.contains(event.relatedTarget)) hide();
+    });
+    document.addEventListener('pointerdown', event => {
+      const b = termOf(event);
+      openAtPress = !!b && b === active;
     });
     document.addEventListener('focusin', event => { const b = termOf(event); if (b) show(b); else hide(); });
     document.addEventListener('click', event => {
       const b = termOf(event);
-      if (b) { if (b === active && event.pointerType !== 'mouse') hide(); else show(b); }
+      if (!b) { if (active && !pop.contains(event.target)) hide(); return; }
+      if (event.pointerType === 'mouse') show(b);
+      else if (event.pointerType === 'touch' || event.pointerType === 'pen') { if (openAtPress) hide(); else show(b); }
+      else if (b === active) hide(); else show(b);
+      openAtPress = false;
     });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(); });
     // Focus scrolls an off-screen term into view, so a focused term keeps its definition and

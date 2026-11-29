@@ -96,6 +96,21 @@ async function plainFirstVisit(browser, base) {
       assert.equal(await plain.first().isVisible(), false, 'Technical mode hides the plain callouts');
     } finally { await page.close(); }
   }
+  {
+    // On touch the tap's own hover and focus must not undo it: one tap opens, the next closes.
+    const page = await browser.newPage({viewport: {width: 390, height: 844}, hasTouch: true, reducedMotion: 'reduce'});
+    try {
+      await page.goto(base, {waitUntil: 'load'});
+      await page.waitForFunction(() => window.__ready, null, {timeout: 60000});
+      const isOpen = () => page.locator('#plain-gloss-pop').evaluate(pop => pop.matches(':popover-open'));
+      const term = page.locator('section.chapter .card p button.plain-term').nth(2);
+      await term.evaluate(el => el.scrollIntoView({block: 'center'}));
+      await term.tap();
+      assert.ok(await isOpen(), 'a tap opens the definition');
+      await term.tap();
+      assert.equal(await isOpen(), false, 'a second tap closes it');
+    } finally { await page.close(); }
+  }
   const {page} = await open(browser, base + 'one-token/', {width: 1440, height: 900});
   try {
     await page.click('#depth-btn');
@@ -138,12 +153,6 @@ async function everydayPathway(browser, base) {
       assert.equal(await page.locator('#deeper-beat').getAttribute('href'), '../one-token/index.html#concept=tokenization', label + ' Go deeper follows the current beat');
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('.beat-deeper').evaluate(d => d.open), false, label + ' Escape closes Go deeper');
-      if (await page.locator('#beat-narrate').isVisible()) {
-        await page.click('#beat-narrate');
-        assert.equal(await page.locator('#beat-narrate').textContent(), 'Stop narration', label + ' narration starts');
-        await page.click('#beat-narrate');
-        assert.equal(await page.locator('#beat-narrate').textContent(), 'Play narration', label + ' narration stops');
-      }
       await page.locator('.suite-orientation button').click();
       assert.equal(await page.locator('.suite-orientation').count(), 0, label + ' banner dismisses');
       await page.click('#guess');
@@ -181,11 +190,50 @@ async function everydayArrival(browser, base) {
   console.log('Everyday: each beat plays its demo on arrival, with and without reduced motion');
 }
 
+// A fake voice keeps narration checks independent of the runner's text-to-speech.
+async function everydayNarration(browser, base) {
+  for (const failing of [false, true]) {
+    const page = await browser.newPage({viewport: {width: 1440, height: 900}, reducedMotion: 'reduce'});
+    try {
+      await page.addInitScript(fails => {
+        const voice = {
+          current: null,
+          speak(utterance) {
+            this.current = utterance;
+            if (fails) setTimeout(() => utterance.onerror?.({error: 'synthesis-failed'}), 0);
+          },
+          cancel() {
+            const utterance = this.current;
+            this.current = null;
+            utterance?.onerror?.({error: 'canceled'});
+          },
+          getVoices: () => []
+        };
+        Object.defineProperty(window, 'speechSynthesis', {value: voice, configurable: true});
+      }, failing);
+      await page.goto(base + 'everyday/', {waitUntil: 'load'});
+      await page.waitForFunction(() => document.querySelector('.suite-menu'), null, {timeout: 60000});
+      const button = page.locator('#beat-narrate');
+      await button.click();
+      if (failing) {
+        await page.waitForFunction(() => document.getElementById('beat-narrate').disabled);
+        assert.equal(await button.textContent(), 'Narration unavailable', 'a device without a voice says so');
+      } else {
+        assert.equal(await button.textContent(), 'Stop narration', 'narration starts');
+        await button.click();
+        assert.equal(await button.textContent(), 'Play narration', 'narration stops');
+      }
+    } finally { await page.close(); }
+  }
+  console.log('Everyday narration starts, stops, and reports a device without a voice');
+}
+
 async function verifyNavigation(browser, base) {
   await suiteMenus(browser, base);
   await plainFirstVisit(browser, base);
   await everydayPathway(browser, base);
   await everydayArrival(browser, base);
+  await everydayNarration(browser, base);
 }
 
 module.exports = {verifyNavigation};
