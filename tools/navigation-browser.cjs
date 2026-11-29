@@ -154,10 +154,38 @@ async function everydayPathway(browser, base) {
   console.log('Everyday: 5 beats, at most 4 controls each, stepper, narration and Go deeper work, no overflow, banner and guess work, mobile chrome within 15%');
 }
 
+// Each beat plays its own demo once its panel is on screen. animate() is counted per beat, so
+// the check does not depend on frame timing.
+async function everydayArrival(browser, base) {
+  for (const motion of ['no-preference', 'reduce']) {
+    const page = await browser.newPage({viewport: {width: 1440, height: 900}, reducedMotion: motion});
+    try {
+      await page.addInitScript(() => {
+        const animate = Element.prototype.animate;
+        window.__played = [];
+        Element.prototype.animate = function (...args) {
+          window.__played.push(this.closest('section')?.id || '');
+          return animate.apply(this, args);
+        };
+      });
+      await page.goto(base + 'everyday/', {waitUntil: 'load'});
+      await page.waitForFunction(() => document.querySelector('.suite-menu'), null, {timeout: 60000});
+      assert.deepEqual(await page.evaluate(() => window.__played), [], motion + ': nothing animates at load');
+      for (const id of ['pieces', 'practice', 'clues', 'helpers', 'reply']) {
+        await page.locator('#' + id + ' .workbench').evaluate(el => el.scrollIntoView({block: 'center'}));
+        await page.waitForFunction(beat => window.__played.includes(beat), id, {timeout: 5000})
+          .catch(() => assert.fail(motion + ': ' + id + ' did not play its demo on arrival'));
+      }
+    } finally { await page.close(); }
+  }
+  console.log('Everyday: each beat plays its demo on arrival, with and without reduced motion');
+}
+
 async function verifyNavigation(browser, base) {
   await suiteMenus(browser, base);
   await plainFirstVisit(browser, base);
   await everydayPathway(browser, base);
+  await everydayArrival(browser, base);
 }
 
 module.exports = {verifyNavigation};

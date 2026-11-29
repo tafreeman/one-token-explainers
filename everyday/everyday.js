@@ -177,6 +177,43 @@
   });
 
   beatBar();
+  arrivalDemos();
+
+  // Each beat plays its own demo once as it comes into view, on the choice already selected,
+  // so the motion is seen without hunting for a different button first.
+  function arrivalDemos() {
+    if (!canAnimate || typeof IntersectionObserver !== 'function') return;
+    const demos = {
+      pieces: () => snapApart([...byId('puzzle').children]),
+      practice: () => document.querySelectorAll('.guesses i').forEach((bar, i) => {
+        if (calm.matches) { fadeIn(bar, i * 30); return; }
+        bar.animate([{transform: 'scaleX(0)'}, {transform: getComputedStyle(bar).transform}],
+          {duration: 520, delay: i * 70, easing: ARRIVE, fill: 'backwards'});
+      }),
+      clues: () => {
+        if (calm.matches) { fadeIn(lens); return; }
+        lens.animate([{transform: 'translateX(0) scaleX(0)'}, {transform: lens.style.transform}],
+          {duration: 620, easing: ARRIVE, fill: 'backwards'});
+      },
+      helpers: () => wakeWave(tiles.filter(tile => tile.classList.contains('awake'))),
+      reply: () => {
+        const opening = byId('answer');
+        if (opening.children.length) return;
+        const line = Object.assign(document.createElement('span'), {className: 'word', textContent: opening.textContent});
+        opening.replaceChildren(line);
+        revealWord(line);
+      }
+    };
+    // Watch the demo panel itself, so the motion plays while it is actually on screen.
+    const seen = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        seen.unobserve(entry.target);
+        setTimeout(demos[entry.target.closest('section').id], 200);
+      }
+    }, {threshold: 0.85});
+    for (const id of Object.keys(demos)) seen.observe(byId(id).querySelector('.workbench'));
+  }
 
   // Beat bar: a stepper that follows the scroll, narration read by the device's own voice,
   // and a Go deeper menu. Without script the page is still one readable scroll.
