@@ -140,7 +140,7 @@
       wakeWave(teams[team].filter(i => !teams[previousTeam].includes(i)).map(i => tiles[i]));
     }
     previousTeam = team;
-    byId('team-note').textContent = name + ' wakes six of the thirty-six helpers. The others sit out this turn.';
+    byId('team-note').textContent = name + ' wakes six of these thirty-six. The real assistant calls six of its 384 helpers for each piece.';
   });
 
   const tool = byId('weather-tool');
@@ -197,7 +197,7 @@
       ribbon: 'your words', blade: 'cutting into pieces', vocab: 'a fixed box of pieces',
       head: 'a guess for every piece', loss: 'how wrong the guess was', grad: 'small corrections',
       cluster: 'thousands of computers', mask: 'only looking back', blocks: 'earlier words, summed up',
-      window: 'the last few words', indexer: 'picking the best clues', router: 'the dispatcher',
+      window: 'the last few words', indexer: 'picking the best clues', router: 'choosing the helpers',
       shared: 'one helper that always works', experts: 'only 6 of 384 helpers work', sampler: 'picking the next word',
       bench: 'the weather app', backtrack: 'the answer goes back in', 'paris-attention': 'looking back at “Paris”',
       bead: '“Paris”', weights: 'what it has learned',
@@ -282,29 +282,17 @@
     for (const id of Object.keys(demos)) seen.observe(byId(id).querySelector('.workbench'));
   }
 
-  // Beat bar: a stepper that follows the scroll, narration read by the device's own voice,
-  // and a Go deeper menu. Without script the page is still one readable scroll.
+  // Beat bar: a stepper that follows the scroll, the narrated tour (tour.js) and a Go deeper
+  // menu. Without script the page is still one readable scroll.
   function beatBar() {
     const bar = document.querySelector('.beat-bar');
     const stops = [document.querySelector('.opening'), ...document.querySelectorAll('main > section')];
     const pos = byId('beat-pos'), prev = byId('beat-prev'), next = byId('beat-next');
-    const narrate = byId('beat-narrate'), deeper = document.querySelector('.beat-deeper'), deeperBeat = byId('deeper-beat');
+    const deeper = document.querySelector('.beat-deeper'), deeperBeat = byId('deeper-beat');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    const synth = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null;
-    const PLAY_ICON = 'M4.5 2.5v11l9-5.5z', STOP_ICON = 'M4 4h8v8H4z';
-    let current = -1, utterance = null, queued = false;
+    let current = -1, queued = false;
     for (const stop of stops) stop.querySelector('h1, h2').tabIndex = -1;
 
-    function setNarrating(on) {
-      narrate.querySelector('span').textContent = on ? 'Stop narration' : 'Play narration';
-      narrate.querySelector('path').setAttribute('d', on ? STOP_ICON : PLAY_ICON);
-    }
-    function stopNarration() {
-      if (!utterance) return;
-      utterance = null;
-      synth.cancel();
-      setNarrating(false);
-    }
     function setCurrent(i) {
       if (i === current) return;
       current = i;
@@ -313,7 +301,6 @@
       next.disabled = i === stops.length - 1;
       const bridge = stops[Math.max(i, 1)].querySelector('.bridge');
       if (bridge) deeperBeat.href = bridge.getAttribute('href');
-      stopNarration();
     }
     function track() {
       queued = false;
@@ -322,48 +309,24 @@
       stops.forEach((stop, j) => { if (stop.getBoundingClientRect().top <= innerHeight * 0.4) i = j; });
       setCurrent(atEnd ? stops.length - 1 : i);
     }
-    function go(i) {
-      const target = stops[Math.max(0, Math.min(stops.length - 1, i))];
-      target.scrollIntoView({behavior: reduce.matches ? 'auto' : 'smooth', block: 'start'});
-      target.querySelector('h1, h2').focus({preventScroll: true});
-      setCurrent(stops.indexOf(target));
-    }
     function beatText(i) {
       const scope = i === 0 ? stops[0] : stops[i].querySelector('.story');
       return [...scope.querySelectorAll('h1, h2, p:not(.time)')]
         .map(el => el.innerText.replace(/\s+/g, ' ').trim()).join(' ');
     }
+    const tour = window.EverydayTour?.mount({stops, textOf: beatText, currentStop: () => current, reduce});
+    // While the tour plays, the stepper moves the tour; otherwise it scrolls to the beat.
+    function go(i) {
+      const index = Math.max(0, Math.min(stops.length - 1, i));
+      if (tour?.playing) { tour.jumpTo(index); setCurrent(index); return; }
+      const target = stops[index];
+      target.scrollIntoView({behavior: reduce.matches ? 'auto' : 'smooth', block: 'start'});
+      target.querySelector('h1, h2').focus({preventScroll: true});
+      setCurrent(index);
+    }
 
     prev.addEventListener('click', () => go(current - 1));
     next.addEventListener('click', () => go(current + 1));
-    if (synth) {
-      narrate.addEventListener('click', () => {
-        if (utterance) { stopNarration(); return; }
-        const spoken = new SpeechSynthesisUtterance(beatText(current));
-        spoken.lang = document.documentElement.lang || 'en';
-        spoken.onend = () => {
-          if (utterance !== spoken) return;
-          utterance = null;
-          setNarrating(false);
-        };
-        // A device with no working voice errors at once; say so instead of a silent button.
-        spoken.onerror = event => {
-          if (utterance !== spoken) return;
-          utterance = null;
-          setNarrating(false);
-          if (event.error === 'interrupted' || event.error === 'canceled') return;
-          narrate.disabled = true;
-          narrate.querySelector('span').textContent = 'Narration unavailable';
-        };
-        synth.cancel();
-        utterance = spoken;
-        setNarrating(true);
-        synth.speak(spoken);
-      });
-      addEventListener('pagehide', () => synth.cancel());
-    } else {
-      narrate.hidden = true;
-    }
     document.addEventListener('click', event => { if (deeper.open && !deeper.contains(event.target)) deeper.open = false; });
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && deeper.open) {
