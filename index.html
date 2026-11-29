@@ -749,6 +749,14 @@ body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34p
 
 /* Hero tower labels */
 #hero-outline text{ font-size:11px; letter-spacing:.02em; font-family:var(--mono,ui-monospace,monospace) }
+.ch-head .plain{max-width:44ch;margin:18px 0 0;padding:10px 14px;border:1px solid rgba(152,114,55,.3);border-radius:6px;background:rgba(152,114,55,.07);font-size:1rem;line-height:1.5;color:var(--ink2);text-wrap:pretty}
+.ch-head .plain b{font-weight:650;color:var(--ink)}
+body[data-depth="deep"] .ch-head .plain{display:none}
+.plain-term{font:inherit;color:inherit;background:none;border:0;padding:0;border-bottom:1.5px dotted var(--acc-ink,#987237);cursor:help;text-align:inherit;letter-spacing:inherit}
+.plain-term:hover{color:var(--acc-ink,#987237)}
+.plain-term:focus-visible{outline:2px solid var(--acc-ink,#987237);outline-offset:2px;border-radius:2px}
+#plain-gloss-pop{position:fixed;inset:auto;margin:0;width:min(320px,calc(100vw - 16px));box-sizing:border-box;padding:12px 14px;border:1px solid #9b988e;border-radius:4px;background:#fbfaf6;color:#232a32;box-shadow:0 10px 28px rgba(22,24,26,.14);font:400 14px/1.45 var(--sans);z-index:200}
+#plain-gloss-pop strong{display:block;margin-bottom:3px;font-weight:650}
 .intent-strip{display:flex;gap:1px;margin:0 0 clamp(20px,3vw,40px);border-block:1px solid #9b988e}
 .intent-strip a{flex:1;min-width:0;display:grid;align-content:center;gap:4px;padding:12px 8px;color:#232a32;text-decoration:none}
 .intent-strip a:hover,.intent-strip a:focus-visible{background:#e9e5da}
@@ -769,6 +777,7 @@ body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34p
 <script src="./shared/concept-map.js"></script>
 <script src="./shared/concept-links.js"></script>
 <script src="./shared/obs-file-bridge.js"></script>
+<script src="./shared/plain-glossary.js" defer></script>
 </head><body data-depth="basic">
 
 <div id="bg" aria-hidden="true"><div class="g-dots"></div><div class="g-lines"></div><div class="g-major"></div></div>
@@ -859,9 +868,9 @@ body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34p
 
   <header class="hero wrap" id="intro">
     <nav class="intent-strip" aria-label="Choose a reading path">
-      <a href="./everyday/index.html?from=story"><strong>Everyday overview</strong><span>4 min · Paris</span></a>
-      <a href="./one-token/index.html?depth=basic&amp;from=story"><strong>Basic story</strong><span>7 min · Paris</span></a>
-      <a href="./one-token/index.html?depth=deep&amp;from=story"><strong>Engineering deep dive</strong><span>20+ min · Paris</span></a>
+      <a href="./everyday/index.html?from=story"><strong>Everyday overview</strong><span>4 min · 5 beats · Paris</span></a>
+      <a href="#ch1" data-nav="1" data-depth-to="basic"><strong>Guided story</strong><span>7–10 min · 6 chapters · sat</span></a>
+      <a href="./one-token/index.html?depth=deep&amp;from=story"><strong>Engineering deep dive</strong><span>20+ min · 31 assemblies · Paris</span></a>
     </nav>
     <div class="hero-grid">
       <div>
@@ -936,6 +945,7 @@ body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34p
         <header class="ch-head">
           <h2 id="ch1-h" class="dyn" tabindex="-1">Trillions of words.<br><span class="acc">One vocabulary.</span></h2>
           <p class="stand dyn">Before any learning, text from everywhere is cleaned, mixed and cut into tokens, the only units a model ever sees.</p>
+          <p class="plain"><b>In plain words:</b> The model learns from a huge pile of writing. First the pile is cleaned up, then every sentence is chopped into small pieces it can count.</p>
           <p class="ch-meta dyn">Chapter 1 of 6 · Data &amp; tokens</p>
         </header>
         <article class="step"><div class="card skin-light"><h3>Sources from everywhere</h3><p>Web pages, code, books, math, and synthetic reasoning traces are gathered into a single stream of raw text.</p><p class="fact"><span>Pretraining corpus: <span class="num">33T</span> tokens</span><cite>DeepSeek-V4 paper</cite></p></div></article>
@@ -960,6 +970,7 @@ body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34p
         <header class="ch-head">
           <h2 id="ch2-h" class="dyn" tabindex="-1">Trained on 33T tokens.<br><span class="acc">One guess at a time.</span></h2>
           <p class="stand dyn">Pretraining repeats one objective trillions of times: read the text so far, predict the next token, nudge the weights.</p>
+          <p class="plain"><b>In plain words:</b> It practises one game trillions of times: guess the next piece of text, see the real one, and adjust itself a little.</p>
           <p class="ch-meta dyn">Chapter 2 of 6 · Pretraining at scale</p>
         </header>
         <article class="step"><div class="card skin-key"><h3>Streams rise through the tower</h3><p>Batches of token sequences pass through the layers in order. Within each layer, many sequence positions are processed in parallel, with a causal mask so no position can use future tokens.</p></div></article>
@@ -984,6 +995,7 @@ body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34p
         <header class="ch-head">
           <h2 id="ch3-h" class="dyn" tabindex="-1">Try, grade, keep winners.<br><span class="acc">Stay near the reference model.</span></h2>
           <p class="stand dyn">Post-training teaches the pretrained tower to follow instructions and to reason toward answers that can be checked.</p>
+          <p class="plain"><b>In plain words:</b> Next it is coached. It tries several answers to a question, the better ones are rewarded, and it is kept close to what it already knew.</p>
           <p class="ch-meta dyn">Chapter 3 of 6 · Post-training &amp; RL</p>
         </header>
         <article class="step"><div class="card skin-bp"><h3>First, specialist SFT and RL</h3><p>DeepSeek-V4 uses a two-stage post-training pipeline. First, domain specialists (math, code, agentic, instruction) are trained independently via SFT followed by RL with GRPO.</p><p class="fact"><span>Stage 1: Domain specialists (SFT + GRPO) → Stage 2: On-Policy Distillation</span><cite>DeepSeek-V4 paper</cite></p></div></article>
@@ -1066,6 +1078,7 @@ body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34p
         <header class="ch-head">
           <h2 id="ch4-h" class="dyn" tabindex="-1">One tower,<br><span class="acc">one frozen checkpoint.</span></h2>
           <p class="stand dyn">Training, fine-tuning and evaluation are complete. A fresh prompt now moves through the released model, whose weights stay fixed.</p>
+          <p class="plain"><b>In plain words:</b> Learning is now finished and frozen. Your question flows up through the same layers every time; only the numbers passing through change.</p>
           <p class="ch-meta dyn">Chapter 4 of 6 · Inside the model</p>
         </header>
         <p class="ch4-subband">4.1–4.4 · Embedding, Hybrid Attention &amp; mHC</p>
@@ -1094,6 +1107,7 @@ body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34p
         <header class="ch-head">
           <h2 id="ch5-h" class="dyn" tabindex="-1">Your request,<br><span class="acc">streamed in milliseconds.</span></h2>
           <p class="stand dyn">Training is over. The same weights now serve many requests at once, and “&nbsp;sat” arrives inside yours.</p>
+          <p class="plain"><b>In plain words:</b> When you press send, your request joins many others. The model reads your whole message at once, then writes the reply one piece at a time and streams it back.</p>
           <p class="ch-meta dyn">Chapter 5 of 6 · Serving a request</p>
         </header>
         <article class="step"><div class="card skin-light"><h3>Through the gate</h3><p>The API checks credentials, rate limits, and generation settings. Providers or applications can add abuse screening and cache-aware routing. This DeepSeek example uses the Anthropic-compatible Messages format, with thinking enabled and high effort.</p><code class="eq">POST https://api.deepseek.com/anthropic/v1/messages
@@ -1125,6 +1139,7 @@ body.tour-spot .chapter .stage{ box-shadow:0 0 0 2px var(--c-acc,#987237), 0 34p
         <header class="ch-head">
           <h2 id="ch6-h" class="dyn" tabindex="-1">Stop. Call a tool.<br><span class="acc">Continue.</span></h2>
           <p class="stand dyn">An agent is the same serving path in a loop, with your code running between turns.</p>
+          <p class="plain"><b>In plain words:</b> When the model needs outside help, it pauses and asks your app to run a tool, such as a weather lookup, then reads the result and carries on.</p>
           <p class="ch-meta dyn">Chapter 6 of 6 · Agents &amp; tool loop</p>
         </header>
         <article class="step"><div class="card skin-light"><h3>The model stops with a tool call</h3><p>For a client-run tool, the model emits a tool-use block and the Messages response ends with stop_reason: "tool_use". Your application may expose tools discovered from an MCP server; MCP is the host-to-tool protocol, not a separate model execution step.</p><code class="eq">resp = messages_api(messages)   // stop_reason == "tool_use" for a client tool</code><p class="fact"><span>Client tools return control to the application; hosted tools can run server-side</span><cite>DeepSeek Messages API · MCP</cite></p></div></article>
@@ -3028,6 +3043,8 @@ function applyCardView(next) {
 }
 {
   document.getElementById('storyDepth').onclick = () => applyCardView(document.body.dataset.depth === 'basic' ? 'deep' : 'basic');
+  // The Guided story track is this page in plain mode, so its link returns there before scrolling.
+  document.querySelector('.intent-strip [data-depth-to]')?.addEventListener('click', () => applyCardView('basic'));
   const forceDeep = qs.get('depth') === 'deep' || (!qs.has('depth') && qs.has('state'));
   applyCardView(forceDeep ? 'deep' : 'basic');
   LearningPanels.journey();

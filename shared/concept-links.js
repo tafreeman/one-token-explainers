@@ -22,10 +22,11 @@
     everyday: ['4 min', 'Paris'], reader: ['7–20+ min', 'Paris'], story: ['7–10 min', 'sat'],
     swiss: ['5 min', 'Paris'], beamline: ['10 min', 'Paris'], tour: ['7 min', 'sat'], obs: ['20+ min', 'sat']
   };
+  // Track 01 Everyday, Track 02 the Journey in plain mode, Track 03 the Reader in depth.
   const GOALS = [
-    { name: 'Everyday', page: 'everyday', time: '4 min' },
-    { name: 'Guided Story', page: 'reader', time: '7 min', depth: 'basic' },
-    { name: 'Deep Dive', page: 'reader', time: '20+ min', depth: 'deep' }
+    { name: 'Everyday', page: 'everyday', time: '4 min · 5 beats' },
+    { name: 'Guided Story', page: 'story', time: '7–10 min · 6 chapters', depth: 'basic', hash: '#ch1' },
+    { name: 'Deep Dive', page: 'reader', time: '20+ min · 31 assemblies', depth: 'deep' }
   ];
 
   // Swiss lays out 12 stations at zero-based indices 0..11 with lead A0=0.06 and equal step widths.
@@ -281,7 +282,7 @@
       if (state.pos != null && state.pos !== '') p.set('pos', String(state.pos));
       if (state.label) p.set('fromLabel', String(state.label));
     }
-    if (state.depth && targetPage === 'reader') p.set('depth', state.depth);
+    if (state.depth && (targetPage === 'reader' || targetPage === 'story')) p.set('depth', state.depth);
     let hash = '';
     if (targetPage === 'reader') {
       if (target) hash = '#step-' + target.reader;
@@ -494,8 +495,9 @@
       goals.className = 'suite-goals';
       for (const goal of GOALS) {
         const a = document.createElement('a');
-        a.href = editionHref(currentPage, goal.page, {depth: goal.depth, rm: new URLSearchParams(location.search).get('rm') === '1'});
-        a.textContent = goal.name + ' · ' + goal.time + ' · Paris';
+        const href = editionHref(currentPage, goal.page, {depth: goal.depth, rm: new URLSearchParams(location.search).get('rm') === '1'});
+        a.href = goal.hash && !href.includes('#') ? href + goal.hash : href;
+        a.textContent = goal.name + ' · ' + goal.time + ' · ' + FORMAT_INFO[goal.page][1];
         goals.append(a);
       }
       const formatsHeading = goalsHeading.cloneNode(false);

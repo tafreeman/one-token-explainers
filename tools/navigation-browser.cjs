@@ -16,7 +16,7 @@ const VIEWS = [
   ['Swiss', 'end-to-end-swiss/', false],
 ];
 // Bars that stay on screen while reading. The Reader's sticky figure is lesson content, not chrome.
-const CHROME = {Everyday: ['.suite-orientation'], Story: ['.studio-bar', '#rail'], Reader: ['.mast', '.rail']};
+const CHROME = {Everyday: ['.suite-orientation', '.beat-bar'], Story: ['.studio-bar', '#rail'], Reader: ['.mast', '.rail']};
 
 async function open(browser, url, viewport) {
   const page = await browser.newPage({viewport, reducedMotion: 'reduce'});
@@ -54,6 +54,11 @@ async function suiteMenus(browser, base) {
       if (grouped) assert.deepEqual(headings, GROUP_HEADINGS, name + ' suite menu groups');
       else assert.ok(!headings.includes('Start by Goal'), name + ' must keep its original menu');
       assert.equal(await page.locator('#views-panel').count(), 0, name + ' still has the retired #views-panel');
+      if (grouped) {
+        const goals = await page.locator('.suite-goals a').evaluateAll(as => as.map(a => a.getAttribute('href')));
+        assert.match(goals[1], /index\.html\?(?:.*&)?depth=basic.*#ch1$/, name + ' Guided Story opens the Journey in plain mode');
+        assert.match(goals[2], /one-token\/index\.html\?(?:.*&)?depth=deep/, name + ' Deep Dive opens the Reader in depth');
+      }
       assert.deepEqual(errors, [], name + ' console errors');
     } finally { await page.close(); }
   }
@@ -71,6 +76,26 @@ async function plainFirstVisit(browser, base) {
       assert.equal(await page.locator('body').getAttribute('data-depth'), 'deep', name + ' ?depth=deep');
     } finally { await page.close(); }
   }
+  {
+    const {page} = await open(browser, base, {width: 1440, height: 900});
+    try {
+      await page.waitForFunction(() => window.__ready, null, {timeout: 60000});
+      const plain = page.locator('.ch-head .plain');
+      assert.equal(await plain.count(), 6, 'one plain-English callout per Journey chapter');
+      assert.ok(await plain.first().isVisible(), 'plain callouts show in plain mode');
+      const terms = page.locator('section.chapter .card p button.plain-term');
+      assert.ok(await terms.count() >= 12, 'Journey cards carry inline glossary terms');
+      const term = terms.first();
+      await term.focus();
+      assert.ok(await page.locator('#plain-gloss-pop').evaluate(pop => pop.matches(':popover-open')), 'focusing a term shows its definition');
+      assert.equal(await term.getAttribute('aria-describedby'), 'plain-gloss-pop', 'the definition describes the focused term');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('#plain-gloss-pop').evaluate(pop => pop.matches(':popover-open')), false, 'Escape closes the definition');
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.click('#storyDepth');
+      assert.equal(await plain.first().isVisible(), false, 'Technical mode hides the plain callouts');
+    } finally { await page.close(); }
+  }
   const {page} = await open(browser, base + 'one-token/', {width: 1440, height: 900});
   try {
     await page.click('#depth-btn');
@@ -79,7 +104,7 @@ async function plainFirstVisit(browser, base) {
     await page.goto(base + 'one-token/?depth=basic');
     assert.equal(await page.locator('body').getAttribute('data-depth'), 'basic', 'Reader ?depth=basic overrides the saved choice');
   } finally { await page.close(); }
-  console.log('Story and Reader open in plain mode; ?depth and the saved Reader choice are honoured');
+  console.log('Story and Reader open in plain mode with plain callouts and an inline glossary; ?depth and the saved Reader choice are honoured');
 }
 
 async function everydayPathway(browser, base) {
@@ -104,6 +129,21 @@ async function everydayPathway(browser, base) {
         }
         await page.goto(base + 'everyday/?from=story');
       }
+      // Track 01 chrome: beat stepper, narration and Go deeper in one bar.
+      assert.equal(await page.locator('#beat-pos').textContent(), 'Start · 4 min', label + ' stepper starts at the opening');
+      await page.click('#beat-next');
+      await page.waitForFunction(() => document.getElementById('beat-pos').textContent === 'Beat 1 of 5');
+      await page.click('.beat-deeper summary');
+      assert.equal(await page.locator('.beat-deeper-menu a:visible').count(), 3, label + ' Go deeper offers three routes');
+      assert.equal(await page.locator('#deeper-beat').getAttribute('href'), '../one-token/index.html#concept=tokenization', label + ' Go deeper follows the current beat');
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('.beat-deeper').evaluate(d => d.open), false, label + ' Escape closes Go deeper');
+      if (await page.locator('#beat-narrate').isVisible()) {
+        await page.click('#beat-narrate');
+        assert.equal(await page.locator('#beat-narrate').textContent(), 'Stop narration', label + ' narration starts');
+        await page.click('#beat-narrate');
+        assert.equal(await page.locator('#beat-narrate').textContent(), 'Play narration', label + ' narration stops');
+      }
       await page.locator('.suite-orientation button').click();
       assert.equal(await page.locator('.suite-orientation').count(), 0, label + ' banner dismisses');
       await page.click('#guess');
@@ -111,7 +151,7 @@ async function everydayPathway(browser, base) {
       assert.deepEqual(errors, [], label + ' everyday console errors');
     } finally { await page.close(); }
   }
-  console.log('Everyday: 5 beats, at most 4 controls each, no overflow, banner and guess work, mobile chrome within 15%');
+  console.log('Everyday: 5 beats, at most 4 controls each, stepper, narration and Go deeper work, no overflow, banner and guess work, mobile chrome within 15%');
 }
 
 async function verifyNavigation(browser, base) {
