@@ -49,7 +49,7 @@
       return says.length ? [says[0].start, says.reduce((n, c) => n + c.dur, 0)] : [0, 1];
     });
     let state = 'idle', k = 0, elapsed = 0, rate = 1, muted = false, voice = !!synth, captions = true;
-    let speaking = false, spokenAt = 0, token = 0, utterance = null, moveFrom = 0, raf = 0, last = 0, shownSecond = -1;
+    let done = false, speaking = false, spokenAt = 0, token = 0, utterance = null, moveFrom = 0, raf = 0, last = 0, shownSecond = -1;
     const bar = ui.play.closest('.beat-bar');
     ui.seek.max = String(total);
 
@@ -170,6 +170,7 @@
     }
     function finish() {
       hush();
+      done = true;
       state = 'idle';
       k = 0;
       elapsed = 0;
@@ -179,13 +180,16 @@
 
     function startAt(stop) {
       hush();
+      done = false;
       enter(cues.findIndex(c => c.stop === stop));
       run();
     }
     function play() {
       const here = currentStop();
       if (state === 'paused' && cues[k].stop === here) { enter(k); run(); return; }
-      startAt(state === 'idle' && here === stops.length - 1 && atEnd() ? 0 : here);
+      // After a finished tour, or from the very bottom of the page, Play starts over. The tour
+      // ends with the last beat filling the screen, above the page's own bottom padding.
+      startAt(state === 'idle' && here === stops.length - 1 && (done || atEnd()) ? 0 : here);
     }
     function pause() {
       if (state !== 'playing') return;

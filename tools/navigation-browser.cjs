@@ -258,6 +258,10 @@ async function everydayTour(browser, base) {
         .catch(() => assert.fail(label + ' seeking near the end did not reach Beat 5'));
       await page.waitForFunction(() => document.getElementById('tour-play').dataset.state === 'idle', null, {timeout: 20000})
         .catch(() => assert.fail(label + ' tour did not finish'));
+      await play.click();
+      await page.waitForFunction(() => document.getElementById('beat-pos').textContent === 'Start · 4 min', null, {timeout: 10000})
+        .catch(() => assert.fail(label + ' Play after a finished tour must start over, not replay the last beat'));
+      await play.click();
       assert.deepEqual(errors, [], label + ' tour console errors');
     } finally { await page.close(); }
   }
