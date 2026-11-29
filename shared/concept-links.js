@@ -7,6 +7,7 @@
   const map = (typeof window !== 'undefined' && window.ConceptMap) || require('./concept-map.js');
 
   const PAGES = {
+    everyday: { dir: 'everyday', name: 'Everyday', sub: 'Five small experiments', file: '../everyday/index.html', rootFile: './everyday/index.html' },
     story:    { dir: '',                    name: 'Journey',         sub: 'Central hub · 2D + 3D + labs', file: '../index.html',                     rootFile: './index.html' },
     reader:   { dir: 'one-token',           name: '12-Stage Reader', sub: '12 stages · Diagram + 3D',       file: '../one-token/index.html',           rootFile: './one-token/index.html' },
     swiss:    { dir: 'end-to-end-swiss',    name: 'Swiss',           sub: 'Editorial poster + scrub',       file: '../end-to-end-swiss/index.html',    rootFile: './end-to-end-swiss/index.html' },
@@ -16,6 +17,16 @@
   };
 
   const EDITION_ORDER = ['story', 'reader', 'swiss', 'beamline', 'tour', 'obs'];
+
+  const FORMAT_INFO = {
+    everyday: ['4 min', 'Paris'], reader: ['7–20+ min', 'Paris'], story: ['7–10 min', 'sat'],
+    swiss: ['5 min', 'Paris'], beamline: ['10 min', 'Paris'], tour: ['7 min', 'sat'], obs: ['20+ min', 'sat']
+  };
+  const GOALS = [
+    { name: 'Everyday', page: 'everyday', time: '4 min' },
+    { name: 'Guided Story', page: 'reader', time: '7 min', depth: 'basic' },
+    { name: 'Deep Dive', page: 'reader', time: '20+ min', depth: 'deep' }
+  ];
 
   // Swiss lays out 12 stations at zero-based indices 0..11 with lead A0=0.06 and equal step widths.
   const SWISS_A0 = 0.06;
@@ -265,11 +276,12 @@
     const p = new URLSearchParams();
     if (state.rm) p.set('rm', '1');
     const target = resolveStageTarget(state);
-    if (fromPage && fromPage !== targetPage && Object.hasOwn(PAGES, fromPage) && target) {
+    if (fromPage && fromPage !== targetPage && Object.hasOwn(PAGES, fromPage) && (target || fromPage !== 'swiss')) {
       p.set('from', fromPage);
       if (state.pos != null && state.pos !== '') p.set('pos', String(state.pos));
       if (state.label) p.set('fromLabel', String(state.label));
     }
+    if (state.depth && targetPage === 'reader') p.set('depth', state.depth);
     let hash = '';
     if (targetPage === 'reader') {
       if (target) hash = '#step-' + target.reader;
@@ -344,6 +356,48 @@
     return link;
   }
 
+  function mountOrientation(currentPage, details) {
+    const params = new URLSearchParams(location.search);
+    const source = params.get('from') || params.get('originView');
+    const example = FORMAT_INFO[currentPage][1];
+    if (!Object.hasOwn(FORMAT_INFO, source) || FORMAT_INFO[source][1] === example) return;
+    const banner = document.createElement('aside');
+    banner.className = 'suite-orientation';
+    banner.setAttribute('aria-label', 'Story example');
+    banner.append('Switching example: ' + FORMAT_INFO[source][1] + ' → ' + example);
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.textContent = '×';
+    dismiss.setAttribute('aria-label', 'Dismiss example change');
+    dismiss.onclick = () => {
+      banner.remove();
+      details.querySelector('summary').focus({preventScroll: true});
+    };
+    banner.append(dismiss);
+    document.body.append(banner);
+  }
+
+  // File navigation may omit the referrer. Carry the origin on ordinary cross-story
+  // links too, including keyboard activation and open-in-new-tab gestures.
+  function markStoryLinks(currentPage) {
+    const paths = new Map(Object.keys(PAGES).map(key => [
+      new URL(fileFrom(currentPage, key), location.href).href, key
+    ]));
+    function mark(event) {
+      const link = event.target.closest?.('a[href]');
+      if (!link) return;
+      const url = new URL(link.href);
+      const dest = new URL(url);
+      dest.hash = dest.search = '';
+      const target = paths.get(dest.href) || paths.get(dest.href.replace(/\/$/, '/index.html'));
+      if (!target || FORMAT_INFO[target][1] === FORMAT_INFO[currentPage][1] ||
+          url.searchParams.has('from') || url.searchParams.has('originView')) return;
+      url.searchParams.set('originView', currentPage);
+      link.href = url.href;
+    }
+    for (const event of ['focusin', 'pointerdown', 'click', 'contextmenu']) document.addEventListener(event, mark, true);
+  }
+
   function mountSuiteMenu(anchorEl, opts = {}) {
     if (typeof document === 'undefined' || !anchorEl || !anchorEl.parentNode) return null;
     const currentPage = opts.currentPage || '';
@@ -352,7 +406,8 @@
     // until their stage state is ready to enhance it into the same disclosure.
     const existing = anchorEl.closest('details.suite-menu');
     const details = existing || document.createElement('details');
-    details.className = 'suite-menu';
+    const swiss = currentPage === 'swiss';
+    details.className = swiss ? 'suite-menu' : 'suite-menu suite-menu-grouped';
     const summary = existing ? anchorEl : document.createElement('summary');
     if (!existing) summary.append(...anchorEl.childNodes);
     summary.className = 'suite-home suite-menu-btn';
@@ -368,7 +423,7 @@
     list.className = 'suite-menu-list';
     const links = new Map();
 
-    for (const key of EDITION_ORDER) {
+    for (const key of swiss ? EDITION_ORDER : ['everyday', ...EDITION_ORDER]) {
       const ed = PAGES[key];
       const isCurrent = key === currentPage;
       const journeyStart = isCurrent && key === 'story';
@@ -390,7 +445,7 @@
       }
       const sub = document.createElement('span');
       sub.className = 'suite-menu-sub';
-      sub.textContent = ed.sub;
+      sub.textContent = swiss ? ed.sub : ed.sub + ' · ' + FORMAT_INFO[key].join(' · ');
       item.append(top, sub);
       list.appendChild(item);
       if (!isCurrent) links.set(key, item);
@@ -399,7 +454,7 @@
     labsWrap.className = 'suite-menu-labs';
     const labsHd = document.createElement('p');
     labsHd.className = 'suite-menu-labs-hd';
-    labsHd.textContent = 'Hands-on labs';
+    labsHd.textContent = swiss ? 'Hands-on labs' : 'Hands-on Labs';
     const labsList = document.createElement('div');
     labsList.className = 'suite-menu-lab-list';
     const labTarget = opts.labTarget || (currentPage === 'story' ? 'story' : 'reader');
@@ -409,7 +464,10 @@
       const entry = CONCEPTS[slug];
       const a = document.createElement('a');
       a.className = 'suite-menu-lab';
-      a.textContent = entry.button || entry.label;
+      const plainNames = { tokenization: 'Word pieces', 'mhc-residual': 'Carrying clues forward',
+        'csa-hca-kv': 'Looking back', 'moe-router': 'Choosing helpers', 'prefill-decode': 'Reading and writing',
+        'utf8-sse': 'Sending a reply', 'mcp-loop': 'Checking tools' };
+      a.textContent = currentPage === 'everyday' ? plainNames[slug] : entry.button || entry.label;
       a.href = urlFor(labTarget, slug, { from: currentPage, openLab: labTarget === 'story' });
       if (onLabSelect) {
         a.addEventListener('click', e => {
@@ -428,6 +486,22 @@
     check.textContent = 'Knowledge checks';
     check.href = (currentPage === 'story' ? '' : fileFrom(currentPage, 'story')) + '#check-tokenization';
     labsList.prepend(check);
+    if (!swiss) {
+      const goalsHeading = document.createElement('h2');
+      goalsHeading.className = 'suite-menu-heading';
+      goalsHeading.textContent = 'Start by Goal';
+      const goals = document.createElement('div');
+      goals.className = 'suite-goals';
+      for (const goal of GOALS) {
+        const a = document.createElement('a');
+        a.href = editionHref(currentPage, goal.page, {depth: goal.depth, rm: new URLSearchParams(location.search).get('rm') === '1'});
+        a.textContent = goal.name + ' · ' + goal.time + ' · Paris';
+        goals.append(a);
+      }
+      const formatsHeading = goalsHeading.cloneNode(false);
+      formatsHeading.textContent = 'All Formats';
+      panel.append(goalsHeading, goals, formatsHeading);
+    }
     panel.append(syncNote, list, labsWrap);
     if (existing) {
       details.querySelector('.suite-menu-panel').replaceWith(panel);
@@ -472,6 +546,8 @@
         summary.focus({ preventScroll: true });
       }
     });
+    markStoryLinks(currentPage);
+    if (!swiss) mountOrientation(currentPage, details);
     return { element: details, refresh };
   }
 

@@ -48,7 +48,8 @@ async function verifyBarAndApi(browser, base) {
     await brand.press('Enter');
     const destinations = menu.getByRole('navigation', {name: 'One Token destinations'});
     assert(await destinations.isVisible());
-    assert.equal(await destinations.locator('.suite-menu-list a').count(), 6);
+    // Everyday plus the six formats, less the current page.
+    assert.equal(await destinations.locator('.suite-menu-list a').count(), 7);
     assert.equal(await destinations.getByRole('link', {name: 'Knowledge checks'}).getAttribute('href'), '#check-tokenization');
     assert.equal(await destinations.locator('a.suite-menu-lab[href*="#concept="]').count(), 7);
     await brand.press('Tab');
@@ -67,7 +68,10 @@ async function verifyBarAndApi(browser, base) {
     assert.equal(await page.locator('#tourPlay').isVisible(), false, 'bar Play is quiet while the hero button shows');
     await page.evaluate(() => window.scrollTo(0, 900));
     await page.waitForFunction(() => getComputedStyle(document.getElementById('tourPlay')).visibility === 'visible');
-    assert(await page.locator('#tourPlay').isVisible() && await page.locator('#tourMute').isVisible(), 'Play and mute sit in the bar');
+    // Until playback starts the transport collapses to one Play button; Mute and the rest join once it runs.
+    assert(await page.locator('#tourPlay').isVisible(), 'Play sits in the bar');
+    assert.equal(await page.locator('#tourMute').isVisible(), false, 'the idle transport is a single Play button');
+    assert.match(await page.locator('#tourPlay .tour-play-lbl').textContent(), /^Play tour · \d+:\d\d$/, 'idle Play quotes the tour length');
     assert.match(await page.locator('.tour-clock').textContent(), /^0:00 \/ \d+:\d\d$/, 'timeline shows elapsed time and narration duration');
     assert.equal(await page.locator('#finaleCapstone').isVisible(), false, 'the 3D capstone is hidden in the reading path');
     assert.deepEqual(await noObservatory(page), {src: null, spatialSlots: 0, poolSpatial: false}, 'no 3D at load');

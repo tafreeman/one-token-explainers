@@ -564,6 +564,13 @@ html.rm .spine-slot-launch {
   .suite-home {
     min-height: 44px;
   }
+  .suite-menu-grouped .suite-goals a,
+  .suite-menu-grouped a.suite-menu-lab {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 44px;
+  }
   .suite-switch a,
   .suite-switch span[aria-current="page"] {
     padding: 4px 6px;
@@ -585,3 +592,11 @@ html.rm .spine-slot-launch {
     bottom: 10px;
   }
 }
+
+.suite-menu .suite-menu-heading { font: 700 14px/1.4 var(--sans, system-ui); color: inherit; margin: 6px 5px; }
+.suite-goals { display: grid; gap: 2px; padding-bottom: 7px; }
+.suite-goals a { display: block; background: #e7ece7; color: #1e4035; border-radius: 3px; padding: 8px; font: 600 13px/1.4 var(--sans, system-ui); text-decoration: none; }
+.suite-goals a:hover, .suite-goals a:focus-visible { text-decoration: underline; }
+.suite-orientation { position: fixed; z-index: 100; top: 52px; left: 50%; transform: translateX(-50%); box-sizing: border-box; max-width: calc(100% - 16px); white-space: nowrap; display: flex; gap: 12px; align-items: center; background: #183c35; color: #fff; border-radius: 5px; padding: 2px 4px 2px 12px; font: 600 13px/1.4 system-ui; }
+.suite-orientation button { font: 20px/1 system-ui; background: transparent; color: #fff; border: 0; padding: 4px 8px; cursor: pointer; }
+.suite-orientation button:focus-visible { outline: 2px solid white; outline-offset: -2px; }

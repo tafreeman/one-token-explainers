@@ -145,6 +145,23 @@ for (const [k, p] of Object.entries(PAGES)) {
 }
 check('social card shared/og-one-token.png exists', existsSync(join(ROOT, 'shared/og-one-token.png')));
 
+// Everyday pathway: a social card like its siblings, and copy a non-technical reader can follow.
+const everydayHtml = read('everyday/index.html');
+const everydayJs = read('everyday/everyday.js');
+for (const [attr, key] of [['name', 'description'], ['property', 'og:title'], ['property', 'og:description']]) {
+  check(`everyday/index.html has ${key}`, metaContent(everydayHtml, attr, key).length > 0);
+}
+check('everyday/index.html og:image is the shared card', metaContent(everydayHtml, 'property', 'og:image') === OG_IMAGE, metaContent(everydayHtml, 'property', 'og:image') || 'missing');
+check('everyday/index.html has twitter:card summary_large_image', metaContent(everydayHtml, 'name', 'twitter:card') === 'summary_large_image');
+const everydayText = everydayHtml.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ');
+const JARGON = /\b(?:BPE|MoE|FP4|FP8|KV|RoPE|CSA|HCA|SSE|MCP|PD-disagg|GPU|API|JSON|LLM|logits?|softmax|embeddings?|transformer)\b/i;
+for (const [name, text] of [['everyday/index.html copy', everydayText], ['everyday/everyday.js', everydayJs]]) {
+  const hit = text.match(JARGON);
+  check(`${name} is jargon-free`, !hit, hit ? `found "${hit[0]}"` : '');
+}
+const formula = everydayText.match(/[=×÷∑√∫^]|\d\s*[+*/]\s*\d/);
+check('everyday/index.html copy has no equations', !formula, formula ? `found "${formula[0]}"` : '');
+
 // Phase 7.4: planning pastes never ship as site assets again.
 const pastes = spawnSync('git', ['ls-files', '--', 'public'], { cwd: ROOT, encoding: 'utf8' });
 const pasteFiles = pastes.status === 0 ? pastes.stdout.split('\n').filter((f) => /(^|\/)Paste_/.test(f)) : [];

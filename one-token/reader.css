@@ -57,9 +57,9 @@ button:disabled { cursor: default; opacity: .4; }
 .mast-lead { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .brand { display: inline-flex; gap: 8px; align-items: center; text-decoration: none; font-size: 16px; font-weight: 740; letter-spacing: -.025em; white-space: nowrap; }
 .brand .icon { width: 18px; height: 18px; color: var(--mark); fill: var(--token); stroke: var(--ink); stroke-width: 1.3; }
-.mast nav, .view-switch { display: flex; align-items: center; }
-.mast nav { margin-inline-start: auto; gap: clamp(4px,.8vw,12px); }
-.mast nav :is(a,button), .view-switch button {
+.mast > nav, .view-switch { display: flex; align-items: center; }
+.mast > nav { margin-inline-start: auto; gap: clamp(4px,.8vw,12px); }
+.mast > nav :is(a,button), .view-switch button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
   font: 560 13px/1 var(--sans); text-decoration: none; padding: 0 8px; min-height: 30px;
 }
@@ -67,7 +67,7 @@ button:disabled { cursor: default; opacity: .4; }
 .view-switch button { min-height: 26px; border-radius: 3px; padding: 4px 10px; color: var(--muted); }
 .view-switch [aria-pressed=true], .view-switch [aria-pressed=true]:hover { background: var(--ink); color: var(--plate); box-shadow: 0 1px 3px rgba(22,24,26,.16); }
 .view-switch [aria-pressed=true] .icon { color: var(--token); }
-.mast nav [aria-pressed=true] { color: var(--mark); background: var(--mark-soft); border-radius: 4px; }
+.mast > nav [aria-pressed=true] { color: var(--mark); background: var(--mark-soft); border-radius: 4px; }
 .spread { display: grid; grid-template-columns: minmax(0,var(--reader-w)) minmax(0,1fr); align-items: start; }
 #lesson { grid-column: 1; grid-row: 1; min-width: 0; padding: 0 var(--gutter) calc(var(--rail-h) + 64px); }
 #lesson > * { max-width: 64ch; margin-inline: auto; }
@@ -152,10 +152,10 @@ body[data-scrolled="true"] .onboard-cue { animation: none; }
   font: 580 14px/1 var(--sans); transition: border-color .15s ease, color .15s ease;
 }
 .depth-inline:hover { border-color: var(--mark); color: var(--mark); }
-.views-labs-first { margin-top: 0; padding-top: 0; border-top: 0; margin-bottom: 14px; }
-.views-archive { padding-top: 12px; border-top: 1px solid var(--line); }
-.views-archive h3 { font-size: .92rem; margin-bottom: 6px; }
-.views-archive .views-sync { margin: 0 0 8px; }
+
+
+
+
 .eq { background: var(--vellum); border: 1px solid var(--line); border-radius: 4px; padding: 13px 15px; font: 400 12px/1.6 var(--mono); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 code { font-size: .85em; overflow-wrap: anywhere; }
 .eq code { font: inherit; }
@@ -272,30 +272,30 @@ figcaption { border-top: 1px solid var(--line); min-height: 66px; padding-block:
 #steps-btn:hover { border-color: var(--mark); color: var(--mark); }
 #steps-btn .icon { width: 15px; height: 15px; }
 #audio-panel { position: fixed; inset: calc(var(--mast-h) + 5px) var(--gutter) auto auto; margin: 0; width: min(320px,calc(100vw - 2 * var(--gutter))); padding: 18px; border: 1px solid var(--grid); border-radius: 5px; color: var(--ink); background: var(--plate); box-shadow: 0 10px 28px rgba(22,24,26,.12); }
-#views-panel { position: fixed; inset: calc(var(--mast-h) + 5px) auto auto var(--gutter); margin: 0; width: min(440px,calc(100vw - 2 * var(--gutter))); max-height: calc(100svh - var(--mast-h) - 24px); overflow-y: auto; padding: 18px; border: 1px solid var(--grid); border-radius: 5px; color: var(--ink); background: var(--plate); box-shadow: 0 12px 32px rgba(22,24,26,.15); }
+
 #steps-panel { position: fixed; inset: auto var(--gutter) calc(var(--rail-h) + 8px) var(--gutter); margin: 0 auto; max-width: 980px; width: calc(100vw - 2 * var(--gutter)); max-height: min(68svh, 540px); overflow-y: auto; padding: 18px; border: 1px solid var(--grid); border-radius: 5px; color: var(--ink); background: var(--plate); box-shadow: 0 -8px 30px rgba(22,24,26,.15); }
-#views-panel h2, #steps-panel h2, #audio-panel h2 { font-size: 1.25rem; }
+
 /* A soft edge tells the reader the step list keeps going; at the end it sits in the bottom padding. */
 #steps-panel::after { content: ""; position: sticky; bottom: -18px; display: block; height: 28px; margin: 0 -18px -18px; background: linear-gradient(transparent, var(--plate)); pointer-events: none; }
 /* An open panel marks its masthead button the same way a pressed toggle does. */
-body:has(#audio-panel:popover-open) #narrate, body:has(#views-panel:popover-open) #views-btn { color: var(--mark); background: var(--mark-soft); border-radius: 4px; }
+body:has(#audio-panel:popover-open) #narrate { color: var(--mark); background: var(--mark-soft); border-radius: 4px; }
 #studio-play { gap: 6px; font: 620 12.5px/1 var(--sans); color: var(--plate); background: var(--ink); border-radius: 4px; padding: 0 12px; white-space: nowrap; }
 #studio-play:hover:not(:disabled) { color: var(--plate); background: var(--mark); }
-.views-sync { font-family: var(--mono); font-size: 12px; color: var(--muted); margin: -6px 0 10px; }
-.views-editions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-.views-card { display: grid; gap: 2px; padding: 8px 10px; border: 0; border-radius: 4px; background: transparent; text-decoration: none; color: var(--ink); transition: background-color .14s ease; }
-a.views-card:hover, a.views-card:focus-visible { background: var(--mark-soft); color: var(--ink); }
-span.views-card[aria-current=page] { background: var(--ground); }
-.views-card strong { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 14px; font-weight: 660; }
-.views-card strong em { font-style: normal; font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 2px 5px; border-radius: 3px; background: var(--ink); color: var(--plate); }
-.views-card > span { font-size: 12px; line-height: 1.35; color: var(--muted); }
-.views-labs { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.views-labs h3 { font-size: .92rem; margin-bottom: 8px; }
-.views-lab-list { display: flex; flex-wrap: wrap; gap: 6px; }
-.views-lab-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 10px; border: 1px solid var(--mark-border); border-radius: 4px; background: var(--mark-soft); color: var(--mark); font: 600 12.5px/1.2 var(--sans); }
-.views-lab-btn span { font-family: var(--mono); font-size: 11.5px; color: var(--muted); font-weight: 500; }
-.views-lab-btn:hover { background: var(--mark); color: var(--plate); border-color: var(--mark); }
-.views-lab-btn:hover span { color: var(--plate); }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 .steps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 12px 14px; }
 .steps-stage { border-top: 1px solid var(--line); padding-top: 8px; }
 .steps-stage h3 { font-size: 13px; font-weight: 680; margin-bottom: 5px; display: flex; gap: 6px; align-items: baseline; }
@@ -362,22 +362,22 @@ body[data-mode=present] .camera { margin-left: auto; }
 @media(max-width:900px) { .suite-edition { display: none; } }
 @media(min-width:768px) and (max-width:1023px) and (orientation:landscape) { :root { --reader-w: 48%; } }
 @media(max-width:767px), (max-width:1023px) and (orientation:portrait) {
-  :root { --mast-h: 54px; --rail-h: calc(91px + env(safe-area-inset-bottom)); --figure-h: 36svh; --anchor: calc(var(--mast-h) + var(--figure-h) + 12px); }
+  :root { --mast-h: 46px; --rail-h: calc(79px + env(safe-area-inset-bottom)); --figure-h: 36svh; --anchor: calc(var(--mast-h) + var(--figure-h) + 12px); }
   .spread { display: block; }
   .mast { padding-inline: 4px; gap: 2px; }
   .brand { font-size: 15px; gap: 4px; min-width: 44px; min-height: 44px; justify-content: center; }
   .brand .icon { width: 20px; height: 20px; }
-  .mast nav { gap: 0; }
-  .mast nav :is(a,button) { min-width: 44px; min-height: 44px; padding: 0; }
-  .mast nav span, .view-switch .icon { display: none; }
+  .mast > nav { gap: 0; }
+  .mast > nav :is(a,button) { min-width: 44px; min-height: 44px; padding: 0; }
+  .mast > nav span, .view-switch .icon { display: none; }
   .view-switch { padding: 2px; }
   .view-switch button { min-width: 44px; min-height: 44px; font-size: 11px; padding: 4px; }
   .card-deep-btn { min-height: 44px; padding: 6px 12px; }
   .steps-lbl { display: none; }
   #steps-btn { padding: 0; border: 0; background: transparent; }
   #steps-btn .icon { width: 18px; height: 18px; }
-  .views-editions { grid-template-columns: 1fr; }
-  .steps-jump, .views-lab-btn { min-height: 44px; }
+
+  .steps-jump { min-height: 44px; }
   .edition-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #figure { z-index: 3; height: var(--figure-h); grid-template-rows: 42px minmax(0,1fr) auto auto; border: 0; border-bottom: 1px solid var(--grid); }
   .figure-head, figcaption { padding-inline: var(--gutter); }
@@ -423,14 +423,14 @@ body[data-mode=present] .camera { margin-left: auto; }
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%); }
   .rail ol::-webkit-scrollbar { display: none; }
   .rail li { flex: none; scroll-snap-align: center; }
-  .rail li a { min-height: 44px; padding-inline: 12px; }
+  .rail li a { min-height: 32px; padding-inline: 12px; }
   :root:not(.enabled) .rail { position: static; }
   :root:not(.enabled) .rail ol { display: grid; grid-template-columns: repeat(3,1fr); }
   .camera { font-size: 12px; } .camera select, #explain { min-height: 44px; }
   #spoken-caption { font-size: 13px; min-height: 36px; padding: 6px var(--gutter); }
 }
 @media(max-width:374px) { .brand .brand-name { display: none; } }
-@media(max-width:360px) { .mast { gap: 2px; padding-inline: 2px; } .brand { min-width: 28px; } .rail-top > label { display: none; } .mast nav span.narr-live { display: none !important; } }
+@media(max-width:360px) { .mast { gap: 2px; padding-inline: 2px; } .brand { min-width: 28px; } .rail-top > label { display: none; } .mast > nav span.narr-live { display: none !important; } }
 @media(max-height:500px) and (orientation:landscape) {
   :root { --mast-h: 44px; --figure-h: 35svh; --rail-h: 46px; }
   #figure { grid-template-rows: 42px minmax(0,1fr) auto auto; height: calc(100svh - var(--mast-h) - var(--rail-h)); }
@@ -534,20 +534,20 @@ body[data-mode=present] .camera { margin-left: auto; }
 #audio-panel.mini .audio-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #audio-panel.mini .audio-controls { gap: 10px; }
 #audio-panel.mini #play-audio { min-height: 36px; padding: 6px 12px; }
-.mast nav button .narr-live { font-family: var(--mono); font-size: 12px; color: var(--mark); font-variant-numeric: tabular-nums; }
-.mast nav button[data-playing=true]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--mark); animation: narr-pulse 1.4s ease-in-out infinite; }
+.mast > nav button .narr-live { font-family: var(--mono); font-size: 12px; color: var(--mark); font-variant-numeric: tabular-nums; }
+.mast > nav button[data-playing=true]::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--mark); animation: narr-pulse 1.4s ease-in-out infinite; }
 @keyframes narr-pulse { 50% { opacity: .35; } }
 /* Reduced motion: the live dot stays solid instead of flickering at .001ms. */
-@media (prefers-reduced-motion: reduce) { .mast nav button[data-playing=true]::before { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .mast > nav button[data-playing=true]::before { animation: none !important; } }
 /* The caption row keeps its height when empty, so the stage never resizes under the camera. */
 #spoken-caption[hidden] { display: flex; visibility: hidden; }
 body[data-mode=present] #spoken-caption[hidden] { display: none; }
 /* Panels arrive with the same exponential ease-out as the stage; content is visible by default. */
 @keyframes panel-in { from { opacity: 0; transform: translateY(8px); } }
-#inspector:not([hidden]), #audio-panel:not([hidden]), #views-panel:popover-open, #steps-panel:popover-open { animation: panel-in .24s cubic-bezier(.16,1,.3,1); }
+#inspector:not([hidden]), #audio-panel:not([hidden]), #steps-panel:popover-open { animation: panel-in .24s cubic-bezier(.16,1,.3,1); }
 #inspector .inspect-back, #inspector .inspect-expand, #inspector .math-controls button { transition: background-color .14s ease, color .14s ease, border-color .14s ease; }
 @media (max-width: 767px), (max-width: 1023px) and (orientation: portrait) {
-  .mast nav span.narr-live:not([hidden]) { display: inline; font-size: 11.5px; }
+  .mast > nav span.narr-live:not([hidden]) { display: inline; font-size: 11.5px; }
   #audio-panel.mini { left: 8px; }
   #chapters button { min-height: 44px; }
 }

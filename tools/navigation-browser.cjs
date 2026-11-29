@@ -1,0 +1,123 @@
+'use strict';
+// Navigation and everyday-pathway gate: the grouped suite menu mounts on every view (Swiss keeps
+// its original menu), first visits open in plain mode, and /everyday/ stays calm on phones.
+const assert = require('node:assert/strict');
+const {failsGate} = require('./console-gate.cjs');
+
+const MOBILE_CHROME_LIMIT = 0.15;
+const GROUP_HEADINGS = ['Start by Goal', 'All Formats', 'Hands-on Labs'];
+const VIEWS = [
+  ['Everyday', 'everyday/', true],
+  ['Story', '', true],
+  ['Reader', 'one-token/', true],
+  ['Beamline', 'end-to-end-beamline/', true],
+  ['Tour', 'journey-tour/', true],
+  ['Observatory', 'shared/obs-core.html', true],
+  ['Swiss', 'end-to-end-swiss/', false],
+];
+// Bars that stay on screen while reading. The Reader's sticky figure is lesson content, not chrome.
+const CHROME = {Everyday: ['.suite-orientation'], Story: ['.studio-bar', '#rail'], Reader: ['.mast', '.rail']};
+
+async function open(browser, url, viewport) {
+  const page = await browser.newPage({viewport, reducedMotion: 'reduce'});
+  const errors = [];
+  page.on('console', msg => { if (failsGate(msg)) errors.push(msg.text()); });
+  page.on('pageerror', err => errors.push(err.message));
+  await page.route('https://fonts.googleapis.com/**', r => r.fulfill({contentType: 'text/css', body: ''}));
+  await page.goto(url, {waitUntil: 'load'});
+  await page.waitForFunction(() => document.querySelector('.suite-menu'), null, {timeout: 60000});
+  return {page, errors};
+}
+
+function chromeShare(page, selectors) {
+  return page.evaluate(sels => {
+    const spans = sels.flatMap(sel => [...document.querySelectorAll(sel)])
+      .map(el => el.getBoundingClientRect())
+      .filter(r => r.height > 0 && r.bottom > 0 && r.top < innerHeight)
+      .map(r => [Math.max(r.top, 0), Math.min(r.bottom, innerHeight)])
+      .sort((a, b) => a[0] - b[0]);
+    let total = 0, end = -Infinity;
+    for (const [top, bottom] of spans) {
+      if (bottom <= end) continue;
+      total += bottom - Math.max(top, end);
+      end = bottom;
+    }
+    return total / innerHeight;
+  }, selectors);
+}
+
+async function suiteMenus(browser, base) {
+  for (const [name, route, grouped] of VIEWS) {
+    const {page, errors} = await open(browser, base + route + '?rm=1', {width: 1440, height: 900});
+    try {
+      const headings = await page.locator('.suite-menu .suite-menu-heading, .suite-menu .suite-menu-labs-hd').allTextContents();
+      if (grouped) assert.deepEqual(headings, GROUP_HEADINGS, name + ' suite menu groups');
+      else assert.ok(!headings.includes('Start by Goal'), name + ' must keep its original menu');
+      assert.equal(await page.locator('#views-panel').count(), 0, name + ' still has the retired #views-panel');
+      assert.deepEqual(errors, [], name + ' console errors');
+    } finally { await page.close(); }
+  }
+  console.log('Suite menu: grouped on Everyday, Story, Reader, Beamline, Tour and Observatory; Swiss unchanged');
+}
+
+async function plainFirstVisit(browser, base) {
+  for (const [name, route] of [['Story', ''], ['Reader', 'one-token/']]) {
+    const {page} = await open(browser, base + route, {width: 1440, height: 900});
+    try {
+      assert.equal(await page.locator('body').getAttribute('data-depth'), 'basic', name + ' first visit depth');
+      const openLabs = await page.locator('main details.micro-lab[open]').count();
+      assert.equal(openLabs, 0, name + ' opens technical labs on first visit');
+      await page.goto(base + route + '?depth=deep');
+      assert.equal(await page.locator('body').getAttribute('data-depth'), 'deep', name + ' ?depth=deep');
+    } finally { await page.close(); }
+  }
+  const {page} = await open(browser, base + 'one-token/', {width: 1440, height: 900});
+  try {
+    await page.click('#depth-btn');
+    await page.reload();
+    assert.equal(await page.locator('body').getAttribute('data-depth'), 'deep', 'Reader keeps a returning reader in Deep');
+    await page.goto(base + 'one-token/?depth=basic');
+    assert.equal(await page.locator('body').getAttribute('data-depth'), 'basic', 'Reader ?depth=basic overrides the saved choice');
+  } finally { await page.close(); }
+  console.log('Story and Reader open in plain mode; ?depth and the saved Reader choice are honoured');
+}
+
+async function everydayPathway(browser, base) {
+  for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) {
+    const label = viewport.width + 'x' + viewport.height;
+    const {page, errors} = await open(browser, base + 'everyday/?from=story', viewport);
+    try {
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), label + ' everyday horizontal overflow');
+      assert.equal(await page.locator('main > section').count(), 5, label + ' everyday beats');
+      for (const section of await page.locator('main > section').all()) {
+        assert.ok(await section.locator('button, input, a').count() <= 4, label + ' a beat shows more than 4 controls');
+      }
+      await assert.doesNotReject(page.locator('.suite-orientation', {hasText: 'sat → Paris'}).waitFor(), label + ' orientation banner');
+      if (viewport.width < 768) {
+        for (const [name, route] of [['Everyday', 'everyday/?from=story'], ['Story', ''], ['Reader', 'one-token/']]) {
+          if (name !== 'Everyday') {
+            await page.goto(base + route);
+            await page.waitForFunction(() => document.querySelector('.suite-menu'), null, {timeout: 60000});
+          }
+          const share = await chromeShare(page, CHROME[name]);
+          assert.ok(share <= MOBILE_CHROME_LIMIT, `${label} ${name} sticky chrome ${(share * 100).toFixed(1)}%`);
+        }
+        await page.goto(base + 'everyday/?from=story');
+      }
+      await page.locator('.suite-orientation button').click();
+      assert.equal(await page.locator('.suite-orientation').count(), 0, label + ' banner dismisses');
+      await page.click('#guess');
+      assert.match(await page.locator('#answer').textContent(), /^In Paris it \S+/, label + ' next-word guess');
+      assert.deepEqual(errors, [], label + ' everyday console errors');
+    } finally { await page.close(); }
+  }
+  console.log('Everyday: 5 beats, at most 4 controls each, no overflow, banner and guess work, mobile chrome within 15%');
+}
+
+async function verifyNavigation(browser, base) {
+  await suiteMenus(browser, base);
+  await plainFirstVisit(browser, base);
+  await everydayPathway(browser, base);
+}
+
+module.exports = {verifyNavigation};

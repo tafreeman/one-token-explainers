@@ -36,7 +36,7 @@
       // Initialize once: a learner's later collapse must survive layout updates.
       if (lab.dataset.learningReady) return;
       lab.dataset.learningReady = 'true';
-      lab.open = true;
+      lab.open = document.body.dataset.depth === 'deep';
     });
     bindValueFeedback(root);
   }
