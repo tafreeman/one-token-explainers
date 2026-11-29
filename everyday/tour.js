@@ -11,7 +11,7 @@
   const DWELL_SECONDS = 2;        // let the scene and demo settle before moving on
   const SKIP_SECONDS = 10;
   const HOLD = 0.97;              // the clock waits here until the voice finishes a sentence
-  const FOLLOW = 0.18;            // eased follow, so sentence-sized steps never jolt the page
+  const FOLLOW = 0.18;            // eased follow per 60 Hz frame, so sentence-sized steps never jolt the page
   const SPEECH_SLACK = 1.8;       // a voice that never reports its end is let go after this
   const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
@@ -68,9 +68,10 @@
       const [from, length] = sayRange[cue.stop];
       return y0 + (y1 - y0) * Math.min(1, (cue.start - from + elapsed) / length);
     }
-    function follow(snap) {
-      const y = target();
-      scrollTo(0, snap || reduce.matches ? y : scrollY + (y - scrollY) * FOLLOW);
+    // The ease follows real time, so a slow device keeps up with the tour instead of lagging.
+    function follow(snap, dt = 1 / 60) {
+      const y = target(), share = 1 - Math.pow(1 - FOLLOW, dt * 60);
+      scrollTo(0, snap || reduce.matches ? y : scrollY + (y - scrollY) * share);
     }
 
     function hush() {
@@ -144,7 +145,7 @@
     }
     function tick(now) {
       if (state !== 'playing') return;
-      const dt = Math.min(0.1, (now - last) / 1000);
+      const wall = (now - last) / 1000, dt = Math.min(0.1, wall);
       last = now;
       const cue = cues[k];
       elapsed += dt * rate;
@@ -157,7 +158,7 @@
         if (k + 1 >= cues.length) { finish(); return; }
         enter(k + 1);
       }
-      if (!reduce.matches) follow(false);
+      if (!reduce.matches) follow(false, Math.min(0.25, wall));
       paint();
       raf = requestAnimationFrame(tick);
     }
