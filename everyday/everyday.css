@@ -3,14 +3,20 @@
 body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
 .topbar { position: relative; z-index: 2; padding: 8px max(5vw, calc((100vw - 1040px)/2)); display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--rule); font-size: 14px; }
 .topbar > span { border-left: 1px solid var(--rule); padding-left: 14px; }
-main { max-width: 1140px; padding: 0 clamp(20px,5vw,50px) 5vh; margin: auto; }
+main { max-width: 1320px; padding: 0 clamp(20px,5vw,50px) 5vh; margin: auto; }
 .opening { padding-block: clamp(32px,6vw,78px) clamp(32px,5vw,60px); }
 .time { color: var(--green); font: 650 13px/1.4 var(--mono); margin: 0 0 12px; }
 h1,h2,blockquote,.question { font-family: Georgia, serif; font-weight: 500; }
 h1 { margin: 0; font-size: clamp(54px,8.7vw,115px); letter-spacing: -.065em; line-height: .94; }
 h1 em,blockquote em { color: var(--green); }
 .opening > p:last-child { max-width: 52ch; margin: 20px 0 0; font-size: clamp(17px,2vw,22px); }
-section { border-top: 1px solid var(--rule); padding: clamp(28px,4vw,54px) 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px clamp(28px,6vw,80px); }
+/* Each beat reads like a Journey chapter: a sticky 3D stage on the left, the story and its demo
+   scrolling past on the right. Scrolling through the beat plays the stage's scene. */
+section { border-top: 1px solid var(--rule); padding: clamp(28px,4vw,54px) 0 18svh; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-areas: "stage story" "stage bench" "stage bridge"; gap: 14px clamp(28px,5vw,72px); align-items: start; }
+.stage { grid-area: stage; position: sticky; top: max(56px, 9svh); height: min(78svh, 720px); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: #f3f2ea; }
+.story { grid-area: story; min-height: 58svh; display: flex; flex-direction: column; justify-content: center; }
+.workbench { grid-area: bench; }
+.bridge { grid-area: bridge; }
 h2 { margin: 0; font-size: clamp(34px,4vw,58px); letter-spacing: -.047em; line-height: 1.04; }
 .story p:not(.time) { max-width: 47ch; margin-bottom: 0; }
 .workbench { align-self: start; background: #eeeee3; border: 1px solid var(--rule); border-radius: 10px; padding: clamp(16px,2vw,28px); }
@@ -46,7 +52,12 @@ blockquote,.question { margin: 20px 0; font-size: clamp(24px,2.8vw,36px); line-h
 }
 .weather-switch { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; min-height: 44px; }
 .weather-switch input { accent-color: var(--green); width: 20px; height: 20px; }
-@media(max-width:720px) { section { grid-template-columns: 1fr; } .workbench { min-width: 0; } }
+@media(max-width:720px) {
+  section { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "story" "bench" "bridge"; padding-bottom: 10svh; }
+  .stage { top: 0; z-index: 1; height: 42svh; min-height: 250px; margin-inline: calc(-1 * clamp(20px, 5vw, 50px)); border-radius: 0; border-inline: 0; }
+  .story { min-height: 0; }
+  .workbench { min-width: 0; }
+}
 
 /* Beat bar: stepper, narration and Go deeper stay in reach while the beats scroll past. */
 body.has-beat-bar { padding-bottom: 72px; }

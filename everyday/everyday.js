@@ -178,6 +178,73 @@
 
   beatBar();
   arrivalDemos();
+  stageScenes();
+
+  // 3D stages, as in the Journey: one shared canvas follows the beat on screen, and reading
+  // down a beat scrubs its scene (the camera flies between stations as the beat moves on).
+  // Each entry is [lesson step, scene, start, end, camera?] and the beat's progress walks through them.
+  function stageScenes() {
+    if (!window.SpineStagePool) return;
+    const TIMELINE = {
+      'ev-pieces': [['2.1', '1c', 0.02, 0.98]],
+      'ev-practice': [['3.1', '2a', 0.1, 0.9], ['3.2', '2b', 0.1, 0.9], ['3.3', '2c', 0.1, 0.9]],
+      'ev-clues': [['7.2', '5c', 0.1, 0.9, 'close'], ['7.2', '5d', 0.1, 0.9, 'director']],
+      'ev-helpers': [['7.3', '5e', 0.05, 0.95]],
+      'ev-reply': [['10.2', '6d', 0.1, 0.9, 'close'], ['12.1', '7a', 0.1, 0.98]]
+    };
+    // The engine's own pins name engineering parts; this page names what they do.
+    const PLAIN_LABELS = {
+      ribbon: 'your words', blade: 'cutting into pieces', vocab: 'a fixed box of pieces',
+      head: 'a guess for every piece', loss: 'how wrong the guess was', grad: 'small corrections',
+      cluster: 'thousands of computers', mask: 'only looking back', blocks: 'earlier words, summed up',
+      window: 'the last few words', indexer: 'picking the best clues', router: 'the dispatcher',
+      shared: 'one helper that always works', experts: 'only 6 of 384 helpers work', sampler: 'picking the next word',
+      bench: 'the weather app', backtrack: 'the answer goes back in', 'paris-attention': 'looking back at “Paris”',
+      bead: '“Paris”', weights: 'what it has learned',
+      // The in-world screen speaks plainly too, and reports the same rain as Beat 5's demo.
+      screen: {header: 'reply arriving', tool: 'asks the weather app', call: 'Paris, right now',
+        result: 'weather app: rain this morning', stop: '', status: 'reading your question…',
+        answer: 'In Paris it is raining this morning.'}
+    };
+    const clamp01 = v => Math.max(0, Math.min(1, v));
+    const phone = matchMedia('(max-width: 767px)');
+    const quality = new URLSearchParams(location.search).get('quality') || undefined;
+    const pool = SpineStagePool.create({quality, labels: PLAIN_LABELS});
+    const slots = pool.mountSlots(document);
+    // Read-only hook for the browser gate, like the Journey's window.__journey.
+    window.__everyday = Object.freeze({get stage() { return pool.stats(); }});
+    let queued = false;
+    function frame() {
+      queued = false;
+      const vh = innerHeight, target = vh * 0.5;
+      let best = null, bestScore = -Infinity;
+      for (const slot of slots) {
+        const r = slot.getBoundingClientRect();
+        if (r.height < 16 || r.bottom <= 0 || r.top >= vh) continue;
+        const visible = (Math.min(vh, r.bottom) - Math.max(0, r.top)) / r.height;
+        const score = visible * 2 - Math.abs((r.top + r.bottom) / 2 - target) / vh;
+        if (score > bestScore) { bestScore = score; best = slot; }
+      }
+      if (!best) { pool.sync({slot: '__none__'}); return; }
+      const beat = best.closest('section').getBoundingClientRect();
+      // 0 when the stage pins near the top, 1 as the beat's last line leaves.
+      const progress = clamp01((vh * 0.1 - beat.top) / Math.max(1, beat.height - vh * 0.9));
+      const steps = TIMELINE[best.dataset.slotId];
+      const i = Math.min(steps.length - 1, Math.floor(progress * steps.length));
+      const within = clamp01(progress * steps.length - i);
+      const [step, scene, from, to, shot] = steps[i];
+      best.dataset.step = step;
+      best.dataset.spatialBeat = scene;
+      best.dataset.localT = (from + (to - from) * within).toFixed(3);
+      // Phones get the engine's close shot so the mechanism fills the smaller stage.
+      best.dataset.camera = phone.matches ? 'close' : (shot || 'director');
+      pool.sync({slot: best});
+    }
+    const kick = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
+    addEventListener('scroll', kick, {passive: true});
+    addEventListener('resize', kick);
+    kick();
+  }
 
   // Each beat plays its own demo once as it comes into view, on the choice already selected,
   // so the motion is seen without hunting for a different button first.

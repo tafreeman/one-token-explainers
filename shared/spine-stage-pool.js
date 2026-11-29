@@ -253,6 +253,8 @@
     let quality = 1;
     let qualityTier = options.quality || (qualityParam === 'high' ? 'high' : (qualityParam === 'low' || lowPower) ? 'low' : 'high');
 
+    // Optional plain-language pin labels by tag (and 'bead' / 'weights'); pages that omit it keep the engine's own.
+    const labels = options.labels && typeof options.labels === 'object' ? Object.freeze({ ...options.labels }) : null;
     let settings = {
       cache: options.settings?.cache === 'miss' ? 'miss' : 'hit',
       kv: options.settings?.kv === 'dense' ? 'dense' : 'sparse',
@@ -640,6 +642,7 @@
           present,
           narrated,
           camera,
+          labels,
           settings: { ...settings }
         }
       };

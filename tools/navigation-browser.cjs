@@ -228,12 +228,36 @@ async function everydayNarration(browser, base) {
   console.log('Everyday narration starts, stops, and reports a device without a voice');
 }
 
+// The 3D stage follows each beat and stays inside the Reader's spatial budget.
+const STAGE_CALLS = 150, STAGE_TRIANGLES = 320000;
+async function everydayStages(browser, base) {
+  for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) {
+    const {page, errors} = await open(browser, base + 'everyday/', viewport);
+    try {
+      for (const id of ['pieces', 'practice', 'clues', 'helpers', 'reply']) {
+        await page.locator('#' + id).evaluate(section => scrollTo(0, section.getBoundingClientRect().top + scrollY - innerHeight * 0.1 + (section.offsetHeight - innerHeight * 0.9) * 0.5));
+        await page.waitForFunction(beat => document.querySelector('#' + beat + ' .spine-stage-slot').classList.contains('is-live')
+          && window.__everyday.stage.frames > 0 && !window.__everyday.stage.moving, id, {timeout: 20000});
+        const stats = await page.evaluate(() => window.__everyday.stage);
+        const label = viewport.width + ' ' + id;
+        assert.equal(stats.failed, false, label + ' stage failed to load');
+        assert.equal(stats.engine, 'spatial', label + ' stage engine');
+        assert.ok(stats.calls < STAGE_CALLS, `${label} draw calls ${stats.calls}`);
+        assert.ok(stats.triangles < STAGE_TRIANGLES, `${label} triangles ${stats.triangles}`);
+      }
+      assert.deepEqual(errors, [], viewport.width + ' everyday stage console errors');
+    } finally { await page.close(); }
+  }
+  console.log('Everyday 3D stages: each beat goes live in the spatial engine within the draw-call and triangle budget at 1440 and 390');
+}
+
 async function verifyNavigation(browser, base) {
   await suiteMenus(browser, base);
   await plainFirstVisit(browser, base);
   await everydayPathway(browser, base);
   await everydayArrival(browser, base);
   await everydayNarration(browser, base);
+  await everydayStages(browser, base);
 }
 
 module.exports = {verifyNavigation};
