@@ -463,14 +463,14 @@ body.present-mode .step.is-active > .card{ box-shadow:0 24px 54px -22px rgba(0,0
   .studio-bar{ flex-wrap:wrap; padding:6px var(--gutR) 6px var(--gutL); gap:6px 8px }
   .studio-left,.studio-right{ flex-wrap:wrap; gap:6px }
   .bar-ctl{ min-height:44px; padding:0 10px; font-size:12px }
-  .obs-aside{ inset:auto 0 0; width:100%; height:45dvh; border-radius:18px 18px 0 0; padding:16px 20px }
+  .obs-dialog .obs-aside{ inset:auto 0 0; width:100%; height:45dvh; border-radius:18px 18px 0 0; padding:16px 20px }
   .state-preview .chapter .scrolly{ display:block; min-height:0 }
   .state-preview .chapter .stage-wrap{ min-height:0; height:40svh }
   .state-preview .chapter .stage{ height:100% }
   .state-preview .chapter .step.chosen{ margin-top:12px }
   .obs-host.tile{ width:43%; bottom:4px; right:4px }
   .obs-engine.tile .obs-hit span{ font-size:11px; padding:5px 7px; left:4px; bottom:4px }
-  .obs-aside h2{ font-size:25px }
+  .obs-dialog .obs-aside h2{ font-size:25px }
 }
 @media (prefers-reduced-motion:reduce){ .dyn,.card,.r-dot,.modes .knob{ transition-duration:.01s } .finale-capstone,.studio-bar .studio-right{ transition:none !important } }
 
@@ -529,6 +529,8 @@ body.present-mode .step.is-active > .card{ box-shadow:0 24px 54px -22px rgba(0,0
 .obs-aside{ box-sizing:border-box; position:fixed; right:12px; top:12px; bottom:12px; width:calc(30vw - 24px); overflow:auto; overscroll-behavior:contain; padding:clamp(15px,2vw,32px); z-index:23; --c-acc:#79551d; animation:aside-in .24s var(--ease) both }
 .obs-aside .obs-top-actions{ justify-content:flex-end }
 .obs-aside .obs-actions:last-child{ margin-top:20px }
+@media (min-width:768px){ .obs-aside{ top:60px } }
+@media (min-width:768px) and (max-width:1023px){ .obs-aside{ width:clamp(300px,38vw,360px) } }
 .obs-aside .obs-panel h3{ margin-top:1em }
 .obs-dialog.expanded .obs-engine.incoming{ animation:drawer-in .38s var(--ease) both }
 .obs-dialog.expanded .obs-engine.outgoing{ animation:drawer-out .28s var(--ease) both }

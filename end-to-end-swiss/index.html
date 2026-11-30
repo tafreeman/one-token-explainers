@@ -320,6 +320,7 @@ body{padding-bottom:calc(var(--rail) + env(safe-area-inset-bottom,0px))}
 #axis::-webkit-slider-thumb{transition:transform 120ms var(--ease-out)}
 #axis:active::-webkit-slider-thumb{transform:scale(1.15)}
 @media (max-width:900px){
+  :root{--rail:68px}
   .rail{grid-template-columns:88px minmax(0,1fr);grid-template-rows:44px 23px;gap:0 16px}
   .axis-stepper{grid-column:1;grid-row:1;align-self:start}
   .rail-track{grid-column:2;grid-row:1}
