@@ -114,13 +114,16 @@
       const y0 = el.getBoundingClientRect().top + scrollY - vh * 0.1;
       return [Math.min(y0, max), Math.min(y0 + Math.max(0, el.offsetHeight - vh * 0.9), max)];
     }
-    // Where the page should be for the current cue: glide in, read down the beat, hold at its end.
+    // Where the page should be for the current cue: glide in, step down the beat a sentence at a
+    // time, hold at its end. The page holds still while a sentence plays. Creeping with the clock
+    // moved whole pixels every few frames, which juddered the stage, and a recorded clip's clock
+    // can tick back a hair and nudge the page up.
     function target() {
       const cue = cues[k], [y0, y1] = span(cue.stop), f = Math.min(1, elapsed / cue.dur);
       if (cue.kind === 'move') return reduce.matches ? y0 : moveFrom + (y0 - moveFrom) * smooth(f);
       if (cue.kind === 'dwell') return y1;
       const [from, length] = sayRange[cue.stop];
-      return y0 + (y1 - y0) * Math.min(1, (cue.start - from + elapsed) / length);
+      return y0 + (y1 - y0) * Math.min(1, (cue.start - from) / length);
     }
     // The ease follows real time, so a slow device keeps up with the tour instead of lagging.
     function follow(snap, dt = 1 / 60) {
