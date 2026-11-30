@@ -415,7 +415,7 @@ A_i   = (r_i − mean(r)) / (std(r) + ε_std)      # equal rewards give A_i = 0;
 
     <article class="step beat" data-beat="4b">
       <h3>Rendered, screened, tokenized</h3>
-      <p>The server renders tools, system prompt and messages into one sequence with the chat template, and input safety classifiers screen it. Then it is tokenized with the same vocabulary used in training, so <span class="tokref">“ Paris”</span> gets the same ID it had in the corpus.</p>
+      <p>The server renders tools, system prompt and messages into one sequence with the chat template, and input safety classifiers screen it. Then it is tokenized with the same vocabulary used in training, so <span class="tokref">“ Paris”</span> gets the same ID it had in the corpus. That ID, 11111, is DeepSeek‑V4’s; Claude’s own tokenizer is not published.</p>
       <table class="spec"><tr><td>Render order</td><td>tools → system → messages</td><td><i class="src">Anthropic</i></td></tr><tr><td>Classifier stop</td><td>stop_reason "refusal"</td><td><i class="src">Anthropic</i></td></tr></table>
     </article>
 
@@ -465,7 +465,7 @@ H_res = SinkhornKnopp(·)    # doubly stochastic: rows and columns sum to 1</cod
 
     <article class="step beat" data-beat="5c">
       <h3>Attention looks back</h3>
-      <p>In every layer, <span class="tokref">“ Paris”</span> forms a query and scores it against the keys of earlier tokens. Thicker arcs mean more weight. <span id="mask-meaning" data-mark="mask">The causal mask, the red plate, hides everything after it.</span> 128 heads do this in parallel, each with its own projections, and position enters through rotary encoding (RoPE).</p>
+      <p>In every layer, <span class="tokref">“ Paris”</span> forms a query and scores it against the keys of earlier tokens. Thicker arcs mean more weight. <span id="mask-meaning" data-mark="mask">The causal mask, the red plate, hides everything after it.</span> 128 query heads do this in parallel and share a single key/value head, and position enters through rotary encoding (RoPE).</p>
       <code class="eq">out = softmax( q · Kᵀ / √d + <span tabindex="0" data-eq-target="mask" aria-describedby="mask-meaning">mask</span> ) · V</code>
       <table class="spec"><tr><td>Attention heads</td><td>128</td><td><i class="src rep">DeepSeek‑V4</i></td></tr><tr><td>Arc weights</td><td>drawn, not computed</td><td><i class="src ill">Illustrative</i></td></tr></table>
     </article>
@@ -602,7 +602,7 @@ output_config: { effort: "high" }</code>
       <thead><tr><th>Part</th><th>Claude Fable 5.2 · Anthropic</th><th>Drawn as · representative</th></tr></thead>
       <tbody>
         <tr><td>Context and output</td><td><span class="num">1M</span> tokens in, up to <span class="num">128K</span> out</td><td><span class="num">1,048,576</span> positions via YaRN ×16</td></tr>
-        <tr><td>Thinking</td><td>Adaptive mode always enabled; effort low to max; readable reasoning summarized</td><td>Trained with verifiable-reward RL</td></tr>
+        <tr><td>Thinking</td><td>Adaptive mode always enabled; effort low to max; readable summary optional, omitted by default</td><td>Trained with verifiable-reward RL</td></tr>
         <tr><td>Layers and size</td><td>Not published</td><td><span class="num">61</span> layers, <span class="num">1.6T</span> parameters, <span class="num">49B</span> active</td></tr>
         <tr><td>Experts</td><td>Not published</td><td><span class="num">384</span> routed + <span class="num">1</span> shared, <span class="num">6</span> active</td></tr>
         <tr><td>Attention</td><td>Not published</td><td>Compressed sparse attention, top-k <span class="num">1,024</span>, window <span class="num">128</span>, plus heavily compressed layers</td></tr>

@@ -141,5 +141,5 @@ Station five. Benchmarks and red teams sign off, and the weights freeze before a
 **Release gate**
 Post-training is done. The weights pass the release gate and freeze. From here on, the model only answers.
 
-**20b · Weights stay fixed; activations change** (replaces 20 on the Journey tour)
+**20b · Weights stay fixed; activations change** (replaces 20 on the Journey story, which is inference-only; the Tour plays 20)
 During inference, the weights stay fixed. Only the activations and the attention cache change as "sat" passes through. Nothing is learned.
