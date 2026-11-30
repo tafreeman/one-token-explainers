@@ -70,6 +70,12 @@
 .eq [data-eq-target]:is(:hover,:focus-visible),
 .step:has(.eq [data-eq-target="mask"]:is(:hover,:focus-visible)) p [data-mark="mask"] { text-decoration: underline; text-underline-offset: .16em }
 .eq [data-eq-target]:focus-visible { outline: 1px solid currentColor; outline-offset: 2px }
+/* Touch: reach the 44px target size on the lab's own controls. */
+@media (pointer: coarse) {
+  .micro-lab > summary { padding-block: .8rem }
+  .ml-trace > summary { min-height: 44px; box-sizing: border-box }
+  .ml-tokens button, .ml-presets button, .ml-prefix button, .ml-break { min-height: 44px }
+}
 @media (prefers-reduced-motion: reduce) {
   .ml-pieces > span, .ml-weight, .ml-break, .ml-presets button, .ml-prefix button { transition: none }
   .ml-graphic rect, .ml-graphic line, .ml-graphic circle { transition: none }

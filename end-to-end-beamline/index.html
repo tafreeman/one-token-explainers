@@ -47,8 +47,8 @@ a:hover{text-decoration-thickness:2px}
 #tags{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
 .tag{position:absolute;left:0;top:0;transform:translate3d(-999px,-999px,0);font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink);white-space:nowrap;opacity:0;transition:opacity .35s var(--ease)}
 .tag.on{opacity:1}
-.tag span{display:block;transform:translate(-50%,calc(-100% - 10px - var(--lift,0px)));background:var(--hall);border:1px solid var(--ink);padding:5px 7px 4px}
-.tag span::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:calc(10px + var(--lift,0px));background:var(--ink)}
+.tag span{display:block;transform:translate(calc(-50% + var(--sx,0px)),calc(-100% - 10px - var(--lift,0px)));background:var(--hall);border:1px solid var(--ink);padding:5px 7px 4px}
+.tag span::after{content:"";position:absolute;left:calc(50% - var(--sx,0px));top:100%;width:1px;height:calc(10px + var(--lift,0px));background:var(--ink)}
 .tag.quiet span{border-color:var(--steel);color:var(--ink-2)}
 .tag.quiet span::after{background:var(--steel)}
 body:has([data-eq-target="mask"]:is(:hover,:focus-visible)) .tag[data-mark="mask"] span{background:var(--ink);color:var(--hall)}
@@ -170,19 +170,22 @@ html.watch-mode .cam-bar{display:inline-flex}
 
 @media (max-width:1360px){.legend{display:none}.topbar .src-link{margin-left:auto}}
 @media (max-width:860px){
-  :root{--top:52px;--strip:54px;--pad-l:20px}
-  #stage{top:var(--top);height:calc(46svh - var(--top));bottom:auto;z-index:3;border-bottom:1px solid var(--rule)}
-  #tags{top:var(--top);height:calc(46svh - var(--top));z-index:4}
-  main{padding-top:46svh}
-  .hero{height:auto;min-height:0;padding:28px var(--pad-l) 48px}
+  :root{--top:52px;--strip:54px;--pad-l:20px;--stage-h:48svh}
+  #stage{top:var(--top);height:calc(var(--stage-h) - var(--top));bottom:auto;z-index:3;border-bottom:1px solid var(--rule)}
+  #tags{top:var(--top);height:calc(var(--stage-h) - var(--top));z-index:4}
+  main{padding-top:var(--stage-h)}
+  .hero{height:auto;min-height:0;padding:20px var(--pad-l) calc(var(--strip) + 32px)}
+  h1{font-size:clamp(38px,11.5vw,56px);margin-bottom:14px}
+  .hero p{margin-bottom:10px}
+  .hero .facts{margin-bottom:18px}
   .hero .lede{position:static;max-width:none}
   .opener{min-height:70svh;padding:36px var(--pad-l) 40px}
   .step{width:auto;min-height:64svh;padding:40px var(--pad-l)}
   .finale{height:360svh}
-  .finale .readout{top:calc(46svh + 16px)}
+  .finale .readout{top:calc(var(--stage-h) + 16px)}
   .strip button{font-size:0;padding:30px 0 0}
-  .strip button b{font-size:11px;margin-right:0}
-  .strip button[aria-current="step"]{position:relative;z-index:2;font-size:11px;white-space:nowrap;background:var(--hall);padding:30px 5px 0}
+  .strip button b{font-size:12px;margin-right:0}
+  .strip button[aria-current="step"]{position:relative;z-index:2;font-size:11px;white-space:nowrap;background:var(--hall);padding:30px 12px 0 5px;box-shadow:-6px 0 0 var(--hall)}
   .strip button[aria-current="step"] b{margin-right:4px}
   .strip .rail,.strip .done{top:18px}.strip .marker{top:12px}.strip button::before{top:13px}
   .ledger td:first-child{width:auto}
@@ -203,7 +206,20 @@ html.watch-mode .cam-bar{display:inline-flex}
 .cap span{max-width:min(68ch,100%);background:var(--ink);color:#fff;font:500 15.5px/1.45 var(--sans);padding:8px 13px 9px;text-wrap:balance;text-align:center}
 @media (max-width:860px){.narr .ctl span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}.narr .ctl{position:relative;padding:0 8px}.mode-switch .ctl{min-height:28px;padding:5px 8px;font-size:11.5px;gap:4px}.mode-switch .ctl svg{width:12px;height:12px}.cam-bar{top:calc(var(--top) + 8px);right:10px}.cam-bar .cam-k{display:none}.cam-bar button{padding:5px 8px;min-height:32px;font-size:11px}html.watch-mode .step{width:auto;min-height:46svh;padding:28px var(--pad-l)}.cap{top:calc(46svh - 12px);bottom:auto;transform:translateY(-100%)}.cap.on{transform:translateY(-100%)}.cap span{font-size:14px}}
 @media (max-width:860px){.topbar{gap:8px}.brand{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.topbar .mode-switch{margin-left:auto}}@media (max-width:540px){.topbar{padding:0 8px;gap:5px}.topbar .brand,.topbar .src-link{display:none}.topbar .suite-home{font-size:11px!important}.topbar .suite-switch a,.topbar .suite-switch span[aria-current="page"]{padding:3px 5px;font-size:11px}.mode-switch .ctl{padding:5px 6px;font-size:11px}.narr .ctl{padding:0 6px}}
-@media (prefers-reduced-motion:reduce){.tag,.btn,.cap,.cam-bar button,.watch-study-cta{transition:none}}
+/* polish: pressed feedback, focus on dark/pressed controls, touch targets */
+.ctl:active,.cam-bar button:active,.watch-study-cta:active{transform:translateY(1px)}
+.btn:active{transform:translateY(2px)}
+.ctl[aria-pressed="true"]:focus-visible,.cam-bar button[aria-pressed="true"]:focus-visible,.btn:focus-visible{outline-color:var(--token);outline-offset:2px}
+.strip button:focus-visible{outline-offset:-3px}
+.cam-bar button:focus-visible{outline-offset:1px}
+@media (pointer:coarse){
+  .ctl{min-height:40px}
+  .cam-bar button{min-height:40px;padding-inline:10px}
+  .mode-switch .ctl{min-height:40px}
+  .watch-study-cta{min-height:40px}
+  .strip button{min-width:24px}
+}
+@media (prefers-reduced-motion:reduce){.tag,.btn,.cap,.cam-bar button,.watch-study-cta{transition:none}.ctl:active,.cam-bar button:active,.watch-study-cta:active,.btn:active{transform:none}}
 </style>
 <link rel="stylesheet" href="../shared/micro-labs.css">
 <script src="../shared/real-traces.js"></script><script src="../shared/micro-labs.js"></script>
@@ -1363,7 +1379,7 @@ setStudy(initStudy);
 if (initStudy && qs.has('lab')) addEventListener('load', () => MicroLabs.reveal(document, qs.get('lab')), {once:true});
 if (qs.has('cam')) setCamPreset(qs.get('cam'));
 window.__beamline = { get mode() { return viewMode; }, get camPreset() { return camPreset; }, setMode: m => setStudy(m === 'study'), setCamPreset };
-function probeY() { return narrow() ? innerHeight * .46 + innerHeight * .54 * .3 : innerHeight * .52; }
+function probeY() { return narrow() ? innerHeight * .48 + innerHeight * .52 * .3 : innerHeight * .52; }
 function jumpTo(id, instant) { const g = beatGeo.find(b => b.id === id); if (!g) return; const y = id === 'ledger' ? g.top - $('.topbar').offsetHeight : g.top + Math.min(g.h * .38, innerHeight * .4) - probeY() + 2; scrollTo({ top: Math.max(0, y), behavior: instant || RM ? 'auto' : 'smooth' }); }
 document.querySelectorAll('[data-jump]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); jumpTo(a.dataset.jump); }));
 
@@ -1574,7 +1590,7 @@ function frame(now) {
     else if (b.follow === 'tower') { wantTgt.set(S.tower.x + f[3], f[4], f[5]); wantPos.set(S.tower.x + f[0], f[1], f[2]); }
     else { wantTgt.copy(anchor); wantPos.set(anchor.x + f[0], anchor.y + f[1], anchor.z + f[2]); if (anchor.y > 3) wantPos.y = anchor.y + 3; }
   } else { const c = b.cam || B.hero.cam; wantPos.set(c[0], c[1], c[2]); wantTgt.set(c[3], c[4], c[5]); }
-  const k = Math.pow(Math.max(1, A0 / aspect), .9); wantPos.sub(wantTgt).multiplyScalar(k).add(wantTgt);
+  const k = Math.pow(Math.max(1, A0 / aspect), narrow() ? .78 : .9); wantPos.sub(wantTgt).multiplyScalar(k).add(wantTgt);
   if (viewMode === 'watch' && camPreset !== 'director') {
     const dv = wantPos.clone().sub(wantTgt);
     const r = dv.length();
@@ -1664,6 +1680,8 @@ function resolveTags(textEl) {
     for (let k = 0; k < 8; k++) { r = rectAt(lift); const o = placed.find(p => hit(r, p)); if (!o) break; lift += r.b - o.t + 1; if (lift > TAG_MAXLIFT) break; }
     const onText = blocks.some(t => hit(r, { l: t.left, r: t.right, t: t.top - tagTop, b: t.bottom - tagTop }));
     const ok = lift <= TAG_MAXLIFT && !onText;
+    const sx = Math.max(6 - (e._x - w / 2), Math.min(0, innerWidth - 6 - (e._x + w / 2)));   // keep the label inside the viewport; leader stays on its point
+    e.style.setProperty('--sx', (sx > 0 ? sx : Math.min(0, sx)).toFixed(0) + 'px');
     e.style.setProperty('--lift', ok ? lift.toFixed(0) + 'px' : '0px'); e.classList.toggle('on', ok);
     if (ok) placed.push(r);
   }

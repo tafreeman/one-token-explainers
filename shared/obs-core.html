@@ -1023,7 +1023,8 @@
       .top-bar { padding: 6px 8px; left: 12px; right: 12px; top: 8px; gap: 6px; }
       .brand-group { width: 100%; justify-content: flex-start; }
       .brand-title { white-space: nowrap; font-size: 13px; }
-      .brand-tag { display: block; margin-left: auto; padding-left: 8px; }
+      .brand-tag { display: block; margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .brand-group { min-width: 0; }
       .top-actions {
         display: flex; align-items: center; gap: 6px; width: 100%;
         overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; overscroll-behavior-x: contain;

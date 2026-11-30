@@ -499,7 +499,7 @@
 
 @media (max-width: 480px) {
   .learning-strip { padding-inline: 8px; }
-  .learning-strip text { font-size: 11.5px; }
+  .learning-strip text { font-size: 14.5px; } /* the 440-wide viewBox renders at ~0.7 here, so this reads as ~10px */
   .learning-handover { padding: 12px; }
   .learning-handover .learning-chip { width: 100%; justify-content: flex-start; }
 }

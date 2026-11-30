@@ -250,6 +250,8 @@ figcaption { border-top: 1px solid var(--line); min-height: 66px; padding-block:
 #explain { border: 1.5px solid var(--mark); color: var(--mark); font-weight: 650; }
 #spoken-caption { padding: 9px clamp(15px,2.2vw,36px); background: var(--ink); color: white; font-size: 15px; line-height: 1.4; text-align: left; min-height: 44px; display: flex; align-items: center; }
 .rail { position: fixed; z-index: 7; inset: auto 0 0; min-height: var(--rail-h); background: var(--plate); padding: 0 var(--gutter) env(safe-area-inset-bottom); border-top: 1px solid var(--line); }
+/* Soft fade so lesson text meets the rail without a hard cut. */
+.rail::before { content: ""; position: absolute; inset: auto 0 100% 0; height: 18px; background: linear-gradient(to top, rgba(246,245,242,.92), rgba(246,245,242,0)); pointer-events: none; }
 .rail-top { display: flex; align-items: center; height: 28px; gap: 10px; }
 .rail-top > label { font-size: 12.5px; font-weight: 620; color: var(--muted); }
 .rail-top input { flex: 1; min-width: 28px; margin: 0; height: 24px; background: transparent; }
@@ -370,7 +372,7 @@ body[data-mode=present] .camera { margin-left: auto; }
   .mast > nav { gap: 0; }
   .mast > nav :is(a,button) { min-width: 44px; min-height: 44px; padding: 0; }
   .mast > nav span, .view-switch .icon { display: none; }
-  .view-switch { padding: 2px; }
+  .view-switch { padding: 0; border: 0; box-shadow: inset 0 0 0 1px var(--line); }
   .view-switch button { min-width: 44px; min-height: 44px; font-size: 11px; padding: 4px; }
   .card-deep-btn { min-height: 44px; padding: 6px 12px; }
   .steps-lbl { display: none; }
