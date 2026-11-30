@@ -100,8 +100,8 @@
     const shares = trained ? [72, 26, 2] : [34, 33, 33];
     document.querySelectorAll('.guesses i').forEach((bar, i) => bar.style.setProperty('--share', String(shares[i] / 100)));
     byId('practice-note').textContent = trained
-      ? 'In this example, rain now leads. Street still fits. Toast has nearly dropped away.'
-      : 'Before practice, rain, street and toast are almost tied in this example.';
+      ? 'In this made-up example, rain now leads. Street still fits. Toast has nearly dropped away.'
+      : 'Before practice, rain, street and toast are almost tied in this made-up example.';
   });
 
   // Layer zero, averaged across heads, at the first piece of Paris. Later
@@ -140,7 +140,7 @@
       wakeWave(teams[team].filter(i => !teams[previousTeam].includes(i)).map(i => tiles[i]));
     }
     previousTeam = team;
-    byId('team-note').textContent = name + ' wakes six of these thirty-six. The real assistant calls six of its 384 helpers for each piece.';
+    byId('team-note').textContent = name + ' wakes six of these thirty-six. A large model like DeepSeek‑V4‑Pro calls six of its 384 helpers for each piece.';
   });
 
   const tool = byId('weather-tool');
@@ -197,8 +197,8 @@
       ribbon: 'your words', blade: 'cutting into pieces', vocab: 'a fixed box of pieces',
       head: 'a guess for every piece', loss: 'how wrong the guess was', grad: 'small corrections',
       cluster: 'thousands of computers', mask: 'only looking back', blocks: 'earlier words, summed up',
-      window: 'the last few words', indexer: 'picking the best clues', router: 'choosing the helpers',
-      shared: 'one helper that always works', experts: 'only 6 of 384 helpers work', sampler: 'picking the next word',
+      window: 'the most recent pieces', indexer: 'picking the best clues', router: 'choosing the helpers',
+      shared: 'one helper that always works', experts: 'only 6 of 384 helpers work', sampler: 'picking the next piece',
       bench: 'the weather app', backtrack: 'the answer goes back in', 'paris-attention': 'looking back at “Paris”',
       bead: '“Paris”', weights: 'what it has learned',
       // The in-world screen speaks plainly too, and reports the same rain as Beat 5's demo.

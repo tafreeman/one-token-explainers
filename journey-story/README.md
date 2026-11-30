@@ -3,7 +3,7 @@
 A scrolling 3D story of one token through DeepSeek-V4-Pro, from raw text to the next token, in six chapters. Chapters four and five open onto 3D rooms, placed beside the diagram on desktop and below it at widths up to 1023 px. The other four dock a 3D tile beside the original blueprint diagram.
 
 - **Open:** <https://tafreeman.github.io/one-token-explainers/journey-story/> · local <http://localhost:8000/journey-story/>
-- **Entry:** `index.html`. It links to the [guided tour](../journey-tour/).
+- **Entry:** the root [`../index.html`](../index.html). `journey-story/index.html` is only a redirect stub to it; this folder still holds `component-math.*`, shared by the hub, the Tour and the Reader. The hub links to the [guided tour](../journey-tour/).
 - **Depends on:**
   - [`../shared/obs-core.html`](../shared/), the 3D engine, embedded with `?embed=1`.
   - [`../shared/journey-narration/`](../shared/journey-narration/), the clips and manifest.

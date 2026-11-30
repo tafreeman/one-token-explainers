@@ -1354,7 +1354,7 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         camOffset: [-7.2, 5.8, 8.8],
         labelY: 3.6,
         assembly: 'Dual-Tower Tensor Press Forging Base Weights',
-        keyFact: "DeepSeek-V4-Pro: 33T tokens · Muon + AdamW · FP8 training, FP4 experts (QAT)",
+        keyFact: "DeepSeek-V4-Pro: 33T tokens · Muon + AdamW · FP8 mixed-precision training (FP4 expert QAT comes later, in post-training)",
         keyFactSource: "DeepSeek-V4 paper",
         what: 'The main training press that builds the initial "Base Model"—a giant file of tunable float parameters (weights) forged from trillions of tokens.',
         doing: "The model predicts the next token at each position and backpropagates the cross-entropy loss. Muon uses hybrid Newton–Schulz iterations to bring the singular values of a 2D hidden matrix’s momentum update near one. AdamW scales each coordinate of the embedding table, LM head, RMSNorm gains, and mHC static biases and gating factors using its own gradient history. DeepSeek-V4-Pro also trains a multi-token-prediction objective (`num_nextn_predict_layers: 1`) one token further ahead.",
@@ -1936,7 +1936,7 @@ let gantryShell=null;
           'Generate Attempts: Instead of guessing once, Post-Training (TR-5) asks the center Model Core for a group of independent candidate solutions (the scene shows 8; e.g., 8–64) to a hard code/math problem.',
           'Automated Grading: Real compilers, unit tests, and math solvers grade each attempt—tipping the balance toward passing emerald solutions.',
           'Relative Scoring (GRPO): Each attempt is scored against the group average so the model learns what separates winning logic from failing logic.',
-          'Consolidate & Update: Reinforced updates train each domain specialist under a KL anchor, then On-Policy Distillation (OPD) merges all specialists into one unified model.'
+          'Consolidate & Update: Reinforced updates (GRPO) train each domain specialist, then On-Policy Distillation (OPD), a reverse-KL objective toward those specialists, merges them into one unified model.'
         ]
       },
       AGENT: {
@@ -5032,8 +5032,8 @@ let gantryShell=null;
     // Non-obscuring label offsets & progressive LOD tiers (Tier 1 = mid-zoom landmarks, Tier 2 = close-zoom sub-stages)
     const LABEL_META = {
       'TR-1':  { tier: 1, dx: -1.6, dy: 4.3, dz: 0,    sub: '33T CORPUS ETL' },
-      'TR-2':  { tier: 1, dx: -1.6, dy: 3.7, dz: 0,    sub: '129K BPE + VIT' },
-      'TR-3':  { tier: 1, dx: -1.6, dy: 4.4, dz: 0,    sub: 'MUON · FP4 + FP8' },
+      'TR-2':  { tier: 1, dx: -1.6, dy: 3.7, dz: 0,    sub: '129K BPE · VIT IN VLMS' },
+      'TR-3':  { tier: 1, dx: -1.6, dy: 4.4, dz: 0,    sub: 'MUON + ADAMW · FP8' },
       'TR-4':  { tier: 1, dx: -1.6, dy: 3.5, dz: 0,    sub: '4K → 16K → 64K → 1M CTX' },
       'TR-5':  { tier: 1, dx: -1.6, dy: 3.8, dz: 0,    sub: 'GRPO SPECIALISTS + OPD' },
       'TR-6':  { tier: 1, dx: -1.6, dy: 4.2, dz: 0,    sub: 'BENCH + FREEZE θ*' },
@@ -5043,7 +5043,7 @@ let gantryShell=null;
       'MD-2a': { tier: 2, dx: -4.8, dy: 0.4, dz: 0,    side: 'left',  sub: 'PRE-NORM COPY' },
       'MD-2b': { tier: 2, dx:  4.6, dy: 1.6, dz: 0.8,  side: 'right', sub: 'CSA 4× / HCA 128×' },
       'MD-2c': { tier: 2, dx: -4.6, dy: 1.2, dz: 0.8,  side: 'left',  sub: '64D DECOUPLED ROPE' },
-      'MD-2d': { tier: 1, dx:  4.8, dy: 2.0, dz: -0.6, side: 'right', sub: '10% KV · HBM3E' },
+      'MD-2d': { tier: 1, dx:  4.8, dy: 2.0, dz: -0.6, side: 'right', sub: '10% OF V3.2 KV AT 1M' },
       'MD-2e': { tier: 2, dx: -4.6, dy: 0.4, dz: 0,    side: 'left',  sub: '4-STREAM mHC MERGE' },
       'MD-2f': { tier: 2, dx:  4.6, dy: 0.4, dz: 0,    side: 'right', sub: 'PRE-FFN NORM' },
       'MD-2g': { tier: 2, dx: -4.8, dy: 1.0, dz: 0.4,  side: 'left',  sub: 'TOP-6 OF 384' },

@@ -395,7 +395,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
       </article>
       <article class="step" id="step-6.3" data-step="6.3">
         <h3><span class="sn">6.3</span>The same tokenizer</h3>
-        <p>The prompt is cut by the tokenizer used in training, so “&nbsp;Paris” gets the same ID it had in stage 2.</p>
+        <p>The prompt is cut by the same tokenizer the model was trained with, so “&nbsp;Paris” gets the same ID it had in stage 2. That ID, 11111, is DeepSeek‑V4‑Pro’s; Claude uses its own tokenizer, which Anthropic doesn’t publish.</p>
       </article>
       <article class="step" id="step-6.4" data-step="6.4">
         <h3><span class="sn">6.4</span>Check the prefix cache</h3>
@@ -443,7 +443,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
       </article>
       <article class="step" id="step-7.2" data-step="7.2">
         <h3><span class="sn">7.2</span>Attend, sparsely</h3>
-        <p>RMSNorm rescales a copy of the vector, then causal attention uses only permitted current and earlier positions. In DeepSeek‑V4, compressed sparse attention (CSA) selects compressed entries with a lightweight indexer, while heavily compressed attention (HCA) reads more compressed summaries. Both also read a recent-token window. RoPE rotates part of each query and key to encode position.</p>
+        <p>RMSNorm rescales a copy of the vector, then causal attention uses only permitted current and earlier positions. In DeepSeek‑V4, compressed sparse attention (CSA) selects compressed entries with a lightweight indexer, while heavily compressed attention (HCA) reads more heavily compressed summaries without that selection step. Both also read a recent-token window. RoPE rotates part of each query and key to encode position.</p>
         <p class="plain"><b>In plain words:</b> each token looks back at earlier tokens to decide which ones matter. DeepSeek‑V4 keeps a compressed summary of the past, so it does not reread everything.</p>
 
         <fieldset class="effort">
@@ -469,7 +469,7 @@ out    = attend(q, kv_compressed[blocks] ∪ kv[-128:])</code></pre>
       </article>
       <article class="step" id="step-7.3" data-step="7.3">
         <h3><span class="sn">7.3</span>Route to 6 of 384 experts</h3>
-        <p>A router scores 384 expert networks and keeps the top 6, and one shared expert always runs. Their outputs are weighted and summed. That’s why only 49B of the 1.6T parameters touch this token.</p>
+        <p>A router scores 384 expert networks and keeps the top 6, and one shared expert always runs. Their outputs are weighted and summed. That’s why only 49B of the 1.6T parameters touch this token. The first 3 MoE layers pick their experts by a fixed hash of the token instead.</p>
         <p class="plain"><b>In plain words:</b> this layer is a mixture of experts (MoE): it holds hundreds of small specialists, and a router picks six of them for this token while the rest stay idle.</p>
         <p class="concept-bridge-row"><a class="concept-bridge try-it" data-inspect="moe-router" href="../journey-tour/index.html#concept=moe-router" aria-label="Try it → MoE router, with labs and a 3D cutaway">Try it → MoE router</a></p>
         <div class="technical-detail">
@@ -730,7 +730,7 @@ data: {"delta": {"type": "input_json_delta",
       </div>
       <ol class="recap">
         <li><span class="n">01</span><a href="#s-1">Corpus</a><span>Documents pooled, deduplicated, filtered and mixed.</span></li>
-        <li><span class="n">02</span><a href="#s-2">Tokens</a><span>Illustrative byte-level BPE maps “&nbsp;Paris” to one ID.</span></li>
+        <li><span class="n">02</span><a href="#s-2">Tokens</a><span>DeepSeek‑V4‑Pro’s byte-level BPE maps “&nbsp;Paris” to one ID.</span></li>
         <li><span class="n">03</span><a href="#s-3">Pretrain</a><span>Next-token prediction builds the tower.</span></li>
         <li><span class="n">04</span><a href="#s-4">Post-train</a><span>Demonstrations, graded attempts, written principles.</span></li>
         <li><span class="n">05</span><a href="#s-5">Release</a><span>Evaluations, red-teaming, classifiers. Weights frozen.</span></li>
@@ -748,7 +748,7 @@ data: {"delta": {"type": "input_json_delta",
 <section class="sources" id="sources" aria-labelledby="h-src">
   <div>
     <h2 id="h-src">Sources</h2>
-    <p>Token IDs, probabilities, the request body, the weather result and thinking-token counts are illustrative. Figures marked <span class="rep">*</span> are DeepSeek‑V4‑Pro’s published values, used as a representative frontier design; Anthropic doesn’t publish Claude’s architecture. Claude facts reflect Anthropic’s API documentation as of 23 November 2026. Data filtering, serving schedules and token segmentation are teaching examples unless explicitly documented.</p>
+    <p>Token IDs are DeepSeek‑V4‑Pro’s real tokenizer output. Probabilities, the request body, the weather result and thinking-token counts are illustrative. Figures marked <span class="rep">*</span> are DeepSeek‑V4‑Pro’s published values, used as a representative frontier design; Anthropic doesn’t publish Claude’s architecture. Claude facts reflect Anthropic’s API documentation as of 23 November 2026. Data filtering, serving schedules and token segmentation are teaching examples unless explicitly documented.</p>
     <p class="drawing-key"><b>Drawing key:</b> <span class="key-swatch key-token">Vermilion</span> marks the tracked token (“&nbsp;Paris”), <span class="key-swatch key-attn">Cobalt</span> marks attention reads, <span class="key-swatch key-cache">Brass</span> marks cached KV state and doubled prefix-cache tracks, and <span class="key-swatch key-tool">Pine</span> marks tool execution results. Solid lines show active data flow, dashed lines show reference/masked paths, and hollow tiles show unreturned thinking or masked future positions.</p>
   </div>
   <ol>
