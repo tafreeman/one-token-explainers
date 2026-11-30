@@ -144,7 +144,7 @@ async function everydayPathway(browser, base) {
         }
         await page.goto(base + 'everyday/?from=story');
       }
-      // Track 01 chrome: beat stepper, narration and Go deeper in one bar.
+      // Track 01 chrome: beat stepper, narrated tour and Go deeper in one bar.
       assert.equal(await page.locator('#beat-pos').textContent(), 'Start · 4 min', label + ' stepper starts at the opening');
       await page.click('#beat-next');
       await page.waitForFunction(() => document.getElementById('beat-pos').textContent === 'Beat 1 of 5');
@@ -160,7 +160,7 @@ async function everydayPathway(browser, base) {
       assert.deepEqual(errors, [], label + ' everyday console errors');
     } finally { await page.close(); }
   }
-  console.log('Everyday: 5 beats, at most 4 controls each, stepper, narration and Go deeper work, no overflow, banner and guess work, mobile chrome within 15%');
+  console.log('Everyday: 5 beats, at most 4 controls each, stepper and Go deeper work, no overflow, banner and guess work, mobile chrome within 15%');
 }
 
 // Each beat plays its own demo once its panel is on screen. animate() is counted per beat, so
@@ -190,42 +190,94 @@ async function everydayArrival(browser, base) {
   console.log('Everyday: each beat plays its demo on arrival, with and without reduced motion');
 }
 
-// A fake voice keeps narration checks independent of the runner's text-to-speech.
-async function everydayNarration(browser, base) {
-  for (const failing of [false, true]) {
-    const page = await browser.newPage({viewport: {width: 1440, height: 900}, reducedMotion: 'reduce'});
+// A fake voice finishes each sentence at once (or fails, like a runner with no text-to-speech),
+// so the tour runs at test speed and never depends on the machine's own voice.
+function fakeVoice(fails) {
+  const pending = new Set();
+  const voice = {
+    speak(utterance) {
+      window.__spoken = (window.__spoken || 0) + 1;
+      const job = {utterance, timer: setTimeout(() => {
+        pending.delete(job);
+        if (fails) utterance.onerror?.({error: 'synthesis-failed'}); else utterance.onend?.();
+      }, 20)};
+      pending.add(job);
+    },
+    cancel() {
+      for (const job of [...pending]) { clearTimeout(job.timer); pending.delete(job); job.utterance.onerror?.({error: 'canceled'}); }
+    },
+    getVoices: () => []
+  };
+  Object.defineProperty(window, 'speechSynthesis', {value: voice, configurable: true});
+}
+
+// Play walks every beat like the Journey's tour: it reads, scrolls through each beat, moves on,
+// pauses when the reader scrolls, and offers seek, speed, captions and mute.
+async function everydayTour(browser, base) {
+  for (const [failing, motion] of [[false, 'no-preference'], [true, 'reduce']]) {
+    const label = failing ? 'no voice, reduced motion' : 'voice';
+    const page = await browser.newPage({viewport: {width: 1440, height: 900}, reducedMotion: motion});
+    const errors = [];
+    page.on('console', msg => { if (failsGate(msg)) errors.push(msg.text()); });
+    page.on('pageerror', err => errors.push(err.message));
     try {
-      await page.addInitScript(fails => {
-        const voice = {
-          current: null,
-          speak(utterance) {
-            this.current = utterance;
-            if (fails) setTimeout(() => utterance.onerror?.({error: 'synthesis-failed'}), 0);
-          },
-          cancel() {
-            const utterance = this.current;
-            this.current = null;
-            utterance?.onerror?.({error: 'canceled'});
-          },
-          getVoices: () => []
-        };
-        Object.defineProperty(window, 'speechSynthesis', {value: voice, configurable: true});
-      }, failing);
+      await page.addInitScript(fakeVoice, failing);
       await page.goto(base + 'everyday/', {waitUntil: 'load'});
       await page.waitForFunction(() => document.querySelector('.suite-menu'), null, {timeout: 60000});
-      const button = page.locator('#beat-narrate');
-      await button.click();
+      const play = page.locator('#tour-play'), pos = page.locator('#beat-pos');
+      assert.match(await play.textContent(), /^Play tour · \d+:\d\d$/, label + ' idle label shows the tour length');
+      await page.click('#tour-controls');
+      assert.ok(await page.locator('#tour-panel').isVisible(), label + ' playback controls open');
+      await page.selectOption('#tour-speed', '2');
+      await play.click();
+      assert.equal(await play.getAttribute('data-state'), 'playing', label + ' tour starts');
+      assert.equal(await play.textContent(), 'Pause tour', label + ' pause label');
       if (failing) {
-        await page.waitForFunction(() => document.getElementById('beat-narrate').disabled);
-        assert.equal(await button.textContent(), 'Narration unavailable', 'a device without a voice says so');
-      } else {
-        assert.equal(await button.textContent(), 'Stop narration', 'narration starts');
-        await button.click();
-        assert.equal(await button.textContent(), 'Play narration', 'narration stops');
+        await page.waitForFunction(() => document.getElementById('tour-mute').disabled, null, {timeout: 10000});
+        assert.equal(await page.locator('#tour-mute').getAttribute('aria-pressed'), 'true', label + ' mute shows no voice');
       }
+      await page.waitForFunction(() => document.getElementById('beat-pos').textContent === 'Beat 2 of 5', null, {timeout: 45000})
+        .catch(() => assert.fail(label + ' tour did not move on to Beat 2'));
+      await page.locator('#tour-caption').waitFor({state: 'visible', timeout: 15000})
+        .catch(() => assert.fail(label + ' captions show while playing'));
+      if (!failing) assert.ok(await page.evaluate(() => window.__spoken) > 3, 'the tour reads each sentence aloud');
+      await page.mouse.move(400, 400);
+      await page.mouse.wheel(0, 120);
+      await page.waitForFunction(() => document.getElementById('tour-play').dataset.state === 'paused');
+      assert.equal(await play.textContent(), 'Resume tour', label + ' scrolling pauses the tour');
+      await page.click('#tour-controls');
+      await page.click('#tour-cc');
+      await play.click();
+      assert.equal(await page.locator('#tour-caption').isVisible(), false, label + ' CC hides captions');
+      await page.click('#tour-controls');
+      await page.locator('#tour-seek').evaluate(input => {
+        input.value = String(Number(input.max) - 4);
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+      });
+      await page.waitForFunction(() => document.getElementById('beat-pos').textContent === 'Beat 5 of 5', null, {timeout: 10000})
+        .catch(() => assert.fail(label + ' seeking near the end did not reach Beat 5'));
+      await page.waitForFunction(() => document.getElementById('tour-play').dataset.state === 'idle', null, {timeout: 20000})
+        .catch(() => assert.fail(label + ' tour did not finish'));
+      // The clock resets at once on a restart; a replay of the last beat would read about two minutes.
+      await play.click();
+      assert.match(await page.locator('#tour-clock').textContent(), /^0:0\d \//, label + ' Play after a finished tour must start over, not replay the last beat');
+      await play.click();
+      assert.deepEqual(errors, [], label + ' tour console errors');
     } finally { await page.close(); }
   }
-  console.log('Everyday narration starts, stops, and reports a device without a voice');
+  // The bar and the open panel fit a phone.
+  const page = await browser.newPage({viewport: {width: 390, height: 844}, reducedMotion: 'reduce'});
+  try {
+    await page.goto(base + 'everyday/', {waitUntil: 'load'});
+    await page.waitForFunction(() => document.querySelector('.suite-menu'), null, {timeout: 60000});
+    await page.click('#tour-controls');
+    const spill = await page.evaluate(() => [...document.querySelectorAll('.beat-bar button, .beat-bar summary, .beat-bar select, .beat-bar input, #beat-pos')]
+      .filter(el => el.getClientRects().length)
+      .filter(el => { const r = el.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || (el.matches('button, summary, select, input') && r.height < 44); })
+      .map(el => el.id || el.textContent.trim()));
+    assert.deepEqual(spill, [], '390 beat bar and playback controls fit with 44px targets');
+  } finally { await page.close(); }
+  console.log('Everyday tour: plays through every beat with voice and without, pauses on scroll, seek, speed, captions and mute work, bar fits at 390');
 }
 
 // The 3D stage follows each beat and stays inside the Reader's spatial budget.
@@ -256,7 +308,7 @@ async function verifyNavigation(browser, base) {
   await plainFirstVisit(browser, base);
   await everydayPathway(browser, base);
   await everydayArrival(browser, base);
-  await everydayNarration(browser, base);
+  await everydayTour(browser, base);
   await everydayStages(browser, base);
 }
 

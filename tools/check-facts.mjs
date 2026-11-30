@@ -101,7 +101,7 @@ const parisSources = [...Object.values(src), ...['reader.js', 'glossary.js', 'sc
   'learning-panels.js', 'lifecycle.svg'].map(f => read('one-token/' + f))];
 check('Lesson pages show the real " Paris" ID 11111 that the BPE lab encodes, never the old 12842',
   parisGolden?.ids.join() === '11111' && src.beamline.includes('>11111<') && src.swiss.includes('E[11111]') &&
-  parisSources.every(s => !/12842/.test(s)));
+  parisSources.every(s => !/\b12842\b/.test(s)));
 check('3-bound roofline states per-GPU NVLink scope and marks EP model illustrative',
   /NVLink 5 900 GB\/s unidirectional \(1\.8 TB\/s bidirectional\) per GPU/.test(microLabsSrc) &&
   /illustrative top-6 BF16 dispatch\/combine/.test(microLabsSrc));
@@ -148,6 +148,7 @@ check('social card shared/og-one-token.png exists', existsSync(join(ROOT, 'share
 // Everyday pathway: a social card like its siblings, and copy a non-technical reader can follow.
 const everydayHtml = read('everyday/index.html');
 const everydayJs = read('everyday/everyday.js');
+const everydayTourJs = read('everyday/tour.js');
 for (const [attr, key] of [['name', 'description'], ['property', 'og:title'], ['property', 'og:description']]) {
   check(`everyday/index.html has ${key}`, metaContent(everydayHtml, attr, key).length > 0);
 }
@@ -155,7 +156,7 @@ check('everyday/index.html og:image is the shared card', metaContent(everydayHtm
 check('everyday/index.html has twitter:card summary_large_image', metaContent(everydayHtml, 'name', 'twitter:card') === 'summary_large_image');
 const everydayText = everydayHtml.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' ');
 const JARGON = /\b(?:BPE|MoE|FP4|FP8|KV|RoPE|CSA|HCA|SSE|MCP|PD-disagg|GPU|API|JSON|LLM|logits?|softmax|embeddings?|transformer)\b/i;
-for (const [name, text] of [['everyday/index.html copy', everydayText], ['everyday/everyday.js', everydayJs]]) {
+for (const [name, text] of [['everyday/index.html copy', everydayText], ['everyday/everyday.js', everydayJs], ['everyday/tour.js', everydayTourJs]]) {
   const hit = text.match(JARGON);
   check(`${name} is jargon-free`, !hit, hit ? `found "${hit[0]}"` : '');
 }

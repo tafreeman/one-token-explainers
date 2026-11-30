@@ -17,6 +17,7 @@
 <script defer src="../shared/concept-map.js"></script>
 <script defer src="../shared/concept-links.js"></script>
 <script defer src="../shared/real-traces.js"></script>
+<script defer src="tour.js"></script>
 <script defer src="everyday.js"></script>
 </head>
 <body>
@@ -67,7 +68,7 @@
 </section>
 
 <section id="helpers" aria-labelledby="helpers-title">
-<div class="stage" role="img" aria-label="A dispatcher sends the piece to six of three hundred and eighty-four helpers."><div class="spine-stage-slot" data-slot-id="ev-helpers" data-engine="spatial" data-skin="light" data-camera="director" data-step="7.3" data-spatial-beat="5e" data-local-t="0"></div></div>
+<div class="stage" role="img" aria-label="The piece is handed to six of three hundred and eighty-four helpers."><div class="spine-stage-slot" data-slot-id="ev-helpers" data-engine="spatial" data-skin="light" data-camera="director" data-step="7.3" data-spatial-beat="5e" data-local-t="0"></div></div>
 <div class="story"><p class="time">Beat 4 · 45 seconds</p><h2 id="helpers-title">Call a small team.</h2>
 <p>A hospital can call the people a patient needs while everyone else carries on. Some assistants work a little like that. For each piece of writing, they hand part of the job to a few helpers.</p>
 <p>Pick a subject to call six helpers. These are pretend teams. In a real assistant the groups grow out of practice, and a helper can turn up on more than one team.</p></div>
@@ -98,7 +99,18 @@
     <span id="beat-pos">Start · 4 min</span>
     <button type="button" id="beat-next" aria-label="Next beat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
   </div>
-  <button type="button" id="beat-narrate"><svg class="solid" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg><span>Play narration</span></button>
+  <div class="tour" role="group" aria-label="Narrated tour">
+    <button type="button" id="tour-play" data-state="idle"><svg class="solid ti-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg><svg class="solid ti-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg><span>Play tour</span></button>
+    <button type="button" id="tour-controls" aria-label="Playback controls" title="Playback controls" aria-controls="tour-panel" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h8m4 0h4M2 14h3m4 0h9"/><circle cx="12" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></button>
+    <div class="tour-panel" id="tour-panel" role="group" aria-label="Playback controls" hidden>
+      <label class="tour-timeline"><input id="tour-seek" type="range" min="0" max="1" step="any" value="0" aria-label="Tour position"><span class="tour-clock" id="tour-clock" aria-hidden="true"></span></label>
+      <button type="button" id="tour-back" title="Back 10 seconds">−10s</button>
+      <button type="button" id="tour-ahead" title="Forward 10 seconds">+10s</button>
+      <select id="tour-speed" aria-label="Playback speed" title="Playback speed"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
+      <button type="button" id="tour-cc" aria-pressed="true" aria-label="CC captions" title="Captions">CC</button>
+      <button type="button" id="tour-mute" aria-pressed="false" aria-label="Mute narration" title="Mute narration"><svg class="ti-sound" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/><path d="M13 7.2a4 4 0 0 1 0 5.6M15.2 5a7 7 0 0 1 0 10"/></svg><svg class="ti-muted" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/><path d="M13.5 7.5l4.5 5M18 7.5l-4.5 5"/></svg></button>
+    </div>
+  </div>
   <details class="beat-deeper">
     <summary>Go deeper</summary>
     <div class="beat-deeper-menu">
@@ -108,6 +120,7 @@
     </div>
   </details>
 </nav>
+<p class="tour-caption" id="tour-caption" hidden></p>
 <!-- The Journey's 3D stage engine: one canvas follows the beat on screen. -->
 <script src="../shared/vendor/three-r160.min.js"></script>
 <script src="../shared/three-loader.js"></script>
