@@ -188,6 +188,25 @@ test('a segment boundary advances immediately without reloading the same MP3', (
   assert.equal(media.srcSets, srcSets);
 });
 
+test('a seek that lands a hair short of the next segment does not roll back and loop', () => {
+  const {get, audio, positions, player} = fixture();
+  get('track').value = 'quick';
+  get('track').listeners.change();
+  for (const [from, to] of [['5.2', '5.3'], ['10.3', '10.4']]) {
+    const before = directSegment('quick', from), after = directSegment('quick', to);
+    player.selectPosition(from, false, 0);
+    get('play-audio').listeners.click();
+    audio.currentTime = before.end;
+    audio.listeners.timeupdate();
+    assert.equal(positions.at(-1)[0], to);
+    // Chromium reads a seek to 16.4 back as 16.399999.
+    audio.currentTime = after.start - 1e-6;
+    audio.listeners.timeupdate();
+    assert.equal(positions.at(-1)[0], to, `${from} -> ${to} must not fall back on a sub-millisecond shortfall`);
+    get('play-audio').listeners.click();
+  }
+});
+
 test('segment ends alternate clips and revisit noncontiguous ranges in written order', () => {
   const {get, audio, positions, player} = fixture();
   const s101 = directSegment('full', '10.1');
