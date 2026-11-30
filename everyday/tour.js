@@ -186,6 +186,13 @@
       ui.mute.disabled = true;
       ui.mute.title = 'No voice on this device. Captions show the words.';
     }
+    // A recording that fails to load stays failed: its cues become device-voice cues in place, so
+    // the timeline, seek bar and current position don't move, and the tick waits for the speech.
+    function dropRecording(clip) {
+      if (!clip) return;
+      recordedByStop.forEach((rec, stop) => { if (rec === clip) recordedByStop.delete(stop); });
+      cues = cues.map(c => (c.clip === clip ? {...c, clip: null} : c));
+    }
     function playRecorded(cue, forceSeek) {
       if (!player || !cue.clip) return false;
       const mine = ++token;
@@ -211,9 +218,10 @@
         if (mine !== token) return;
         audioPlaying = false;
         speaking = false;
+        activeClipSrc = '';
+        dropRecording(cue.clip);
         // Fall back quietly to device voice if the recording cannot be decoded.
-        recordedByStop.delete(cue.stop);
-        if (synth) speakDevice(cue);
+        if (synth && cues[k].kind === 'say') speakDevice(cues[k]);
       };
       audioPlaying = true;
       speaking = true;

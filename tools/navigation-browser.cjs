@@ -217,7 +217,8 @@ function recordedVoice(noClips) {
   if (noClips) window.EverydayNarration = {clips: []};
   const play = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function () {
-    (window.__clipPlays = window.__clipPlays || []).push(this.currentSrc || this.src);
+    // src, not currentSrc: right after src changes, currentSrc still names the previous file.
+    (window.__clipPlays = window.__clipPlays || []).push(this.src || this.currentSrc);
     return play.call(this);
   };
 }
@@ -297,6 +298,34 @@ async function everydayTour(browser, base) {
   console.log('Everyday tour: plays through every beat with voice and without, pauses on scroll, seek, speed, captions and mute work, bar fits at 390');
 }
 
+// A recording that fails to load hands its whole beat to the device voice: the tour stops
+// retrying the broken file, speaks every remaining sentence, and still moves on to the next beat.
+async function everydayBrokenClip(browser, base) {
+  const page = await browser.newPage({viewport: {width: 1440, height: 900}, reducedMotion: 'reduce'});
+  const errors = [];
+  page.on('pageerror', err => errors.push(err.message));
+  try {
+    await page.route(/\/everyday\/assets\/narration\/00-intro\.mp3$/, route => route.fulfill({status: 404, body: ''}));
+    await page.addInitScript(fakeVoice, false);
+    await page.addInitScript(recordedVoice, false);
+    await page.goto(base + 'everyday/', {waitUntil: 'load'});
+    await page.waitForFunction(() => window.EverydayNarration?.clips?.length > 0, null, {timeout: 15000});
+    const introSentences = await page.evaluate(() => window.EverydayNarration.clips
+      .find(clip => /00-intro\.mp3$/.test(clip.src)).cues.length);
+    await page.click('#tour-play');
+    await page.waitForFunction(() => document.getElementById('beat-pos').textContent === 'Beat 2 of 5', null, {timeout: 45000})
+      .catch(() => assert.fail('broken clip: tour did not move on to Beat 2'));
+    const {spoken, plays} = await page.evaluate(() => ({spoken: window.__spoken || 0, plays: window.__clipPlays || []}));
+    assert.equal(plays.filter(src => /00-intro\.mp3$/.test(src)).length, 1, 'broken clip: the failed recording is tried once, not once per sentence');
+    assert.ok(spoken >= introSentences, `broken clip: device voice reads all ${introSentences} intro sentences (spoke ${spoken})`);
+    await page.waitForFunction(() => (window.__clipPlays || []).some(src => /01-pieces\.mp3$/.test(src)), null, {timeout: 15000})
+      .catch(() => assert.fail('broken clip: the next beat goes back to its recording'));
+    await page.click('#tour-play');
+    assert.deepEqual(errors, [], 'broken clip page errors');
+  } finally { await page.close(); }
+  console.log('Everyday tour: a recording that fails to load hands its beat to the device voice and the tour moves on');
+}
+
 // The 3D stage follows each beat and stays inside the Reader's spatial budget.
 const STAGE_CALLS = 150, STAGE_TRIANGLES = 320000;
 async function everydayStages(browser, base) {
@@ -326,6 +355,7 @@ async function verifyNavigation(browser, base) {
   await everydayPathway(browser, base);
   await everydayArrival(browser, base);
   await everydayTour(browser, base);
+  await everydayBrokenClip(browser, base);
   await everydayStages(browser, base);
 }
 
