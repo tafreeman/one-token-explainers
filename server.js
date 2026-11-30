@@ -20,7 +20,54 @@ const PUBLIC_DIRS = [
   'audio-studio',
 ];
 
-function createApp() {
+// The TTS routes spend the API key and overwrite narration files, so by default only this
+// machine may call them. A hosted dev environment (AI Studio Build) opts in with TTS_ALLOW_REMOTE=1.
+const TTS_REMOTE_REFUSED =
+  'The TTS API only answers requests from this machine. Set TTS_ALLOW_REMOTE=1 in the server environment to open it.';
+
+function isLoopbackAddress(address) {
+  if (typeof address !== 'string') return false;
+  const ip = address.startsWith('::ffff:') ? address.slice('::ffff:'.length) : address;
+  return ip === '::1' || /^127(?:\.\d{1,3}){3}$/.test(ip);
+}
+
+function isLoopbackHostname(hostname) {
+  if (typeof hostname !== 'string') return false;
+  const bare = hostname.toLowerCase().replace(/^\[(.*)\]$/, '$1');
+  return bare === 'localhost' || isLoopbackAddress(bare);
+}
+
+// "localhost:8781" -> "localhost", "[::1]:8781" -> "[::1]"; anything else -> ''.
+function hostnameOf(hostHeader) {
+  const match = typeof hostHeader === 'string' ? hostHeader.match(/^(\[[^\]]+\]|[^:]+)(?::\d+)?$/) : null;
+  return match ? match[1] : '';
+}
+
+function isLoopbackOrigin(origin) {
+  try {
+    const { protocol, hostname } = new URL(origin);
+    return (protocol === 'http:' || protocol === 'https:') && isLoopbackHostname(hostname);
+  } catch {
+    return false;
+  }
+}
+
+// Peer, Host and Origin must all be loopback: the Host check stops DNS rebinding and the
+// Origin check stops other sites open in the same browser from posting here.
+function ttsAccessGuard(allowRemote) {
+  return (req, res, next) => {
+    if (allowRemote) return next();
+    const origin = req.get('origin');
+    const local =
+      isLoopbackAddress(req.socket.remoteAddress) &&
+      isLoopbackHostname(hostnameOf(req.get('host'))) &&
+      (origin === undefined || isLoopbackOrigin(origin));
+    if (local) return next();
+    return res.status(403).json({ error: TTS_REMOTE_REFUSED });
+  };
+}
+
+function createApp({ allowRemoteTts = process.env.TTS_ALLOW_REMOTE === '1' } = {}) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -55,6 +102,7 @@ function createApp() {
     );
   }
 
+  app.use('/api/tts', ttsAccessGuard(allowRemoteTts));
   app.use(express.json({ limit: '1mb' }));
 
   const ensureEnvLoaded = async () => {
@@ -226,4 +274,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp, PUBLIC_DIRS };
+module.exports = { createApp, PUBLIC_DIRS, isLoopbackAddress, isLoopbackHostname };
