@@ -10,7 +10,9 @@
   const DWELL_SECONDS = 2;        // let the scene and demo settle before moving on
   const SKIP_SECONDS = 10;
   const HOLD = 0.97;              // the clock waits here until the voice finishes a sentence
-  const FOLLOW = 0.18;            // eased follow per 60 Hz frame, so sentence-sized steps never jolt the page
+  const GLIDE_SECONDS = 0.9;      // longest eased glide per sentence (and into the dwell); the page holds between
+  const GLIDE_MIN = 0.3;          // a short step still eases rather than jumps
+  const GLIDE_SPEED = 360;        // px per second, so short steps finish fast instead of crawling a pixel at a time
   const SPEECH_SLACK = 1.8;       // a voice that never reports its end is let go after this
   const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
@@ -72,7 +74,7 @@
     document.head.appendChild(script);
   }
 
-  function mount({stops, textOf, currentStop, reduce}) {
+  function mount({stops, textOf, currentStop, reduce, onScrub}) {
     const ui = {
       play: byId('tour-play'), toggle: byId('tour-controls'), panel: byId('tour-panel'),
       seek: byId('tour-seek'), clock: byId('tour-clock'), back: byId('tour-back'), ahead: byId('tour-ahead'),
@@ -101,7 +103,8 @@
     }
 
     let state = 'idle', k = 0, elapsed = 0, rate = 1, muted = false, voice = !!synth, captions = true;
-    let done = false, speaking = false, spokenAt = 0, token = 0, utterance = null, moveFrom = 0, raf = 0, last = 0, shownSecond = -1;
+    let done = false, speaking = false, spokenAt = 0, token = 0, utterance = null, raf = 0, last = 0, shownSecond = -1;
+    let glideFrom = 0, glideT = 0, scrubStop = -1, scrubP = 0;
     let activeClipSrc = '', audioPlaying = false;
     const bar = ui.play.closest('.beat-bar');
 
@@ -114,21 +117,48 @@
       const y0 = el.getBoundingClientRect().top + scrollY - vh * 0.1;
       return [Math.min(y0, max), Math.min(y0 + Math.max(0, el.offsetHeight - vh * 0.9), max)];
     }
-    // Where the page should be for the current cue: glide in, step down the beat a sentence at a
-    // time, hold at its end. The page holds still while a sentence plays. Creeping with the clock
-    // moved whole pixels every few frames, which juddered the stage, and a recorded clip's clock
-    // can tick back a hair and nudge the page up.
-    function target() {
-      const cue = cues[k], [y0, y1] = span(cue.stop), f = Math.min(1, elapsed / cue.dur);
-      if (cue.kind === 'move') return reduce.matches ? y0 : moveFrom + (y0 - moveFrom) * smooth(f);
+    // Where the current cue takes the page: the beat's top for a glide in, each sentence's place
+    // down the beat, and the beat's end for the dwell.
+    function destination() {
+      const cue = cues[k], [y0, y1] = span(cue.stop);
+      if (cue.kind === 'move') return y0;
       if (cue.kind === 'dwell') return y1;
       const [from, length] = sayRange[cue.stop];
       return y0 + (y1 - y0) * Math.min(1, (cue.start - from) / length);
     }
-    // The ease follows real time, so a slow device keeps up with the tour instead of lagging.
-    function follow(snap, dt = 1 / 60) {
-      const y = target(), share = 1 - Math.pow(1 - FOLLOW, dt * 60);
-      scrollTo(0, snap || reduce.matches ? y : scrollY + (y - scrollY) * share);
+    // Each cue is one timed, eased glide on the tour's own clock, after which the page holds still.
+    // Creeping with the narration moved whole pixels every few frames, and a recorded clip's clock
+    // can tick back a hair; both made the page and its scrubbed 3D scene judder up and down.
+    function glideLength(cue, distance) {
+      if (cue.kind === 'move') return cue.dur;
+      return Math.min(cue.dur, Math.max(GLIDE_MIN, Math.min(GLIDE_SECONDS, Math.abs(distance) / GLIDE_SPEED)));
+    }
+    function target() {
+      const cue = cues[k], distance = destination() - glideFrom;
+      return glideFrom + distance * smooth(Math.min(1, glideT / glideLength(cue, distance)));
+    }
+    function follow() {
+      scrollTo(0, reduce.matches ? destination() : target());
+    }
+    // How far the narration is through its beat. The stage scrubs its scene from this smooth,
+    // forward-only value while the tour plays, instead of from the stepped scroll position.
+    function scrubProgress() {
+      const cue = cues[k];
+      if (cue.kind === 'move') return 0;
+      if (cue.kind === 'dwell') return 1;
+      const [from, length] = sayRange[cue.stop];
+      return Math.min(1, (cue.start - from + elapsed) / length);
+    }
+    function reportScrub() {
+      if (!onScrub || reduce.matches) return;
+      const stop = cues[k].stop, p = scrubProgress();
+      scrubP = stop === scrubStop ? Math.max(scrubP, p) : p;
+      scrubStop = stop;
+      onScrub(stop, scrubP);
+    }
+    function releaseScrub() {
+      scrubStop = -1;
+      if (onScrub) onScrub(-1, 0);
     }
 
     function stopRecorded() {
@@ -231,10 +261,11 @@
       const prevCue = cues[k];
       k = index;
       elapsed = 0;
+      glideFrom = scrollY;
+      glideT = 0;
       const cue = cues[k];
       if (cue.kind === 'move') {
         stopRecorded();
-        moveFrom = scrollY;
         ui.caption.textContent = '';
       } else if (cue.kind === 'dwell') {
         stopRecorded();
@@ -244,7 +275,7 @@
           prevCue.clip.src === cue.clip.src && audioPlaying && player && !player.paused;
         if (fresh !== false && !continuingSameClip) speak(cue, forceSeek);
       }
-      if (reduce.matches) follow(true);
+      if (reduce.matches) follow();
     }
 
     // Subtitles ride on the beat's 3D stage, clear of the story and the demo. They stay in their
@@ -279,6 +310,7 @@
       if (state !== 'playing') return;
       const wall = (now - last) / 1000, dt = Math.min(0.1, wall);
       last = now;
+      glideT += dt * rate;
       const cue = cues[k];
       let advance = false;
 
@@ -304,7 +336,8 @@
         if (k + 1 >= cues.length) { finish(); return; }
         enter(k + 1, true, false);
       }
-      if (!reduce.matches) follow(false, Math.min(0.25, wall));
+      if (!reduce.matches) follow();
+      reportScrub();
       paint();
       raf = requestAnimationFrame(tick);
     }
@@ -317,6 +350,7 @@
     }
     function finish() {
       hush();
+      releaseScrub();
       done = true;
       state = 'idle';
       k = 0;
@@ -327,6 +361,7 @@
 
     function startAt(stop) {
       hush();
+      scrubStop = -1;
       done = false;
       enter(cues.findIndex(c => c.stop === stop), true, true);
       run();
@@ -341,6 +376,7 @@
     function pause() {
       if (state !== 'playing') return;
       hush();
+      releaseScrub();
       state = 'paused';
       cancelAnimationFrame(raf);
       paint();
@@ -350,12 +386,16 @@
       let index = cues.findIndex(c => c.start + c.dur > time);
       if (index < 0) index = cues.length - 1;
       hush();
+      scrubStop = -1;
       enter(index, state === 'playing', true);
       // A sentence restarts from its first word; a glide or dwell keeps its place.
       if (cues[index].kind !== 'say') elapsed = time - cues[index].start;
-      if (cues[index].kind === 'move') moveFrom = span(Math.max(0, cues[index].stop - 1))[1];
+      // The page lands where the cue has it now: mid-glide for a glide in, settled otherwise.
+      if (cues[index].kind === 'move') { glideFrom = span(Math.max(0, cues[index].stop - 1))[1]; glideT = elapsed; }
+      else glideT = GLIDE_SECONDS;
       if (state === 'idle') state = 'paused';
-      follow(true);
+      follow();
+      if (state === 'playing') reportScrub();
       shownSecond = -1;
       paint();
     }
