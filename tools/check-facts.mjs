@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fact and syntax gate for the explainers. Zero dependencies: `node tools/check-facts.mjs`.
 // Exits 1 and lists every failure. Each check names the Phase 1 task it guards.
-import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -164,9 +164,23 @@ const formula = everydayText.match(/[=×÷∑√∫^]|\d\s*[+*/]\s*\d/);
 check('everyday/index.html copy has no equations', !formula, formula ? `found "${formula[0]}"` : '');
 
 // Phase 7.4: planning pastes never ship as site assets again.
-const pastes = spawnSync('git', ['ls-files', '--', 'public'], { cwd: ROOT, encoding: 'utf8' });
-const pasteFiles = pastes.status === 0 ? pastes.stdout.split('\n').filter((f) => /(^|\/)Paste_/.test(f)) : [];
-check('git ls-files is available for the paste check', pastes.status === 0, (pastes.stderr || '').trim());
+const hasGit = existsSync(join(ROOT, '.git'));
+let pasteFiles = [];
+if (hasGit) {
+  const pastes = spawnSync('git', ['ls-files', '--', 'public'], { cwd: ROOT, encoding: 'utf8' });
+  pasteFiles = pastes.status === 0 ? pastes.stdout.split('\n').filter((f) => /(^|\/)Paste_/.test(f)) : [];
+  check('git ls-files is available for the paste check', pastes.status === 0, (pastes.stderr || '').trim());
+} else if (existsSync(join(ROOT, 'public'))) {
+  const stack = [join(ROOT, 'public')];
+  while (stack.length) {
+    const dir = stack.pop();
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, ent.name);
+      if (ent.isDirectory()) stack.push(full);
+      else if (/^Paste_/.test(ent.name)) pasteFiles.push(full);
+    }
+  }
+}
 check('no tracked Paste_* dumps under public/', pasteFiles.length === 0, pasteFiles.join(', '));
 
 // Phase 7.6: spoken text stays pinned to its recording, so an un-recorded script or caption edit fails here.

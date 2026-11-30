@@ -1,8 +1,7 @@
-/* Everyday's narrated tour, built like the Journey's. Play reads each beat in the device's own
-   voice while the page glides through it, so the beat's 3D scene and demo play, then moves on
-   to the next beat. A Playback controls panel holds the seek bar and clock, ten-second skips,
-   speed, captions and mute. Without a voice the same tour runs at reading pace with captions.
-   Scrolling, swiping or a scroll key pauses it. Classic script, no dependencies, file:// safe. */
+/* Everyday's narrated tour, built like the Journey's. When recorded narration clips are present
+   in assets/narration/catalog.js, Play uses the studio voiceover with synced captions, speed,
+   mute and seek. Otherwise it falls back cleanly to the device's own voice, or reading pace
+   with captions. Scrolling, swiping or a scroll key pauses it. Classic script, file:// safe. */
 (function () {
   'use strict';
   const WORDS_PER_SECOND = 2.7;   // a typical device voice at 1x
@@ -20,19 +19,57 @@
   const clock = s => { const r = Math.max(0, Math.round(s)); return Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0'); };
   const splitSentences = text => (text.match(/[^.!?…]+[.!?…]+[”’")]*|[^.!?…]+$/g) || []).map(s => s.trim()).filter(Boolean);
 
-  // Each stop becomes a glide in, one cue per sentence, and a short dwell.
-  function buildCues(stops, textOf) {
+  // Each stop becomes a glide in, one cue per sentence (timed to recorded audio when available),
+  // and a short dwell.
+  function buildCues(stops, textOf, recordedByStop) {
     const cues = [];
     stops.forEach((_, stop) => {
       cues.push({stop, kind: 'move', dur: stop === 0 ? 0.3 : MOVE_SECONDS});
-      for (const text of splitSentences(textOf(stop))) {
-        cues.push({stop, kind: 'say', text, dur: text.split(/\s+/).length / WORDS_PER_SECOND + SENTENCE_GAP});
+      const rec = recordedByStop && recordedByStop.get(stop);
+      if (rec && rec.src && Array.isArray(rec.cues) && rec.cues.length) {
+        for (let i = 0; i < rec.cues.length; i++) {
+          const cur = rec.cues[i];
+          const nextT = i + 1 < rec.cues.length ? rec.cues[i + 1].t : rec.dur;
+          const dur = Math.max(0.2, Number(nextT) - Number(cur.t));
+          cues.push({
+            stop,
+            kind: 'say',
+            text: cur.s,
+            dur,
+            clip: rec,
+            offset: Number(cur.t) || 0,
+            clipEnd: Number(nextT) || Number(rec.dur) || dur,
+            lastInClip: i === rec.cues.length - 1,
+          });
+        }
+      } else {
+        for (const text of splitSentences(textOf(stop))) {
+          cues.push({stop, kind: 'say', text, dur: text.split(/\s+/).length / WORDS_PER_SECOND + SENTENCE_GAP});
+        }
       }
       cues.push({stop, kind: 'dwell', dur: stop === 0 ? 0.6 : DWELL_SECONDS});
     });
     let at = 0;
     for (const cue of cues) { cue.start = at; at += cue.dur; }
     return {cues, total: at};
+  }
+
+  function loadCatalog(onReady) {
+    if (window.EverydayNarration && Array.isArray(window.EverydayNarration.clips)) {
+      onReady(window.EverydayNarration.clips);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'assets/narration/catalog.js';
+    script.async = true;
+    script.onload = () => {
+      const list = window.EverydayNarration && Array.isArray(window.EverydayNarration.clips)
+        ? window.EverydayNarration.clips
+        : [];
+      onReady(list);
+    };
+    script.onerror = () => onReady([]);
+    document.head.appendChild(script);
   }
 
   function mount({stops, textOf, currentStop, reduce}) {
@@ -43,15 +80,32 @@
     };
     if (!ui.play) return null;
     const synth = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null;
-    const {cues, total} = buildCues(stops, textOf);
-    const sayRange = stops.map((_, s) => {
-      const says = cues.filter(c => c.stop === s && c.kind === 'say');
-      return says.length ? [says[0].start, says.reduce((n, c) => n + c.dur, 0)] : [0, 1];
-    });
+    const player = typeof Audio === 'function' ? new Audio() : null;
+    if (player) player.preload = 'auto';
+
+    let recordedByStop = new Map();
+    let cues = [];
+    let total = 0;
+    let sayRange = [];
+
+    function rebuildTimeline() {
+      const built = buildCues(stops, textOf, recordedByStop);
+      cues = built.cues;
+      total = built.total;
+      sayRange = stops.map((_, s) => {
+        const says = cues.filter(c => c.stop === s && c.kind === 'say');
+        return says.length ? [says[0].start, says.reduce((n, c) => n + c.dur, 0)] : [0, 1];
+      });
+      ui.seek.max = String(total);
+      shownSecond = -1;
+    }
+
     let state = 'idle', k = 0, elapsed = 0, rate = 1, muted = false, voice = !!synth, captions = true;
     let done = false, speaking = false, spokenAt = 0, token = 0, utterance = null, moveFrom = 0, raf = 0, last = 0, shownSecond = -1;
+    let activeClipSrc = '', audioPlaying = false;
     const bar = ui.play.closest('.beat-bar');
-    ui.seek.max = String(total);
+
+    rebuildTimeline();
 
     function span(stop) {
       const max = document.documentElement.scrollHeight - innerHeight;
@@ -74,11 +128,24 @@
       scrollTo(0, snap || reduce.matches ? y : scrollY + (y - scrollY) * share);
     }
 
+    function stopRecorded() {
+      audioPlaying = false;
+      if (player) {
+        try { player.pause(); } catch (_) { /* ignore */ }
+      }
+    }
     function hush() {
       token++;
       speaking = false;
       utterance = null;
+      stopRecorded();
       if (synth) synth.cancel();
+    }
+    function enableVoiceButton() {
+      voice = true;
+      ui.mute.disabled = false;
+      ui.mute.setAttribute('aria-pressed', String(muted));
+      ui.mute.title = muted ? 'Unmute narration' : 'Mute narration';
     }
     function noVoice() {
       voice = false;
@@ -86,8 +153,51 @@
       ui.mute.disabled = true;
       ui.mute.title = 'No voice on this device. Captions show the words.';
     }
-    function speak(cue) {
-      if (!voice || muted) return;
+    function playRecorded(cue, forceSeek) {
+      if (!player || !cue.clip) return false;
+      const mine = ++token;
+      const src = cue.clip.src;
+      const sameClip = activeClipSrc === src;
+      if (!sameClip) {
+        activeClipSrc = src;
+        player.src = src;
+      }
+      player.playbackRate = rate;
+      player.muted = muted;
+      const drift = Math.abs((player.currentTime || 0) - cue.offset);
+      if (!sameClip || forceSeek || drift > 0.45 || player.paused) {
+        try { player.currentTime = cue.offset; } catch (_) { /* wait for metadata */ }
+      }
+      player.onended = () => {
+        if (mine === token) {
+          audioPlaying = false;
+          speaking = false;
+        }
+      };
+      player.onerror = () => {
+        if (mine !== token) return;
+        audioPlaying = false;
+        speaking = false;
+        // Fall back quietly to device voice if the recording cannot be decoded.
+        recordedByStop.delete(cue.stop);
+        if (synth) speakDevice(cue);
+      };
+      audioPlaying = true;
+      speaking = true;
+      spokenAt = performance.now();
+      const attempt = player.play();
+      if (attempt && typeof attempt.catch === 'function') {
+        attempt.catch(() => {
+          if (mine === token) {
+            audioPlaying = false;
+            speaking = false;
+          }
+        });
+      }
+      return true;
+    }
+    function speakDevice(cue) {
+      if (!synth || !voice || muted) return;
       const mine = ++token;
       const u = new SpeechSynthesisUtterance(cue.text);
       u.lang = document.documentElement.lang || 'en';
@@ -103,14 +213,33 @@
       spokenAt = performance.now();
       synth.speak(u);
     }
-    function enter(index, fresh) {
+    function speak(cue, forceSeek) {
+      if (cue.clip && player) {
+        if (muted) {
+          stopRecorded();
+          return;
+        }
+        playRecorded(cue, forceSeek);
+        return;
+      }
+      speakDevice(cue);
+    }
+    function enter(index, fresh, forceSeek) {
+      const prevCue = cues[k];
       k = index;
       elapsed = 0;
       const cue = cues[k];
-      if (cue.kind === 'move') { moveFrom = scrollY; ui.caption.textContent = ''; }
-      if (cue.kind === 'say') {
+      if (cue.kind === 'move') {
+        stopRecorded();
+        moveFrom = scrollY;
+        ui.caption.textContent = '';
+      } else if (cue.kind === 'dwell') {
+        stopRecorded();
+      } else if (cue.kind === 'say') {
         ui.caption.textContent = cue.text;
-        if (fresh !== false) speak(cue);
+        const continuingSameClip = !forceSeek && prevCue && prevCue.clip && cue.clip &&
+          prevCue.clip.src === cue.clip.src && audioPlaying && player && !player.paused;
+        if (fresh !== false && !continuingSameClip) speak(cue, forceSeek);
       }
       if (reduce.matches) follow(true);
     }
@@ -148,15 +277,29 @@
       const wall = (now - last) / 1000, dt = Math.min(0.1, wall);
       last = now;
       const cue = cues[k];
-      elapsed += dt * rate;
-      if (cue.kind === 'say' && speaking) {
-        if ((now - spokenAt) / 1000 > cue.dur / rate * SPEECH_SLACK + 3) hush();
-        else elapsed = Math.min(elapsed, cue.dur * HOLD);
+      let advance = false;
+
+      if (cue.kind === 'say' && cue.clip && audioPlaying && player && !muted) {
+        const curTime = player.currentTime || 0;
+        elapsed = Math.max(0, Math.min(cue.dur, curTime - cue.offset));
+        if (cue.lastInClip) {
+          advance = player.ended || curTime >= cue.clipEnd - 0.04;
+        } else {
+          advance = player.ended || curTime >= cue.clipEnd;
+        }
+      } else {
+        elapsed += dt * rate;
+        if (cue.kind === 'say' && speaking && !cue.clip) {
+          if ((now - spokenAt) / 1000 > cue.dur / rate * SPEECH_SLACK + 3) hush();
+          else elapsed = Math.min(elapsed, cue.dur * HOLD);
+        }
+        const voiced = cue.kind === 'say' && !cue.clip && voice && !muted;
+        advance = voiced ? !speaking : elapsed >= cue.dur;
       }
-      const voiced = cue.kind === 'say' && voice && !muted;
-      if (voiced ? !speaking : elapsed >= cue.dur) {
+
+      if (advance) {
         if (k + 1 >= cues.length) { finish(); return; }
-        enter(k + 1);
+        enter(k + 1, true, false);
       }
       if (!reduce.matches) follow(false, Math.min(0.25, wall));
       paint();
@@ -182,12 +325,12 @@
     function startAt(stop) {
       hush();
       done = false;
-      enter(cues.findIndex(c => c.stop === stop));
+      enter(cues.findIndex(c => c.stop === stop), true, true);
       run();
     }
     function play() {
       const here = currentStop();
-      if (state === 'paused' && cues[k].stop === here) { enter(k); run(); return; }
+      if (state === 'paused' && cues[k].stop === here) { enter(k, true, true); run(); return; }
       // After a finished tour, or from the very bottom of the page, Play starts over. The tour
       // ends with the last beat filling the screen, above the page's own bottom padding.
       startAt(state === 'idle' && here === stops.length - 1 && (done || atEnd()) ? 0 : here);
@@ -204,7 +347,7 @@
       let index = cues.findIndex(c => c.start + c.dur > time);
       if (index < 0) index = cues.length - 1;
       hush();
-      enter(index, state === 'playing');
+      enter(index, state === 'playing', true);
       // A sentence restarts from its first word; a glide or dwell keeps its place.
       if (cues[index].kind !== 'say') elapsed = time - cues[index].start;
       if (cues[index].kind === 'move') moveFrom = span(Math.max(0, cues[index].stop - 1))[1];
@@ -222,8 +365,12 @@
     ui.ahead.addEventListener('click', () => seek(cues[k].start + elapsed + SKIP_SECONDS));
     ui.speed.addEventListener('change', () => {
       rate = Number(ui.speed.value) || 1;
-      // Restart the sentence so the new speed is heard at once.
-      if (state === 'playing' && cues[k].kind === 'say') { hush(); enter(k); }
+      if (audioPlaying && player) {
+        player.playbackRate = rate;
+      } else if (state === 'playing' && cues[k].kind === 'say') {
+        hush();
+        enter(k, true, true);
+      }
       shownSecond = -1;
       paint();
     });
@@ -237,7 +384,7 @@
       ui.mute.setAttribute('aria-pressed', String(muted));
       ui.mute.setAttribute('aria-label', muted ? 'Unmute narration' : 'Mute narration');
       if (muted) hush();
-      else if (state === 'playing' && cues[k].kind === 'say') enter(k);
+      else if (state === 'playing' && cues[k].kind === 'say') enter(k, true, true);
     });
     function setPanel(open) {
       ui.panel.hidden = !open;
@@ -262,8 +409,25 @@
     if (!synth) noVoice();
     paint();
 
+    // Load recorded narration catalog when available; keep device voice as fallback.
+    loadCatalog(clips => {
+      if (!clips || !clips.length || state !== 'idle') return;
+      const nextMap = new Map();
+      for (const clip of clips) {
+        if (typeof clip.stop === 'number' && clip.src && clip.dur > 0) {
+          nextMap.set(clip.stop, clip);
+        }
+      }
+      if (!nextMap.size) return;
+      recordedByStop = nextMap;
+      enableVoiceButton();
+      rebuildTimeline();
+      paint();
+    });
+
     return {
       get playing() { return state === 'playing'; },
+      get hasRecordedVoice() { return recordedByStop.size > 0; },
       jumpTo(stop) { startAt(Math.max(0, Math.min(stops.length - 1, stop))); },
       pause
     };

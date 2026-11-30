@@ -167,20 +167,22 @@ test('a segment boundary advances immediately without reloading the same MP3', (
   const {get, audio, media, positions, player} = fixture();
   get('track').value = 'quick';
   get('track').listeners.change();
+  const s92 = directSegment('quick', '9.2');
+  const s93 = directSegment('quick', '9.3');
   player.selectPosition('9.1', false, 0);
   get('play-audio').listeners.click();
   const srcSets = media.srcSets;
-  audio.currentTime = 12.55;
+  audio.currentTime = s92.start - 0.01;
   audio.listeners.timeupdate();
   assert.equal(positions.at(-1)[0], '9.1');
-  audio.currentTime = 12.56;
+  audio.currentTime = s92.start;
   audio.listeners.timeupdate();
   assert.equal(positions.at(-1)[0], '9.2');
   close(positions.at(-1)[1], 0);
   assert.equal(media.srcSets, srcSets, 'the next range keeps the loaded recording');
-  assert.equal(audio.currentTime, 12.56, 'advancement does not wait for the 20.459 second clip to end');
+  assert.equal(audio.currentTime, s92.start, 'advancement does not wait for the full clip to end');
   assert.equal(player.playing, true);
-  audio.currentTime = 15.6;
+  audio.currentTime = s93.start;
   audio.listeners.timeupdate();
   assert.equal(positions.at(-1)[0], '9.3');
   assert.equal(media.srcSets, srcSets);
@@ -188,13 +190,17 @@ test('a segment boundary advances immediately without reloading the same MP3', (
 
 test('segment ends alternate clips and revisit noncontiguous ranges in written order', () => {
   const {get, audio, positions, player} = fixture();
+  const s101 = directSegment('full', '10.1');
+  const s102 = directSegment('full', '10.2');
+  const s103 = directSegment('full', '10.3');
+  const s104 = directSegment('full', '10.4');
   player.selectPosition('10.1', false, 0);
   get('play-audio').listeners.click();
   const transitions = [
-    [14.712, '10.2', '6d', 0],
-    [3.68, '10.3', '6c', 9.147],
-    [14.712, '10.4', '6d', 3.68],
-    [10.219, '11.1', '6e', 0],
+    [s101.end, '10.2', '6d', s102.start],
+    [s102.end, '10.3', '6c', s103.start],
+    [s103.end, '10.4', '6d', s104.start],
+    [s104.end, '11.1', '6e', 0],
   ];
   for (const [at, id, clip, seek] of transitions) {
     audio.currentTime = at;
@@ -210,19 +216,23 @@ test('backward seeks across same-clip boundaries reconstruct their owning segmen
   const {get, audio, positions, player} = fixture();
   get('track').value = 'quick';
   get('track').listeners.change();
+  const s92 = directSegment('quick', '9.2');
+  const s93 = directSegment('quick', '9.3');
+  const mid92 = (s92.start + s92.end) / 2;
+  const in91 = s92.start / 2;
   player.selectPosition('9.3', false, 0);
   get('play-audio').listeners.click();
-  audio.currentTime = 16;
+  audio.currentTime = s93.start + 0.4;
   audio.listeners.timeupdate();
   assert.equal(positions.at(-1)[0], '9.3');
-  audio.currentTime = 13;
+  audio.currentTime = mid92;
   audio.listeners.timeupdate();
   assert.equal(positions.at(-1)[0], '9.2');
-  close(positions.at(-1)[1], (13 - 12.56) / (15.6 - 12.56));
-  audio.currentTime = 12;
+  close(positions.at(-1)[1], (mid92 - s92.start) / (s92.end - s92.start));
+  audio.currentTime = in91;
   audio.listeners.timeupdate();
   assert.equal(positions.at(-1)[0], '9.1');
-  close(positions.at(-1)[1], 12 / 12.56);
+  close(positions.at(-1)[1], in91 / s92.start);
 });
 
 test('chapters and elapsed time use narrative route offsets rather than source order', () => {
@@ -245,12 +255,13 @@ test('the final route segment stops at its end and resets the next run', () => {
   const {get, audio, player} = fixture();
   get('track').value = 'quick';
   get('track').listeners.change();
+  const s124 = directSegment('quick', '12.4');
   player.selectPosition('12.4', false, 0);
   get('play-audio').listeners.click();
-  audio.currentTime = 18.709;
+  audio.currentTime = s124.end;
   audio.listeners.timeupdate();
   assert.equal(audio.src, sourceClip('quick', '13-outro').src);
-  audio.currentTime = 5.752;
+  audio.currentTime = sourceClip('quick', '13-outro').dur;
   audio.listeners.ended();
   assert.equal(player.playing, false);
   assert.ok(get('audio-time').textContent.startsWith('0:00 / '));

@@ -18,41 +18,8 @@ const beamlineBeats = ids(beamline, /data-beat="([a-z0-9]+)"/g);
 const embeddedClips = (source, id) =>
   JSON.parse(source.match(new RegExp('<script type="application/json" id="' + id + '">([\\s\\S]*?)</script>'))[1]).clips;
 
-// Caption-only factual corrections. The MP3s and all unlisted source text stay unchanged.
-const captionCorrections = {
-  '2d': {
-    0: 'Context extension can be applied to a pretrained model.',
-    3.68: 'In the representative config, position rescaling extends addressable positions from sixty-five thousand, five hundred and thirty-six to one million, forty-eight thousand, five hundred and seventy-six.',
-  },
-  '3c': {
-    0: 'For behavior no test can check, model judgments guided by a written constitution can train a preference model.',
-    8.56: 'A KL penalty to the frozen reference model, the outline on the left, discourages drift.',
-  },
-  '3d': {
-    0: 'Reinforcement can train reasoning when answers can be verified.',
-    2.64: "Verified reasoning can earn reward during post-training; Fable five point two's exact training recipe is private.",
-  },
-  '4c': {
-    0: 'With caching enabled, an eligible unchanged live prefix may be reused.',
-    5.76: 'The doubled track is the prefix eligible for reuse.',
-    8.56: 'On a cache hit, only the rest has to be computed.',
-  },
-  '5c': {7.12: 'Thicker arcs mean more weight, and the neutral mask hides everything that comes after.'},
-  '6b': {
-    0: 'Fable five point two has adaptive thinking enabled on every turn.',
-    8.4: 'Raw reasoning is not returned as readable text, which is why the hollow tiles stop short of your app.',
-  },
-  '6c': {9.147: 'The cache gains compressed state as generation continues, so earlier computation is not repeated.'},
-  '6e': {0: 'Tokens can be decoded and streamed as server-sent events; output classifiers are a separate safeguard whose ordering is not set by the stream contract.'},
-  '7c': {
-    0: 'With caching enabled and an eligible live prefix, the unchanged request prefix may be reused.',
-    6.48: "On a cache hit, the old Paris doesn't go up the tower again.",
-    9.52: 'Then only the new part is computed.',
-  },
-  '7e': {2.36: 'With compaction enabled, nearing a configurable threshold summarizes earlier turns into one block so the run can continue.'},
-  '09-think': {12.56: 'Raw reasoning is not returned as readable text.'},
-  '12-tool-loop': {8.747: 'The whole conversation goes back in; with caching enabled and an eligible live prefix, its unchanged prefix may be reused.'},
-};
+// All previously drifted clips have been re-recorded; captions now match spoken MP3s verbatim.
+const captionCorrections = {};
 
 test('reader lessons and selected mechanisms match the canonical stops', () => {
   const html = lesson();
@@ -99,8 +66,8 @@ test('the two audio tracks retain source order, cue timing, local MP3s and only 
   const swissFileClips = JSON.parse(read('end-to-end-swiss/assets/narration/manifest.json')).clips;
   assert.deepEqual(embeddedClips(swiss, 'narration-manifest'), swissFileClips);
   const originals = [
-    [tracks.full, embeddedClips(beamline, 'narration-data'), 'end-to-end-beamline', 45, 581.174],
-    [tracks.quick, swissFileClips, 'end-to-end-swiss', 14, 278.017],
+    [tracks.full, embeddedClips(beamline, 'narration-data'), 'end-to-end-beamline', 45, 692.851],
+    [tracks.quick, swissFileClips, 'end-to-end-swiss', 14, 315.219],
   ];
   const stepIds = new Set(stops.map(({ id }) => id));
   assert.deepEqual(tracks.full.map(({ id }) => id), beamlineBeats);
@@ -178,15 +145,15 @@ test('route order and cue ownership match the written mechanisms', () => {
   };
   owns('quick', '7.1', 8.347);
   assert.equal(direct('quick', '7.2').start, 11.867);
-  assert.equal(direct('quick', '8.2').start, 6.16);
-  assert.equal(direct('quick', '8.3').start, 14.64);
-  assert.equal(direct('quick', '9.2').start, 12.56);
-  assert.equal(direct('quick', '9.3').start, 15.6);
-  assert.equal(direct('quick', '10.3').start, 9.707);
-  assert.equal(direct('quick', '10.4').start, 14.107);
+  assert.equal(direct('quick', '8.2').start, 7.238);
+  assert.equal(direct('quick', '8.3').start, 17.203);
+  assert.equal(direct('quick', '9.2').start, 14.545);
+  assert.equal(direct('quick', '9.3').start, 18.066);
+  assert.equal(direct('quick', '10.3').start, 11.439);
+  assert.equal(direct('quick', '10.4').start, 16.624);
   assert.equal(direct('quick', '11.3').start, 10.533);
-  owns('full', '10.4', 3.68);
-  owns('full', '11.3', 6.56);
+  owns('full', '10.4', 6.265);
+  owns('full', '11.3', 10.013);
 });
 
 test('browser scripts expose the same data without fetching a manifest', () => {
