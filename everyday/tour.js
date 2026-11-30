@@ -336,7 +336,9 @@
           if ((now - spokenAt) / 1000 > cue.dur / rate * SPEECH_SLACK + 3) hush();
           else elapsed = Math.min(elapsed, cue.dur * HOLD);
         }
-        const voiced = cue.kind === 'say' && !cue.clip && voice && !muted;
+        // Recorded clips turn the voice button on even without a device synthesizer, so a cue only
+        // waits on speech when one exists; otherwise it keeps the captions' reading pace.
+        const voiced = cue.kind === 'say' && !cue.clip && !!synth && voice && !muted;
         advance = voiced ? !speaking : elapsed >= cue.dur;
       }
 
