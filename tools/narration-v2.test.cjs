@@ -85,6 +85,48 @@ test('buildTimedCues generates strictly ascending timestamps starting at 0 below
   assert.ok(cues[2].t < 12.5);
 });
 
+test('remapRouteSplit moves a sentence-start split with its sentence, not by scaling', async () => {
+  const { remapRouteSplit } = await import('../lib/narration-sync.mjs');
+  // Beamline 6d before and after its re-record: the second sentence got longer.
+  const sampler = 'The sampler turns probabilities into one choice.';
+  const oldCues = [
+    { t: 0, s: sampler },
+    { t: 3.68, s: 'Here the model writes a tool call, and to fill in the city, it attends straight back to Paris in your prompt.' },
+  ];
+  const newCues = [
+    { t: 0, s: sampler },
+    { t: 3.12, s: 'Here the model writes a tool call, drawing the city name from Paris in your prompt.' },
+  ];
+  const clip = { oldCues, newCues, oldDur: 10.219, newDur: 17.398 };
+
+  // Scaling would give 6.265, mid-way through the tool-call sentence.
+  assert.equal(remapRouteSplit(3.68, clip), 3.12);
+  // The real pause before "Here" wins over the estimated cue time.
+  const pauses = [{ a: 3.733, b: 4.084 }, { a: 10.095, b: 10.344 }];
+  assert.equal(remapRouteSplit(3.68, { ...clip, pauses }), 3.909);
+});
+
+test('remapRouteSplit scales mid-sentence splits, follows moved sentences, and snaps only nearby', async () => {
+  const { remapRouteSplit } = await import('../lib/narration-sync.mjs');
+  const mid = { oldCues: [{ t: 0, s: 'one long sentence' }], newCues: [{ t: 0, s: 'one long sentence' }], oldDur: 10, newDur: 15 };
+  assert.equal(remapRouteSplit(2, mid), 3);
+  assert.equal(remapRouteSplit(2, { ...mid, pauses: [{ a: 3.4, b: 3.6 }] }), 3.5);
+  assert.equal(remapRouteSplit(2, { ...mid, pauses: [{ a: 5, b: 5.2 }] }), 3, 'a pause over 1.2 s away is ignored');
+
+  // A sentence was added before the anchored one, so it is found by its wording.
+  const added = {
+    oldCues: [{ t: 0, s: 'Stage twelve.' }, { t: 4, s: 'The whole conversation goes back in.' }],
+    newCues: [
+      { t: 0, s: 'Stage twelve.' },
+      { t: 2, s: 'Your code runs the tool.' },
+      { t: 6, s: 'The whole conversation goes back in, with caching.' },
+    ],
+    oldDur: 10,
+    newDur: 12,
+  };
+  assert.equal(remapRouteSplit(4, added), 6);
+});
+
 test('syncClipToManifests updates manifests, inline mirrors, catalog.js, and narration-lock atomically in an isolated workspace', async () => {
   const { syncClipToManifests } = await import('../lib/narration-sync.mjs');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-sync-test-'));
@@ -123,6 +165,14 @@ test('syncClipToManifests updates manifests, inline mirrors, catalog.js, and nar
     const lockAfterBeam = JSON.parse(fs.readFileSync(path.join(tmp, 'tools/narration-lock.json'), 'utf8'));
     assert.equal(lockAfterBeam.pendingRerecord.beamline.includes('1b'), false);
     assert.equal('beamline/1b' in lockAfterBeam.pendingAudioSha256, false);
+    // Load the synced copy as CommonJS even under a parent package.json with "type": "module".
+    const readerCopy = path.join(tmp, 'reader-after-sync.cjs');
+    fs.copyFileSync(path.join(tmp, 'one-token/narration-data.js'), readerCopy);
+    const readerAfterBeam = require(readerCopy);
+    const oneB = readerAfterBeam.routes.full.filter((s) => s.clip === '1b');
+    assert.ok(oneB.length > 1);
+    oneB.slice(1).forEach((s, i) => assert.equal(s.start, oneB[i].end, 'Reader 1b segments stay contiguous'));
+    assert.equal(oneB.at(-1).end, 11.4);
 
     // 2. Swiss pending clip (09-think)
     const swissSpec = PLAN.clips.find((c) => c.track === 'swiss' && c.id === '09-think');

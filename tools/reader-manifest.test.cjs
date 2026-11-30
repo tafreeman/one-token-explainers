@@ -145,15 +145,23 @@ test('route order and cue ownership match the written mechanisms', () => {
   };
   owns('quick', '7.1', 8.347);
   assert.equal(direct('quick', '7.2').start, 11.867);
-  assert.equal(direct('quick', '8.2').start, 7.238);
-  assert.equal(direct('quick', '8.3').start, 17.203);
-  assert.equal(direct('quick', '9.2').start, 14.545);
-  assert.equal(direct('quick', '9.3').start, 18.066);
-  assert.equal(direct('quick', '10.3').start, 11.439);
-  assert.equal(direct('quick', '10.4').start, 16.624);
+  // Re-recorded clips: each split sits in the pause before its sentence or clause, checked
+  // against a transcript of the audio. Their cue times are word-count estimates, so a split
+  // can fall a little after the cue it starts.
+  assert.equal(direct('quick', '8.2').start, 5.776);
+  assert.equal(direct('quick', '8.3').start, 15.95);
+  assert.equal(direct('quick', '9.2').start, 15.074);
+  assert.equal(direct('quick', '9.3').start, 18.601);
+  assert.equal(direct('quick', '10.2').start, 10.246);
+  assert.equal(direct('quick', '10.3').start, 12.753);
+  assert.equal(direct('quick', '10.4').start, 17.024);
   assert.equal(direct('quick', '11.3').start, 10.533);
-  owns('full', '10.4', 6.265);
-  owns('full', '11.3', 10.013);
+  // Full 10.1-10.4 interleaves 6c and 6d, so each jump must land between sentences.
+  assert.equal(direct('full', '10.2').end, 3.908);
+  assert.equal(direct('full', '10.4').start, 3.908);
+  assert.equal(direct('full', '10.1').end, 11.317);
+  assert.equal(direct('full', '10.3').start, 11.317);
+  assert.equal(direct('full', '11.3').start, 10.571);
 });
 
 test('browser scripts expose the same data without fetching a manifest', () => {
