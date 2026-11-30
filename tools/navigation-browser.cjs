@@ -211,6 +211,17 @@ function fakeVoice(fails) {
   Object.defineProperty(window, 'speechSynthesis', {value: voice, configurable: true});
 }
 
+// Notes each recording the page starts, so the test sees the recorded voice without hearing it.
+// With noClips the catalog reads empty, so the tour falls back to the device voice.
+function recordedVoice(noClips) {
+  if (noClips) window.EverydayNarration = {clips: []};
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () {
+    (window.__clipPlays = window.__clipPlays || []).push(this.currentSrc || this.src);
+    return play.call(this);
+  };
+}
+
 // Play walks every beat like the Journey's tour: it reads, scrolls through each beat, moves on,
 // pauses when the reader scrolls, and offers seek, speed, captions and mute.
 async function everydayTour(browser, base) {
@@ -222,8 +233,10 @@ async function everydayTour(browser, base) {
     page.on('pageerror', err => errors.push(err.message));
     try {
       await page.addInitScript(fakeVoice, failing);
+      await page.addInitScript(recordedVoice, failing);
       await page.goto(base + 'everyday/', {waitUntil: 'load'});
       await page.waitForFunction(() => document.querySelector('.suite-menu'), null, {timeout: 60000});
+      if (!failing) await page.waitForFunction(() => window.EverydayNarration?.clips?.length > 0, null, {timeout: 15000});
       const play = page.locator('#tour-play'), pos = page.locator('#beat-pos');
       assert.match(await play.textContent(), /^Play tour · \d+:\d\d$/, label + ' idle label shows the tour length');
       await page.click('#tour-controls');
@@ -240,7 +253,11 @@ async function everydayTour(browser, base) {
         .catch(() => assert.fail(label + ' tour did not move on to Beat 2'));
       await page.locator('#tour-caption').waitFor({state: 'visible', timeout: 15000})
         .catch(() => assert.fail(label + ' captions show while playing'));
-      if (!failing) assert.ok(await page.evaluate(() => window.__spoken) > 3, 'the tour reads each sentence aloud');
+      if (!failing) {
+        const clips = await page.evaluate(() => window.__clipPlays || []);
+        assert.ok(clips.some(src => /\/everyday\/assets\/narration\/00-intro\.mp3$/.test(src)), label + ' the tour plays its recorded narration');
+        assert.ok(clips.some(src => /\/everyday\/assets\/narration\/01-pieces\.mp3$/.test(src)), label + ' the recording moves on with the beats');
+      }
       await page.mouse.move(400, 400);
       await page.mouse.wheel(0, 120);
       await page.waitForFunction(() => document.getElementById('tour-play').dataset.state === 'paused');
