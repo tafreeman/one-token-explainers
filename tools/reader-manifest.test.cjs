@@ -103,7 +103,8 @@ test('source clip order stays independent of the written narrative route', () =>
 test('narrative routes cover every source range exactly once in written stop order', () => {
   const stepIds = new Set(stops.map(({ id }) => id));
   for (const track of ['full', 'quick']) {
-    const clips = tracks[track];
+    // The full route also plays the Reader-only supplements; each is covered once like any clip.
+    const clips = track === 'full' ? [...tracks.full, ...tracks.supplements] : tracks[track];
     const byId = new Map(clips.map(clip => [clip.id, clip]));
     const ranges = new Map(clips.map(clip => [clip.id, []]));
     for (const item of tracks.routes[track]) {
@@ -135,7 +136,9 @@ test('route order and cue ownership match the written mechanisms', () => {
   assert.deepEqual(clipsAt('7.4'), ['5b', '5f']);
   assert.deepEqual(clipsAt('12.2'), ['7b', '7c']);
   assert.deepEqual(clipsAt('8.3'), ['4d']);
-  assert.deepEqual(['10.1', '10.2', '10.3', '10.4'].flatMap(clipsAt), ['6c', '6d', '6c', '6d']);
+  assert.deepEqual(clipsAt('5.3'), ['3f', '3f-classifiers']);
+  assert.deepEqual(['9.2', '9.3'].flatMap(clipsAt), ['6b', '6b-tool']);
+  assert.deepEqual(['10.1', '10.2', '10.3', '10.4'].flatMap(clipsAt), ['6c', '6d', '6c-draft', '6d']);
   assert.deepEqual(['11.1', '11.2', '11.3'].flatMap(clipsAt), ['6e', '6e', '6e']);
 
   const direct = (track, id) => tracks.routes[track].find(item => item.selectable && item.stepId === id);
@@ -156,12 +159,24 @@ test('route order and cue ownership match the written mechanisms', () => {
   assert.equal(direct('quick', '10.3').start, 12.753);
   assert.equal(direct('quick', '10.4').start, 17.024);
   assert.equal(direct('quick', '11.3').start, 10.533);
-  // Full 10.1-10.4 interleaves 6c and 6d, so each jump must land between sentences.
+  // Full 10.2 and 10.4 split 6d, so the jump to the draft clip must land between sentences.
   assert.equal(direct('full', '10.2').end, 3.908);
   assert.equal(direct('full', '10.4').start, 3.908);
-  assert.equal(direct('full', '10.1').end, 11.317);
-  assert.equal(direct('full', '10.3').start, 11.317);
   assert.equal(direct('full', '11.3').start, 10.571);
+  // Supplements keep their base beat; the scene refines it per step (9.3 6b -> 6b-tool, 10.3 6c -> 6c-draft).
+  assert.equal(direct('full', '9.3').spatialBeat, '6b');
+  assert.equal(direct('full', '10.3').spatialBeat, '6c');
+});
+
+test('Reader supplements mirror their manifest and exist on disk', () => {
+  const manifestClips = JSON.parse(read('one-token/assets/narration/manifest.json')).clips;
+  const pick = ({ id, src, dur, cues, stepId }) => ({ id, src, dur, cues, stepId });
+  const byId = (list) => Object.fromEntries(list.map((clip) => [clip.id, pick(clip)]));
+  assert.deepEqual(byId(tracks.supplements), byId(manifestClips));
+  for (const clip of tracks.supplements) {
+    assert.ok(fs.statSync(path.resolve(root, 'one-token', clip.src)).size > 0, clip.id);
+    assert.ok(!tracks.full.some(({ id }) => id === clip.id), clip.id + ' stays out of the Beamline mirror');
+  }
 });
 
 test('browser scripts expose the same data without fetching a manifest', () => {

@@ -68,6 +68,13 @@
       {"id":"12-tool-loop","src":"../end-to-end-swiss/assets/narration/12-tool-loop.mp3","dur":28.16,"cues":[{"t":0,"s":"Stage twelve: the tool loop."},{"t":2.374,"s":"The model can't check the weather itself, so your code runs the tool and appends the result."},{"t":9.304,"s":"The whole conversation goes back in; with caching enabled and an eligible live prefix, its unchanged prefix may be reused."},{"t":17.545,"s":"Decoding resumes, the reply ends, and Paris reaches your screen."},{"t":21.989,"s":"For long sessions, opt-in compaction can summarize earlier turns so the loop can keep going."}],"stepId":"12.1"},
       {"id": "13-outro", "src": "../end-to-end-swiss/assets/narration/13-outro.mp3", "dur": 5.752, "cues": [{"t": 0, "s": "Twelve stages, one token."}, {"t": 3.04, "s": "Scroll to any stage to read it in detail."}], "stepId": "12.4"},
     ],
+    // Reader-only clips in the Beamline voice for steps the Beamline recordings never cover.
+    // Mirrors one-token/assets/narration/manifest.json; the full route plays them.
+    supplements: [
+      {"id":"3f-classifiers","src":"assets/narration/3f-classifiers.mp3","dur":15.125,"cues":[{"t":0,"s":"Deployed models also run with safety classifiers beside those frozen weights."},{"t":5.4,"s":"On a modern frontier API, a classifier can end a reply with a refusal stop reason and a safety category."}],"stepId":"5.3"},
+      {"id":"6b-tool","src":"assets/narration/6b-tool.mp3","dur":12.434,"cues":[{"t":0,"s":"Here, reasoning works out that the model can't know today's live weather and should call get weather."},{"t":7.44,"s":"Every reasoning step attends over the K V cache, Paris included."}],"stepId":"9.3"},
+      {"id":"6c-draft","src":"assets/narration/6c-draft.mp3","dur":15.83,"cues":[{"t":0,"s":"To speed up decoding, a cheap draft can propose the next token or two, and the next pass of the big model verifies them in parallel."},{"t":10.708,"s":"In the representative design, that draft comes from the multi-token prediction head."}],"stepId":"10.3"},
+    ],
   };
 
   // Narrated routes follow the written lesson, independently of source clip order.
@@ -102,6 +109,7 @@
       ['3e', '5.1', 0, 9.36],
       ['3e', '5.2', 9.36, 14.059],
       ['3f', '5.3', 0, 11.186],
+      ['3f-classifiers', '5.3', 0, 15.125, '3f'],
       ['p4', '6.1', 0, 12.152, 'p4', false],
       ['4a', '6.1', 0, 18.887],
       ['4b', '6.2', 0, 6.4], // Best fit: rendering, then tokenization in one cue.
@@ -120,11 +128,11 @@
       ['6a', '8.2', 7.356, 17.711],
       ['4d', '8.3', 0, 15.804],
       ['6b', '9.1', 0, 13.676],
-      ['6b', '9.2', 13.676, 17.715],
-      ['6b', '9.3', 17.715, 21.969], // No tool-choice sentence exists in this clip.
-      ['6c', '10.1', 0, 11.317],
+      ['6b', '9.2', 13.676, 21.969], // The whole readable-reasoning sentence.
+      ['6b-tool', '9.3', 0, 12.434, '6b'],
+      ['6c', '10.1', 0, 18.756],
       ['6d', '10.2', 0, 3.908],
-      ['6c', '10.3', 11.317, 18.756], // Revisit 6c after the sampler beat.
+      ['6c-draft', '10.3', 0, 15.83, '6c'],
       ['6d', '10.4', 3.908, 17.398],
       ['6e', '11.1', 0, 1.968], // Best fit: detokenization, then streaming in one cue.
       ['6e', '11.2', 1.968, 10.571],

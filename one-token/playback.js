@@ -16,7 +16,9 @@ window.ReaderPlayback = (() => {
     const SEEK_SLACK = 0.05;
     const stageOf = stepId => Number(String(stepId).split('.')[0]);
     const segment = () => route[routeIndex];
-    const clipFor = item => clips.find(clip => clip.id === item.clip);
+    // Reader-only supplement clips sit beside the track's own recordings.
+    const clipFor = item => clips.find(clip => clip.id === item.clip)
+      || (tracks.supplements || []).find(clip => clip.id === item.clip);
 
     function selectionTime() {
       const current = segment();

@@ -38,7 +38,8 @@ function fixture({deferSeek = false} = {}) {
 }
 
 const directSegment = (track, id) => tracks.routes[track].find(item => item.stepId === id && item.selectable);
-const sourceClip = (track, id) => tracks[track].find(clip => clip.id === id);
+const sourceClip = (track, id) => tracks[track].find(clip => clip.id === id)
+  || tracks.supplements.find(clip => clip.id === id);
 const segmentTime = (item, localT) => item.start + localT * (item.end - item.start);
 const close = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-6,
   message || `${actual} should equal ${expected}`);
@@ -217,7 +218,7 @@ test('segment ends alternate clips and revisit noncontiguous ranges in written o
   get('play-audio').listeners.click();
   const transitions = [
     [s101.end, '10.2', '6d', s102.start],
-    [s102.end, '10.3', '6c', s103.start],
+    [s102.end, '10.3', '6c-draft', s103.start],
     [s103.end, '10.4', '6d', s104.start],
     [s104.end, '11.1', '6e', 0],
   ];
