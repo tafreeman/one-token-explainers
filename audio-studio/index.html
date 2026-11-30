@@ -172,7 +172,7 @@
     }
     .metric-label {
       font-family: var(--mono);
-      font-size: 10.5px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--ink-muted);
@@ -328,7 +328,7 @@
     }
     .field-label {
       font-family: var(--mono);
-      font-size: 10.5px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--ink-muted);
@@ -471,7 +471,7 @@
     }
     .track-tag {
       font-family: var(--mono);
-      font-size: 10.5px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       padding: 3px 7px;
@@ -771,8 +771,8 @@
           elStatus.innerHTML = '<span class="dot"></span>ElevenLabs TTS Ready';
           optProvider.value = 'elevenlabs';
         } else {
-          elStatus.className = 'status-chip';
-          elStatus.innerHTML = '<span class="dot"></span>TTS Engine Standby';
+          elStatus.className = 'status-chip needs-key';
+          elStatus.innerHTML = '<span class="dot"></span>No TTS key: set GEMINI_API_KEY or ELEVENLABS_API_KEY in .env';
         }
       }
 
