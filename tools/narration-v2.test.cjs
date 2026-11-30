@@ -71,6 +71,17 @@ test('applyNaturalDelivery shapes pauses, emphasis, breaths, and optional light 
   assert.ok(!preserveAcronym.includes('<breath>'));
 });
 
+test('Crisp Verbatim strips delivery effects from the studio script string too', async () => {
+  const { applyNaturalDelivery } = await import('../lib/narration-sync.mjs');
+  const crisp = { pauses: false, emphasis: false, breaths: false, lightCough: false };
+  // The studio sends its editable script, seeded from naturalSpoken, as a plain string.
+  const edited = '<breath> This is ONE beamline... <cough> The API — runs FP8.';
+  assert.equal(applyNaturalDelivery(edited, crisp), 'This is one beamline, The API, runs FP8.');
+  const hero = PLAN.clips.find((c) => c.track === 'beamline' && c.id === 'hero');
+  assert.ok(/<breath>/.test(hero.naturalSpoken), 'the hero script carries breath tags to strip');
+  assert.equal(/<breath>/.test(applyNaturalDelivery(hero.naturalSpoken, crisp)), false);
+});
+
 test('buildTimedCues generates strictly ascending timestamps starting at 0 below duration', async () => {
   const { buildTimedCues } = await import('../lib/narration-sync.mjs');
   const cues = buildTimedCues([
@@ -203,6 +214,12 @@ test('syncClipToManifests updates manifests, inline mirrors, catalog.js, and nar
     syncClipToManifests({ rootDir: tmp, clipSpec: rSpec, duration: 12.1, mp3Path: fakeMp3 });
     const rManifest = JSON.parse(fs.readFileSync(path.join(tmp, 'one-token/assets/narration/manifest.json'), 'utf8'));
     assert.equal(rManifest.clips[0].id, '3f-classifiers');
+    fs.copyFileSync(path.join(tmp, 'one-token/narration-data.js'), readerCopy);
+    delete require.cache[require.resolve(readerCopy)];
+    const readerAfterSupplement = require(readerCopy);
+    assert.equal(readerAfterSupplement.supplements.find((c) => c.id === '3f-classifiers').dur, 12.1);
+    const classifierRoute = readerAfterSupplement.routes.full.filter((s) => s.clip === '3f-classifiers');
+    assert.deepEqual(classifierRoute.map((s) => [s.stepId, s.start, s.end]), [['5.3', 0, 12.1]]);
 
     // 5. Everyday clip (00-intro)
     const eSpec = PLAN.clips.find((c) => c.track === 'everyday' && c.id === '00-intro');
