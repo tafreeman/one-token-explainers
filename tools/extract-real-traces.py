@@ -11,7 +11,8 @@ plus 2 shared experts, softmax router, greedy top-6, no top-k renormalisation). 
 
 Both run on the native transformers classes (``trust_remote_code`` stays off), in eval mode under
 ``torch.no_grad()``, on CPU if no GPU is present. For each sampled layer a forward hook on the router
-(``mlp.gate``) recomputes the full router softmax from the gate's own input and weight, then records:
+gate (``mlp.gate``; Granite's ``block_sparse_moe.router.layer``) takes the logits the model routes on, then
+records:
 
 - the top-k expert IDs, in descending gate probability;
 - each chosen expert's share of the routed output, ``p_i / sum(top-k p)``, rounded to 3 decimals with
@@ -19,7 +20,10 @@ Both run on the native transformers classes (``trust_remote_code`` stays off), i
 - ``m``, the router probability mass the top-k covers (the model's raw weights are ``share * m``);
 - ``h``, the Shannon entropy of the full router distribution in bits (maximum ``log2(numRouted)``).
 
-The hook cross-checks its top-k set against the router's own output for every token. Per-layer load
+The hook also recomputes the gate in float32 from its own input and weight. A gate that returns its chosen
+IDs (DeepSeek's ``MoEGate``) must match that recomputation's top-k set; a linear gate that returns bf16
+logits (Granite, OLMoE) is recorded from those logits, since bf16 can tie or reorder near-equal experts,
+and must match the recomputation to within bf16 precision. Any other output stops the run. Per-layer load
 counts (tokens routed to each expert, summed over all prompts) are recorded too. The BOS token is run
 through the model but left out of the traces.
 
@@ -84,6 +88,9 @@ ENTROPY_DECIMALS = 2
 NORM_DECIMALS = 2
 LENS_TOP_K = 3
 MAX_BYTES = 60_000
+# A bf16 gate's logits may differ from the float32 recomputation by its rounding: 2**-8 of the row's largest
+# logit, plus accumulation slack. Anything beyond 2**-6 means the hook is not reading the gate it recomputes.
+GATE_LOGIT_RTOL = 2**-6
 
 
 @dataclass(frozen=True)
@@ -151,9 +158,9 @@ def router_spec(config: Any) -> RouterSpec:
 
 def router_module(layer_mod: Any, model_type: str) -> torch.nn.Module:
     """Locate the linear router gate module inside a decoder layer."""
-    if model_type == "granitemoe":
-        return layer_mod.block_sparse_moe.router.layer
-    return layer_mod.mlp.gate
+    gate = layer_mod.block_sparse_moe.router.layer if model_type == "granitemoe" else layer_mod.mlp.gate
+    assert isinstance(gate, torch.nn.Module)
+    return gate
 
 
 def spaced_layers(start: int, end_inclusive: int, count: int) -> tuple[int, ...]:
@@ -183,23 +190,51 @@ def entropy_bits(scores: torch.Tensor) -> torch.Tensor:
     return -(scores * safe.log2()).sum(dim=-1)
 
 
+def own_routing(output: Any, spec: RouterSpec, tokens: int) -> tuple[str, torch.Tensor]:
+    """What the hooked router module itself returned: ``("ids", [tokens, top_k])`` or ``("logits", [tokens, n])``.
+
+    DeepSeek's ``MoEGate`` returns the expert IDs it chose; a plain linear gate (Granite, OLMoE) returns the
+    logits the model routes on. Anything else stops the run, so the cross-check never goes quiet.
+    """
+    parts = output if isinstance(output, tuple) else (output,)
+    tensors = [t for t in parts if isinstance(t, torch.Tensor)]
+    ids = next((t for t in tensors if not t.is_floating_point() and t.numel() == tokens * spec.top_k), None)
+    if ids is not None:
+        return "ids", ids.reshape(tokens, spec.top_k)
+    logits = next((t for t in tensors if t.is_floating_point() and t.numel() == tokens * spec.num_routed), None)
+    if logits is not None:
+        return "logits", logits.reshape(tokens, spec.num_routed).float()
+    shapes = [tuple(t.shape) for t in tensors]
+    raise RuntimeError(
+        f"cannot cross-check the router: no top-{spec.top_k} IDs or {spec.num_routed}-way logits for "
+        f"{tokens} tokens in its output (tensor shapes {shapes}); update own_routing for this transformers version"
+    )
+
+
 def make_hook(spec: RouterSpec, layer: int, sink: dict[int, LayerCapture]) -> Any:
-    """Forward hook that recomputes the router softmax and records the top-k decision."""
+    """Forward hook that records the router's own top-k decision after checking it against a recomputation."""
 
     def hook(module: torch.nn.Module, inputs: tuple[torch.Tensor, ...], output: Any) -> None:
         hidden = inputs[0].reshape(-1, inputs[0].shape[-1])
         weight = module.weight
         assert isinstance(weight, torch.Tensor)
-        logits = F.linear(hidden.float(), weight.float())
+        bias = getattr(module, "bias", None)
+        recomputed = F.linear(hidden.float(), weight.float(), bias.float() if isinstance(bias, torch.Tensor) else None)
+        kind, own = own_routing(output, spec, hidden.shape[0])
+        logits = recomputed
+        if kind == "logits":
+            # A linear gate: the model picks experts from exactly these logits, at the gate's precision (bf16), and
+            # bf16 can tie or reorder near-equal experts, so record from them, not from the float32 recomputation.
+            # The recomputation must still agree to within that precision, or the hook sits on the wrong module.
+            tol = GATE_LOGIT_RTOL * recomputed.abs().amax(dim=-1, keepdim=True)
+            if not bool(((own - recomputed).abs() <= tol).all()):
+                raise RuntimeError(f"layer {layer}: the gate's own logits differ from its float32 recomputation")
+            logits = own
         scores = logits.softmax(dim=-1)
-        top_p, top_i = torch.topk(scores, k=spec.top_k, dim=-1, sorted=True)
-        own_ids = next((t for t in (output if isinstance(output, tuple) else (output,))
-                        if isinstance(t, torch.Tensor) and not t.is_floating_point()), None)
-        if own_ids is not None:
-            mine = torch.sort(top_i, dim=-1).values
-            theirs = torch.sort(own_ids.reshape(mine.shape), dim=-1).values
-            if not torch.equal(mine, theirs):
-                raise RuntimeError(f"layer {layer}: recomputed top-{spec.top_k} differs from the router's own output")
+        top_i = torch.topk(logits, k=spec.top_k, dim=-1, sorted=True).indices
+        top_p = scores.gather(-1, top_i)
+        if kind == "ids" and not torch.equal(torch.sort(top_i, dim=-1).values, torch.sort(own, dim=-1).values):
+            raise RuntimeError(f"layer {layer}: recomputed top-{spec.top_k} differs from the router's own output")
         cap = sink.setdefault(layer, LayerCapture())
         cap.ids.extend(top_i.tolist())
         cap.probs.extend(top_p.tolist())

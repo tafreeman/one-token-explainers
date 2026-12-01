@@ -195,7 +195,10 @@ async function focusOrder(browser, base, local = false) {
     assert(await page.locator('#obsAside .micro-lab[data-lab="bpe"]').count(), 'BPE drawer lab missing');
     assert(await tabUntil(() => document.activeElement.matches('.micro-lab[data-lab="bpe"] > summary')));
     await page.keyboard.press('Enter');
-    assert(await tabUntil(() => document.activeElement.matches('#obsAside textarea')));
+    // The lab body builds a task after the disclosure opens. Tabbing before it exists skips to Next and wraps
+    // through the scene, and on a slow runner that scene-focus request can land after Escape and steal focus.
+    await page.waitForSelector('#obsAside .micro-lab[data-lab="bpe"] textarea');
+    assert(await tabUntil(() => document.activeElement.matches('#obsAside textarea'), 3), 'Tab from the BPE summary did not reach its textarea');
     await page.keyboard.press('Control+End');
     const textBefore = await page.evaluate(() => ({pos: window.__journey.state.pos, caret: document.activeElement.selectionStart}));
     await page.keyboard.press('ArrowLeft');
@@ -642,24 +645,27 @@ async function recall(browser, base) {
     try {
       await ready(page, base + '?rm=1', 'window.__ready && window.MicroLabs');
       await page.evaluate(() => { try { localStorage.removeItem('ot-poe-v1'); } catch {} });
+      const lab = page.locator('#recallCheck .ml-body'), strip = lab.locator('details.ml-poe');
+      const dock = name => page.evaluate(name => {
+        document.getElementById('recallCheck')?.remove();
+        const host = document.createElement('section');
+        host.id = 'recallCheck'; host.setAttribute('aria-label', 'Prediction check');
+        document.body.append(host);
+        window.MicroLabs.dock(host, [name], {});
+        host.querySelector('details').open = true;
+      }, name);
+      const predict = async choice => {
+        if (!await strip.evaluate(d => d.open)) await strip.locator('summary').click();
+        await strip.locator('.ml-presets button').nth(choice).click();
+        return strip.getByRole('status').innerText();
+      };
       for (const [name, correct, breakState, broken, explains] of cases) {
-        await page.evaluate(name => {
-          document.getElementById('recallCheck')?.remove();
-          const host = document.createElement('section');
-          host.id = 'recallCheck'; host.setAttribute('aria-label', 'Prediction check');
-          document.body.append(host);
-          window.MicroLabs.dock(host, [name], {});
-          host.querySelector('details').open = true;
-        }, name);
-        const lab = page.locator('#recallCheck .ml-body');
+        await dock(name);
         if (name === 'stream') await lab.locator('textarea').fill('café');
-        const strip = lab.locator('details.ml-poe');
         assert.equal(await strip.evaluate(d => d.open), false, name + ' prediction starts collapsed');
         assert.equal(await strip.evaluate(d => d.nextElementSibling.classList.contains('ml-break')), true, name + ' prediction sits above its Break');
-        await strip.locator('summary').click();
-        await strip.locator('.ml-presets button').nth(correct).click();
+        const out = await predict(correct);
         assert.equal(await breakState(lab), broken, name + ' choice runs the Break');
-        const out = await strip.getByRole('status').innerText();
         assert.match(out, /^Yes\. /, name + ' right answer'); assert.match(out, explains, name + ' explanation: ' + out);
         assert.ok(await lab.evaluate(b => b.scrollWidth <= b.clientWidth + 1), name + ' fits');
         await lab.locator('.ml-break').click();
@@ -667,6 +673,39 @@ async function recall(browser, base) {
       }
       const seen = await page.evaluate(() => JSON.parse(localStorage.getItem('ot-poe-v1') || '{}'));
       assert.deepEqual(Object.keys(seen).sort(), ['cache', 'moe', 'pd', 'stream']);
+      // A wrong choice says so and is remembered as tried.
+      await dock('moe');
+      assert.match(await predict(0), /^Not quite\. .*assignments drop/, 'wrong answer');
+      await dock('moe');
+      assert.equal(await strip.locator('summary').innerText(), 'Predict first · tried', 'wrong answer remembered');
+      // Stream, ASCII only: nothing to split, and the explanation says so instead of claiming U+FFFD.
+      await dock('stream');
+      await lab.locator('textarea').fill('cafe');
+      assert.match(await predict(1), /no multi-byte character to split/, 'ASCII stream explanation');
+      // Stream with the buffer already off and every byte received: predicting still cuts mid-character.
+      await dock('stream');
+      await lab.locator('textarea').fill('café');
+      await lab.locator('.ml-break').click();
+      await lab.locator('input[type="range"]').evaluate(r => { r.value = r.max; r.dispatchEvent(new Event('input', {bubbles: true})); });
+      assert.match(await lab.locator('.ml-readout').last().innerText(), /Event delivered/, 'cursor moved past the character');
+      assert.match(await predict(1), /^Yes\. .*U\+FFFD/, 'buffer-off stream explanation');
+      assert.match(await lab.locator('.ml-readout').last().innerText(), /corrupted into U\+FFFD/, 'lab shows what the explanation says');
+      // Storage holding JSON null, then storage that throws: the strip still works and nothing is thrown.
+      await page.evaluate(() => localStorage.setItem('ot-poe-v1', 'null'));
+      await dock('moe');
+      await strip.waitFor({state: 'attached', timeout: 5000}).catch(() => assert.fail('null storage still builds the strip: ' + errors.join(' | ')));
+      assert.equal(await strip.locator('summary').innerText(), 'Predict first (optional)', 'null storage');
+      await page.evaluate(() => {
+        window.__storage = [Storage.prototype.getItem, Storage.prototype.setItem];
+        Storage.prototype.getItem = Storage.prototype.setItem = () => { throw new DOMException('denied', 'SecurityError'); };
+      });
+      try {
+        await dock('moe');
+        assert.equal(await strip.locator('summary').innerText(), 'Predict first (optional)', 'blocked storage');
+        assert.match(await predict(1), /^Yes\. /, 'blocked storage still explains');
+      } finally {
+        await page.evaluate(() => { [Storage.prototype.getItem, Storage.prototype.setItem] = window.__storage; });
+      }
       // Judge the settled lab: the change pulse (.is-changed) is a brief highlight, not the resting colours.
       await page.waitForFunction(() => !document.querySelector('#recallCheck .is-changed'), null, {timeout: 5000});
       await page.addScriptTag({path: axePath});
@@ -699,10 +738,10 @@ async function economics(browser, base) {
       const roof = page.locator('#econCheck [data-lab="roof"] .ml-body'), kv = page.locator('#econCheck [data-lab="kv"] .ml-body');
       await roof.locator('[aria-label="Tensor-parallel group"] button').first().waitFor();
       const roofOut = roof.locator('.ml-readout');
-      assert.match(await roofOut.innerText(), /TP 1 all-reduce 0\.0 µs \+ EP 1 All-to-All 0\.0 µs · no NVLink traffic/);
+      assert.match(await roofOut.innerText(), /\(61 layers, 1 GPU\): TP 1 all-reduce 0\.0 µs \+ EP 1 All-to-All 0\.0 µs · no NVLink traffic/);
       await roof.locator('[aria-label="Tensor-parallel group"] button', {hasText: 'TP 8'}).click();
       assert.equal(await roof.locator('[aria-label="Tensor-parallel group"] button[aria-pressed="true"]').innerText(), 'TP 8');
-      assert.match(await roofOut.innerText(), /TP 8 all-reduce [1-9][\d.]* µs .* bandwidth caps decode at [\d,]+ steps\/s/);
+      assert.match(await roofOut.innerText(), /\(61 layers, 8 GPUs\): TP 8 all-reduce [1-9][\d.]* µs .* bandwidth caps decode at [\d,]+ steps\/s/);
       const kvText = await kv.locator('.ml-readout').innerText();
       assert.match(kvText, /Whole request, 61 layers: [\d.]+ GB · HBM3e read .* · Grace fetch .* · recompute ≥ /);
       assert.match(kvText, /Fetching wins while KV stays under 5\.0 MB\/token; V4 is [\d.]+ KB\/token here/);

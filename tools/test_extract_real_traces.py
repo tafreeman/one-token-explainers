@@ -9,6 +9,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from typing import Any
 
 import torch
 from transformers import DeepseekV2Config, DeepseekV2ForCausalLM, GraniteMoeConfig, GraniteMoeForCausalLM
@@ -158,6 +159,65 @@ class ExtractRealTracesV2Test(unittest.TestCase):
             self.assertEqual(len(p["norms"]), 4)
             self.assertEqual(len(p["attn"]), len(layers))
             self.assertEqual(len(p["lens"]), len(lens_layers))
+
+
+class RouterCrossCheckTest(unittest.TestCase):
+    """The hook compares its recomputed top-k with the router's own output and never skips that check."""
+
+    SPEC = MOD.RouterSpec(
+        model_type="granitemoe", num_layers=1, num_routed=4, num_shared=0, top_k=2, scoring="softmax", norm_top_k=True
+    )
+
+    def gate(self) -> torch.nn.Linear:
+        lin = torch.nn.Linear(3, 4, bias=False)
+        with torch.no_grad():
+            lin.weight.copy_(torch.tensor([[1.0, 0, 0], [0, 1.0, 0], [0, 0, 1.0], [-1.0, -1.0, -1.0]]))
+        return lin
+
+    def test_reads_ids_from_a_gate_that_returns_them(self) -> None:
+        ids = torch.tensor([[2, 0], [1, 3]])
+        kind, got = MOD.own_routing((ids, torch.rand(2, 2), None), self.SPEC, tokens=2)
+        self.assertEqual(kind, "ids")
+        self.assertTrue(torch.equal(got, ids))
+
+    def test_reads_float_logits_from_a_linear_gate(self) -> None:
+        logits = torch.tensor([[[0.1, 0.9, 0.5, 0.0], [3.0, -1.0, 2.0, 0.0]]], dtype=torch.bfloat16)
+        kind, got = MOD.own_routing(logits, self.SPEC, tokens=2)
+        self.assertEqual(kind, "logits")
+        self.assertEqual((got.dtype, tuple(got.shape)), (torch.float32, (2, 4)))
+
+    def test_unrecognised_output_stops_the_run(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "cannot cross-check the router"):
+            MOD.own_routing((torch.rand(2, 7), None), self.SPEC, tokens=2)
+        with self.assertRaisesRegex(RuntimeError, "cannot cross-check the router"):
+            MOD.own_routing(None, self.SPEC, tokens=2)
+
+    def test_linear_gate_records_the_choice_the_model_made(self) -> None:
+        # float32 picks experts {0, 1}; the gate's own (bf16-rounded) logits swap 1 and 2 within bf16 precision.
+        sink: dict[int, Any] = {}
+        hook = MOD.make_hook(self.SPEC, 0, sink)
+        hook(self.gate(), (torch.tensor([[1.0, 0.5, 0.499]]),), torch.tensor([[1.0, 0.499, 0.5, -1.999]]))
+        self.assertEqual(sink[0].ids, [[0, 2]])
+
+    def test_linear_gate_far_from_its_recomputation_stops_the_run(self) -> None:
+        hook = MOD.make_hook(self.SPEC, 3, {})
+        with self.assertRaisesRegex(RuntimeError, "layer 3: the gate's own logits differ"):
+            hook(self.gate(), (torch.tensor([[1.0, 0.5, 0.0]]),), torch.tensor([[1.0, 0.5, 2.0, -1.5]]))
+
+    def test_hook_checks_a_linear_gate_and_records_its_choice(self) -> None:
+        sink: dict[int, Any] = {}
+        gate = self.gate()
+        handle = gate.register_forward_hook(MOD.make_hook(self.SPEC, 0, sink))
+        try:
+            gate(torch.tensor([[[2.0, 1.0, 0.0], [0.0, 0.5, 3.0]]]))
+        finally:
+            handle.remove()
+        self.assertEqual(sink[0].ids, [[0, 1], [2, 1]])
+
+    def test_hook_refuses_a_disagreeing_router(self) -> None:
+        hook = MOD.make_hook(self.SPEC, 5, {})
+        with self.assertRaisesRegex(RuntimeError, "layer 5: recomputed top-2 differs"):
+            hook(self.gate(), (torch.tensor([[2.0, 1.0, 0.0]]),), (torch.tensor([[2, 3]]), None))
 
 
 if __name__ == "__main__":
