@@ -7,6 +7,10 @@ Scroll-driven 3D explainers that follow one token through a large language model
 The root page (`index.html`) is the **One Token's Journey** hub: six chapters follow one
 token (" sat") from raw text to the next token through DeepSeek-V4-Pro, with learning
 panels, 3D rooms you can orbit and inspect, and links to the other paths.
+[`index.html?tour=key`](index.html?tour=key) plays the **key tour**, a 24-stop, roughly
+four-minute version of the narrated walkthrough. Its trimmed clips and the re-record script
+live in [`shared/journey-narration/key/`](shared/journey-narration/key/script.md), and
+`node tools/build-key-tour.mjs` rebuilds them from the full recordings without changing those.
 
 The unified **One Token, End to End** Continuous Reader lives at
 [`one-token/index.html`](one-token/index.html): all 43 written explanation steps across 12

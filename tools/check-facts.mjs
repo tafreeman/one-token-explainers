@@ -131,6 +131,14 @@ const shared = JSON.parse(read('shared/journey-narration/manifest.json'));
 for (const k of ['story', 'tour']) {
   check(`${PAGES[k]} inline manifest matches shared manifest`, JSON.stringify(inline(src[k], 'narration-manifest')) === JSON.stringify(shared));
 }
+// Key tour (?tour=key): its inline copy matches key/manifest.json, and every kept line is spoken in its source clip.
+const keyTour = JSON.parse(read('shared/journey-narration/key/manifest.json'));
+check(`${PAGES.story} inline key-tour manifest matches key/manifest.json`, JSON.stringify(inline(src.story, 'narration-key-manifest')) === JSON.stringify(keyTour));
+const sharedClips = new Map([...shared.clips, ...(shared.extras || [])].map((c) => [c.id, c]));
+check('key tour keeps only sentences its source clips say', keyTour.stops.every((s) => {
+  const from = sharedClips.get(s.from);
+  return from && s.cues.length === s.keep.length && s.cues.every((c, n) => c.s === from.cues[s.keep[n]]?.s);
+}));
 
 // Phase 7.4: every indexable entrypoint carries a description and a social card that exists on disk.
 const OG_IMAGE = 'https://tafreeman.github.io/one-token-explainers/shared/og-one-token.png';

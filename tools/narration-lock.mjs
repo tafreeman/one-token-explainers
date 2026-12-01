@@ -37,6 +37,10 @@ export function snapshot() {
   for (const c of [...journey.clips, ...(journey.extras || [])]) {
     add('journey', c.id, cueText(c.cues), `shared/journey-narration/${c.src.split('/').pop()}`);
   }
+  // Key tour: only its trimmed copies; a stop that keeps the whole clip is already pinned above.
+  for (const s of json('shared/journey-narration/key/manifest.json').stops) {
+    if (s.src.includes('/key/')) add('journey-key', s.id, cueText(s.cues), `shared/journey-narration/key/${s.src.split('/').pop()}`);
+  }
   return clips;
 }
 
