@@ -195,7 +195,10 @@ async function focusOrder(browser, base, local = false) {
     assert(await page.locator('#obsAside .micro-lab[data-lab="bpe"]').count(), 'BPE drawer lab missing');
     assert(await tabUntil(() => document.activeElement.matches('.micro-lab[data-lab="bpe"] > summary')));
     await page.keyboard.press('Enter');
-    assert(await tabUntil(() => document.activeElement.matches('#obsAside textarea')));
+    // The lab body builds a task after the disclosure opens. Tabbing before it exists skips to Next and wraps
+    // through the scene, and on a slow runner that scene-focus request can land after Escape and steal focus.
+    await page.waitForSelector('#obsAside .micro-lab[data-lab="bpe"] textarea');
+    assert(await tabUntil(() => document.activeElement.matches('#obsAside textarea'), 3), 'Tab from the BPE summary did not reach its textarea');
     await page.keyboard.press('Control+End');
     const textBefore = await page.evaluate(() => ({pos: window.__journey.state.pos, caret: document.activeElement.selectionStart}));
     await page.keyboard.press('ArrowLeft');
