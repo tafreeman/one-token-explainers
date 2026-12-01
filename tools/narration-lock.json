@@ -593,6 +593,102 @@
    "id": "20-frozen",
    "spokenSha256": "d1525b3c5d1f91f0345696f4ea46cdc7258984163c28b35038c4062cd8245f6d",
    "audioSha256": "3fdcfd4f0b2745f0e67dd3f073b4f8c3e0fdb7733203abeba7673c168cd2f21c"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-03-bpe",
+   "spokenSha256": "99a2d2658a1c10abf19511c1a1e9d8a98086f5b1b99ddf2680ebf3c8f842f186",
+   "audioSha256": "7721025a1aa5e88f08c10f52a222929c27fe7917f2cd4f7974a0a8be5163d210"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-06-loss",
+   "spokenSha256": "d0c86157267e44e59e29fcc570e95ca3c4be29ff121da6a87500e9f77161d282",
+   "audioSha256": "9b8b44f8c6c1e39b868767674c8a0ccf76c07c39f6e6fbc87909b1f174f98be3"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-10-attempts",
+   "spokenSha256": "3a5e070b97a39a35b4f89e50e3694e618c3bdc3734d2ee2c28a35a56c303c22a",
+   "audioSha256": "e490dce0a619ba41e205bcc7465dd78e3af586e6449d161c36e2fd10de83a717"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-13-embed",
+   "spokenSha256": "6fff4f4687ffffd94486d08de0736c26146802e1d2bf28152d7e3b1416e929dd",
+   "audioSha256": "7463ac7a5e234f214f3bd87a7dcd31b6a213dae8154e52b36da65adc0f1c8d2d"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-14-attention",
+   "spokenSha256": "8788ab23a257708ba2eb41c7b25b556289b2b7f23ae5faaaacb9aba3a2ff658c",
+   "audioSha256": "3d3cd6c33aad07a4954cae5fe0617c6cc3919c58ace8cc7b5ae7b1cd19381b05"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-17-router",
+   "spokenSha256": "fc7af9093d29ae70856b1ba06e342b8589e68bc42efc1e15fed783f952e7b815",
+   "audioSha256": "42abaac18b122deb98d3da24d2e476b38d30d6fa5855d63a287907a294ce1767"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-18-layers",
+   "spokenSha256": "a6ac477fac8f96fb4ed66e1666ac9070cba51b983d8d63135b8f641d123e910e",
+   "audioSha256": "63ed14e6ec54949d114e377de1e477cb8b4c1436f4bc6fc98f182cb74480090e"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-19-vocab",
+   "spokenSha256": "63ced8492c96666fa6640684ef1608d8726cbc74d26de2c6fd8169e508132161",
+   "audioSha256": "23be4d281b06e965eeebaee704b83d11ac6783d2c25c0f2747ac02d619e74040"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-21-inference",
+   "spokenSha256": "1db774406d597f42de8f68b937f37d841adf4a52d25e9f191df460ff3de9f274",
+   "audioSha256": "cfe3ccb4aaf1482128e4b726c95cf0373664ac23bfa5ee2b1fce53dc6c62d7bb"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-24-prefill",
+   "spokenSha256": "e50a1faec4e6ef746c68576e354286f935de1ea56735327091d4d2f17309bc10",
+   "audioSha256": "f38c4c159e5a25f0ee964f4fa7bcd8c864312d424b0f0608c2f3bdaeafb86560"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-25-decode",
+   "spokenSha256": "9f1818ecf0b20326bd7e55ae03e414d9deb9d3a04cececda9a0c0a08d7ddc089",
+   "audioSha256": "bb4eff0247d7830a2b4c8da08225c4f2e9899ac860dcccdab157f52121ed0bd6"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-26-sample",
+   "spokenSha256": "66e585690f6441dfa628ea950c4dd3973e8a2f51e8e973185dd4cd9abdc31b97",
+   "audioSha256": "85e495e98a0c019a67836fbad75ebbecdc11994e068ecb2338bdefc15d2250c7"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-27-toolcall",
+   "spokenSha256": "6fb90763cedd6c0011de835159b0aa630e59447f0731f71baf196eb5e099e220",
+   "audioSha256": "9120701218b01327008b7568296f67dda1df430284d926c917d759eb041c0ecf"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-28-runtool",
+   "spokenSha256": "5363b1d3001cc0c049e6faa3feb90bf8a8f380b8d4f3db1d6f4480916a727968",
+   "audioSha256": "0221029fd70cd2e3d0a516a2f4a0f27eb0a1c146cd3db212b7b6ef6df6737049"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-30-prefixcache",
+   "spokenSha256": "fb9fd49b6d763d0461a29f945a91f5484393e3eaa4a2eaacb1074362417659b7",
+   "audioSha256": "a1479a47e1dda76c3db227a53b7d3a3590308e942ecbc5416fd7bb88aea5ce8e"
+  },
+  {
+   "track": "journey-key",
+   "id": "key-31-outro",
+   "spokenSha256": "1099f8b966289a079f8b88c8c4482d52c7cf20f4d1536dd38677c147ef484d1b",
+   "audioSha256": "fb2c1fa8e474a2f81de61caf49bbb009921546808f51497296d8016a11b478d2"
   }
  ],
  "pendingAudioSha256": {}

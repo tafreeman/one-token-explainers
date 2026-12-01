@@ -529,7 +529,36 @@ async function verifyTransport(browser, base) {
   } finally { await page.close(); }
 }
 
+// ?tour=key: the key tour plays only the key stops, with trimmed clips, and still flies through every bridge.
+async function verifyKeyTour(browser, base) {
+  const key = require('../shared/journey-narration/key/manifest.json');
+  const full = await openTour(browser, base);
+  const fullTour = await full.page.evaluate(() => ({n: window.JourneyTour.stops.length, total: window.JourneyTour.state.total}));
+  await full.page.close();
+  const {page, errors} = await openTour(browser, base, {query: '&tour=key'});
+  const missing = [];
+  page.on('response', r => { if (r.url().endsWith('.mp3') && r.status() >= 400) missing.push(r.url()); });
+  try {
+    const plan = await page.evaluate(() => ({stops: window.JourneyTour.stops, total: window.JourneyTour.state.total,
+      hero: document.querySelector('#heroStart .hero-start-time')?.textContent}));
+    assert.deepEqual(plan.stops.map(s => s.id), key.stops.map(s => s.tour), 'the key tour plays the key stops, in page order');
+    assert.deepEqual(plan.stops.map(s => s.clip), key.stops.map(s => s.id), 'each key stop plays its key clip');
+    assert(plan.stops.length < fullTour.n && plan.total < fullTour.total * 0.6, `key tour is shorter: ${plan.total.toFixed(0)} s of ${fullTour.total.toFixed(0)} s`);
+    const sec = Math.ceil(plan.total);
+    assert.equal(plan.hero, Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'), 'the hero quotes the key tour time');
+    await startTour(page);
+    await page.waitForFunction(() => window.__tourLog.finale === 1, null, {timeout: 150000});
+    assert.deepEqual(await page.evaluate(() => window.__tourLog.stops.slice()), plan.stops.map(s => s.id), 'every key stop ran once, in order');
+    const passed = await page.evaluate(() => window.__journey.bridges.map(b => [b.id, b.max]));
+    assert.deepEqual(passed.filter(([, m]) => m <= 0.5), [], 'the key tour still passes through every bridge: ' + JSON.stringify(passed));
+    assert.deepEqual(missing, [], 'every key clip loads');
+    assert.deepEqual(errors, [], 'no console errors across the key tour');
+    console.log('Key tour:', plan.stops.length, 'of', fullTour.n, 'stops,', plan.hero, 'against', Math.ceil(fullTour.total), 's, every bridge played, no console errors');
+  } finally { await page.close(); }
+}
+
 async function verifyTour(browser, base) {
+  await verifyKeyTour(browser, base);
   await verifyTransport(browser, base);
   await verifyBarAndApi(browser, base);
   await verifyTokenAndBridges(browser, base);
@@ -540,7 +569,7 @@ async function verifyTour(browser, base) {
   await verifyReducedMotionAndPhone(browser, base);
 }
 
-module.exports = {verifyTour, verifyTransport};
+module.exports = {verifyTour, verifyTransport, verifyKeyTour};
 
 if (require.main === module) {
   const {chromium} = require('playwright');
