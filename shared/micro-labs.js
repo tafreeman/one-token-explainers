@@ -145,18 +145,22 @@
   }
   // NVLink bytes per GPU per decode step, all 61 layers: two BF16 ring all-reduces per layer for tensor
   // parallelism (attention output, shared expert) and top-6 BF16 dispatch + combine for expert parallelism.
+  // TP groups nest inside the EP group (attention TP × data parallel = EP), so a layout spans max(TP, EP) GPUs;
+  // past one NVL72's 72 GPUs the All-to-All would leave NVLink, so those layouts are refused.
+  const NVL72_GPUS = 72;
   function shardComm(batch, tp = 1, ep = 1) {
-    const d = 7168, k = 6, L = GB200.layers;
+    const d = 7168, k = 6, L = GB200.layers, gpus = Math.max(tp, ep);
+    if (gpus > NVL72_GPUS) throw new RangeError('TP and EP must fit one ' + NVL72_GPUS + '-GPU NVLink domain');
     const tpBytes = L * 2 * (2 * (tp - 1) / tp) * batch * d * 2, epBytes = L * batch * k * d * 4 * (ep > 1 ? (ep - 1) / ep : 0);
     const s = (tpBytes + epBytes) / GB200.nvlink;
-    return {tpBytes, epBytes, tpUs: tpBytes / GB200.nvlink * 1e6, epUs: epBytes / GB200.nvlink * 1e6, stepsPerS: s ? 1 / s : Infinity};
+    return {gpus, tpBytes, epBytes, tpUs: tpBytes / GB200.nvlink * 1e6, epUs: epBytes / GB200.nvlink * 1e6, stepsPerS: s ? 1 / s : Infinity};
   }
   const stopLabs = {3: ['bpe'], 4: ['bpe'], 11: ['kl'], 14: ['attention', 'rope'], 15: ['kv'],
     16: ['mix'], 17: ['moe'], 23: ['pd'], 24: ['roof'], 25: ['roof'], 26: ['stream'], 30: ['cache']};
   // Observatory cards. Each concept's components (concept-map.js `obs`) carry its Break lab.
   const components = {'MD-2a': ['attention', 'rope'], 'MD-2b': ['kv'], 'MD-2c': ['kv'], 'MD-2d': ['attention', 'rope'], 'MD-2g': ['moe'], 'MD-2h': ['moe'],
     'IN-5': ['pd'], 'IN-6': ['pd'], 'IN-7': ['pd'], 'IN-9': ['stream'], 'IN-10': ['stream'], 'IN-11': ['cache'], 'IN-12': ['cache', 'pd']};
-  const core = {tokenize, pieceLabel, streamPrefix, attention, rope, kvFootprints, kvTiers, shardComm, GB200, maxContext,
+  const core = {tokenize, pieceLabel, streamPrefix, attention, rope, kvFootprints, kvTiers, shardComm, NVL72_GPUS, GB200, maxContext,
     routeExperts, moeCapacity, prefixCache, PREFIX_TOKENS, pdSchedule, roofline, storyStops: stopLabs, tourStops: stopLabs, components};
   // Non-enumerable, so spreading core into window.MicroLabs does not build the model.
   Object.defineProperties(core, {pieces: {get: () => model().pieces}, rules: {get: () => model().rules}, bpeTable: {get: () => model().T || null}});
@@ -174,7 +178,10 @@
   // Predict first: an optional, collapsed strip above a Break toggle. A choice runs the Break and explains what
   // the lab now shows; the Break button stays one click away. Completion is kept when storage is allowed.
   const POE_KEY = 'ot-poe-v1';
-  const poeSeen = () => { try { return JSON.parse(localStorage.getItem(POE_KEY) || '{}'); } catch { return {}; } };
+  // Stored JSON can be anything ("null", an array, a number); only a plain object counts as progress.
+  const poeSeen = () => {
+    try { const v = JSON.parse(localStorage.getItem(POE_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
+  };
   function poe(key, question, choices, correct, explain, run) {
     const d = el('details', undefined, 'ml-poe'), out = setA(el('p', '', 'ml-poe-out'), {role: 'status'});
     const opts = setA(el('div', undefined, 'ml-presets'), {role: 'group', 'aria-label': 'Your prediction'});
@@ -343,19 +350,23 @@
         bufToggle.setAttribute('aria-checked', String(buffered));
         bufToggle.textContent = buffered ? 'UTF-8 buffer: On' : 'UTF-8 buffer: Off';
         bufToggle.classList.toggle('is-off', !buffered);
-        // Land one byte into the first multi-byte character, so any length (é is 2 bytes, 🙂 is 4) is cut mid-way.
-        if (!buffered && !streamPrefix(input.value, cursor.value).pending) {
-          const first = enc.encode('data: ' + JSON.stringify({text: input.value})).findIndex(b => b >= 128);
-          if (first >= 0) { cursor.input.value = String(first + 1); cursor.sync(); }
-        }
+        if (!buffered) cutMidChar();
         decode();
       };
+      // Land one byte into the first multi-byte character, so any length (é is 2 bytes, 🙂 is 4) is cut mid-way.
+      // A cursor already inside a character stays put.
+      function cutMidChar() {
+        if (streamPrefix(input.value, cursor.value).pending) return;
+        const first = enc.encode('data: ' + JSON.stringify({text: input.value})).findIndex(b => b >= 128);
+        if (first >= 0) { cursor.input.value = String(first + 1); cursor.sync(); }
+      }
       wire = el('pre', '', 'ml-wire'); status = readout();
       box.append(poe('stream', 'A network chunk ends halfway through a multi-byte character. With the UTF-8 buffer off, what does the reader see?',
         ['The character, a moment late', 'A replacement character (\uFFFD)', 'Nothing until the stream ends'], 1,
         () => streamPrefix(input.value, cursor.value, false).corrupted ? 'Each chunk is decoded on its own, so the split bytes become U+FFFD; the buffer would hold them until the rest arrives.' :
           'This text has no multi-byte character to split. Type é or 🙂 and try again.',
-        () => { if (buffered) bufToggle.onclick(); }), bufToggle, wire, status);
+        // With the buffer already off, still move the cut inside a character so the explanation matches the lab.
+        () => { if (buffered) bufToggle.onclick(); else { cutMidChar(); decode(); } }), bufToggle, wire, status);
     }
     let prevIds = null;
     function update() {
@@ -765,7 +776,7 @@
     for (const [tx, ty, l] of [[2, 15, 'PF/s'], [44, 140, '1'], [138, 140, 'FLOP/byte →'], [245, 140, '4096'], [2, y(10) + 3, '10'], [1, y(.01) + 3, '.01']]) svg('text', {x: tx, y: ty}, fig, l);
     const prefill = svg('circle', {r: 5, class: 'ml-sel', 'data-live': ''}, fig), decode = svg('rect', {width: 8, height: 8, class: 'ml-sel ml-square', 'data-live': ''}, fig), info = el('div', '', 'ml-readout');
     box.append(info);
-    note(box, 'Sharding read-out: per decode step across 61 layers, TP adds two BF16 ring all-reduces per layer (attention output and shared expert, assumed) and EP the top-6 BF16 dispatch + combine, at 900 GB/s per direction. Bandwidth only: every collective also pays microseconds of launch latency, which dominates at small batch.');
+    note(box, 'Sharding read-out: per decode step across 61 layers, TP adds two BF16 ring all-reduces per layer (attention output and shared expert, assumed) and EP the top-6 BF16 dispatch + combine, at 900 GB/s per direction. TP groups sit inside the EP group, so a layout uses max(TP, EP) GPUs, at most 64 of one NVL72’s 72. Bandwidth only: every collective also pays microseconds of launch latency, which dominates at small batch.');
     note(box, 'GB200: dense NVFP4 10 PFLOP/s, HBM3e 8 TB/s, NVLink 5 900 GB/s unidirectional (1.8 TB/s bidirectional) per GPU. EP All-to-All ceiling is an illustrative top-6 BF16 dispatch/combine model.');
     note(box, '1 GPU models a 7,168² GEMM. EP models top-6 SwiGLU experts (width 3,072), balanced work per GPU and 384/EP resident experts; each active expert’s FP4 weights are read once. BF16 inputs/outputs cross HBM; NVLink bytes count one direction across dispatch and combine. Ideal bounds omit metadata, intermediate traffic, imbalance and overlap.');
     const source = el('a', 'DeepSeek-V4 report'); source.href = 'https://arxiv.org/html/2606.19348v1#S1';
@@ -786,7 +797,7 @@
         '\n■ Decode ' + r.decode.intensity.toFixed(1) + ' FLOP/B · ' + r.decode.pflops.toFixed(2) + ' PF/s · ' + r.decode.bound;
       const c = shardComm(2 ** batch.value, tp, r.ep);
       tpRow.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.tp) === tp)));
-      info.textContent += '\nNVLink per decode step (61 layers): TP ' + tp + ' all-reduce ' + c.tpUs.toFixed(1) + ' µs + EP ' + r.ep + ' All-to-All ' + c.epUs.toFixed(1) + ' µs' +
+      info.textContent += '\nNVLink per decode step (61 layers, ' + c.gpus + ' GPU' + (c.gpus === 1 ? '' : 's') + '): TP ' + tp + ' all-reduce ' + c.tpUs.toFixed(1) + ' µs + EP ' + r.ep + ' All-to-All ' + c.epUs.toFixed(1) + ' µs' +
         (c.stepsPerS === Infinity ? ' · no NVLink traffic' : ' · bandwidth caps decode at ' + fmt(Math.round(c.stepsPerS)) + ' steps/s');
     }
     update();

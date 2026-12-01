@@ -403,6 +403,12 @@ test('TP/EP sharding traffic is zero unsharded and grows with group size and bat
   const one = lab.shardComm(1, 8, 64), many = lab.shardComm(64, 8, 64);
   close(many.tpBytes / one.tpBytes, 64); close(many.epBytes / one.epBytes, 64);
   assert.ok(many.stepsPerS < one.stepsPerS && Number.isFinite(many.stepsPerS));
+  // TP nests inside EP, so every layout the lab offers (TP 1/4/8 × EP 1..64) spans max(TP, EP) GPUs inside one NVL72.
+  for (const tp of [1, 4, 8]) for (let e = 0; e <= 6; e++) {
+    const c = lab.shardComm(8, tp, 2 ** e);
+    assert.equal(c.gpus, Math.max(tp, 2 ** e)); assert.ok(c.gpus <= lab.NVL72_GPUS, `TP ${tp} × EP ${2 ** e}`);
+  }
+  assert.throws(() => lab.shardComm(8, 8, 128), /72-GPU NVLink domain/);
   // EP traffic per layer matches roofline()'s decode NVLink bytes, so the two read-outs agree.
   close(lab.shardComm(16, 1, 32).epBytes, lab.GB200.layers * lab.roofline(4096, 16, 32).decode.nvBytes);
 });
