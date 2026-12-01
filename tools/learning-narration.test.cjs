@@ -28,7 +28,7 @@ test('Journey tour skips the retired training recap clip and keeps one clip per 
   assert.equal(new Set(stops).size, stops.length, 'no two clips share a stop');
   assert.equal(inline.clips.find(c => c.stop === 19).id, '20-training');
   const narrated = inline.clips.filter(c => c.stop !== 19).reduce((sum, c) => sum + c.dur, 0);
-  assert.equal(Math.round(narrated), 373, 'clip time shown before holds: 6:13');
+  assert.equal(Math.round(narrated), 495, 'clip time shown before holds: 8:15');
 });
 
 test('removed top-bar controls are gone and the tour exposes its API hooks', () => {

@@ -12,9 +12,13 @@ window.ReaderPlayback = (() => {
     let loaded = null, playing = false, generation = 0;
     let selection = null, lastCue = '', pendingSeek = null;
     const seconds = n => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
+    // A seek can read back a hair short (16.4 as 16.399999); only a real backward seek changes segment.
+    const SEEK_SLACK = 0.05;
     const stageOf = stepId => Number(String(stepId).split('.')[0]);
     const segment = () => route[routeIndex];
-    const clipFor = item => clips.find(clip => clip.id === item.clip);
+    // Reader-only supplement clips sit beside the track's own recordings.
+    const clipFor = item => clips.find(clip => clip.id === item.clip)
+      || (tracks.supplements || []).find(clip => clip.id === item.clip);
 
     function selectionTime() {
       const current = segment();
@@ -167,7 +171,7 @@ window.ReaderPlayback = (() => {
       if (!playing || loaded !== current.clip) return;
       const time = pendingSeek ?? audio.currentTime;
       // A backward seek within one MP3 reconstructs the route segment that owns it.
-      if (time < current.start) {
+      if (time < current.start - SEEK_SLACK) {
         const earlier = route.findIndex(item => item.clip === current.clip && time >= item.start && time < item.end);
         if (earlier >= 0) {
           routeIndex = earlier;

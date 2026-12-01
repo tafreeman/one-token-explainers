@@ -8,6 +8,9 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const ARRIVE = 'cubic-bezier(0.16, 1, 0.3, 1)';
   const canAnimate = typeof Element.prototype.animate === 'function';
+  // While the narrated tour plays it drives the beat's 3D scene from its own smooth clock;
+  // otherwise reading down the page does.
+  const tourScrub = {section: null, progress: 0, kick: null};
   const fadeIn = (el, delay = 0) => canAnimate && el.animate([{opacity: 0}, {opacity: 1}],
     {duration: 160, delay, easing: 'ease-out', fill: 'backwards'});
 
@@ -226,9 +229,10 @@
         if (score > bestScore) { bestScore = score; best = slot; }
       }
       if (!best) { pool.sync({slot: '__none__'}); return; }
-      const beat = best.closest('section').getBoundingClientRect();
+      const section = best.closest('section'), beat = section.getBoundingClientRect();
       // 0 when the stage pins near the top, 1 as the beat's last line leaves.
-      const progress = clamp01((vh * 0.1 - beat.top) / Math.max(1, beat.height - vh * 0.9));
+      const scrolled = clamp01((vh * 0.1 - beat.top) / Math.max(1, beat.height - vh * 0.9));
+      const progress = tourScrub.section === section ? clamp01(tourScrub.progress) : scrolled;
       const steps = TIMELINE[best.dataset.slotId];
       const i = Math.min(steps.length - 1, Math.floor(progress * steps.length));
       const within = clamp01(progress * steps.length - i);
@@ -241,6 +245,7 @@
       pool.sync({slot: best});
     }
     const kick = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
+    tourScrub.kick = kick;
     addEventListener('scroll', kick, {passive: true});
     addEventListener('resize', kick);
     kick();
@@ -314,7 +319,12 @@
       return [...scope.querySelectorAll('h1, h2, p:not(.time)')]
         .map(el => el.innerText.replace(/\s+/g, ' ').trim()).join(' ');
     }
-    const tour = window.EverydayTour?.mount({stops, textOf: beatText, currentStop: () => current, reduce});
+    const onScrub = (stop, progress) => {
+      tourScrub.section = stop >= 0 ? stops[stop] : null;
+      tourScrub.progress = progress;
+      tourScrub.kick?.();
+    };
+    const tour = window.EverydayTour?.mount({stops, textOf: beatText, currentStop: () => current, reduce, onScrub});
     // While the tour plays, the stepper moves the tour; otherwise it scrolls to the beat.
     function go(i) {
       const index = Math.max(0, Math.min(stops.length - 1, i));

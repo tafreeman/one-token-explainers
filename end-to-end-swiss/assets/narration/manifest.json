@@ -2,29 +2,29 @@
   "version": 2,
   "voice": "TYKLc7ViOIGE13dSZYlK",
   "model": "eleven_v4",
-  "totalDuration": 278.017,
+  "totalDuration": 315.219,
   "clips": [
     {
       "id": "00-intro",
       "g0": 0,
       "g1": 0,
-      "dur": 23.359,
+      "dur": 25.417,
       "cues": [
         {
           "t": 0,
           "s": "Follow one token through a frontier model."
         },
         {
-          "t": 3.04,
+          "t": 3.008,
           "s": "The token is Paris, with its leading space."
         },
         {
-          "t": 6.48,
-          "s": "It starts in the training data and ends on your screen, crossing twelve stages: how Claude Fable five point two is made, and how it answers you."
+          "t": 6.576,
+          "s": "It starts in the training data and ends on your screen, crossing twelve stages: how a modern frontier language model is made, and how it answers you."
         },
         {
-          "t": 16.24,
-          "s": "Where Anthropic doesn't publish the internals, the drawing uses DeepSeek V4 Pro's design, marked with an asterisk."
+          "t": 17.819,
+          "s": "Where frontier providers don't publish the internals, the drawing uses DeepSeek V4 Pro's design, marked with an asterisk."
         }
       ],
       "src": "./assets/narration/00-intro.mp3",
@@ -34,22 +34,22 @@
       "id": "01-corpus",
       "g0": 0,
       "g1": 1,
-      "dur": 23.098,
+      "dur": 22.047,
       "cues": [
         {
           "t": 0,
           "s": "Stage one: the corpus."
         },
         {
-          "t": 2.76,
+          "t": 2.211,
           "s": "Web pages, code, books, papers and many languages are pooled into one stream."
         },
         {
-          "t": 9.28,
-          "s": "Near-duplicates are dropped, classifiers filter out spam and personal data, and the mix is weighted toward code, math and careful prose."
+          "t": 8.591,
+          "s": "Deduplication reduces repeated documents, imperfect filters cut spam and personal data, and pipelines adjust the source mix."
         },
         {
-          "t": 18.88,
+          "t": 16.467,
           "s": "Somewhere in it, a page says the Eiffel Tower is in Paris."
         }
       ],
@@ -60,27 +60,27 @@
       "id": "02-tokens",
       "g0": 1,
       "g1": 2,
-      "dur": 22.706,
+      "dur": 28.97,
       "cues": [
         {
           "t": 0,
           "s": "Stage two: tokens."
         },
         {
-          "t": 2.8,
-          "s": "The model never sees letters."
+          "t": 1.961,
+          "s": "The text model receives integer token IDs, not raw letters."
         },
         {
-          "t": 5.48,
-          "s": "Byte-pair encoding merges frequent pairs of bytes until common words become single pieces, leading space included."
+          "t": 7.15,
+          "s": "A byte-level B P E tokenizer learns merge rules on training text, then applies them so common words like space-Paris can become one piece from a fixed vocabulary."
         },
         {
-          "t": 13.44,
-          "s": "So Paris is one token, one integer ID."
+          "t": 20.643,
+          "s": "So Paris becomes one integer ID."
         },
         {
-          "t": 18.48,
-          "s": "Images take another road, as patch vectors from a vision encoder."
+          "t": 23.78,
+          "s": "Images take another road, represented here as visual patch vectors."
         }
       ],
       "src": "./assets/narration/02-tokens.mp3",
@@ -90,23 +90,23 @@
       "id": "03-pretrain",
       "g0": 2,
       "g1": 3,
-      "dur": 21.112,
+      "dur": 27.35,
       "cues": [
         {
           "t": 0,
           "s": "Stage three: pretraining."
         },
         {
-          "t": 2.88,
+          "t": 1.909,
           "s": "One objective, repeated trillions of times: predict the next token."
         },
         {
-          "t": 8.76,
-          "s": "Batches flow up the tower in parallel, the loss scores the probability given to Paris, and gradients nudge every weight."
+          "t": 7.163,
+          "s": "Batches flow up the tower in F P eight mixed precision, the loss scores the probability given to Paris, and gradients update the weights."
         },
         {
-          "t": 17.04,
-          "s": "Then the context is stretched toward a million positions."
+          "t": 18.705,
+          "s": "Later stages extend the context toward a million positions, and quantization-aware training prepares F P four release weights."
         }
       ],
       "src": "./assets/narration/03-pretrain.mp3",
@@ -172,23 +172,23 @@
       "id": "06-request",
       "g0": 5,
       "g1": 6,
-      "dur": 21.582,
+      "dur": 25.835,
       "cues": [
         {
           "t": 0,
           "s": "Stage six: your request."
         },
         {
-          "t": 3.36,
+          "t": 2.195,
           "s": "Months later, you ask for the weather in Paris, with a weather tool attached."
         },
         {
-          "t": 8.267,
+          "t": 8.758,
           "s": "The API is stateless, so every call carries the whole conversation."
         },
         {
-          "t": 13.36,
-          "s": "Tools, system and messages are rendered in a fixed order, cut by the same tokenizer, and checked against the prompt cache."
+          "t": 13.879,
+          "s": "Tools, system, and messages are rendered in a fixed order, cut by the same tokenizer, and checked for an eligible cached prefix when caching is enabled."
         }
       ],
       "src": "./assets/narration/06-request.mp3",
@@ -232,23 +232,23 @@
       "id": "08-prefill",
       "g0": 7,
       "g1": 8,
-      "dur": 19.519,
+      "dur": 22.936,
       "cues": [
         {
           "t": 0,
           "s": "Stage eight: prefill."
         },
         {
-          "t": 2.68,
+          "t": 1.858,
           "s": "Serving runs the frozen tower in two phases."
         },
         {
-          "t": 6.16,
-          "s": "Prefill pushes every prompt token up at once, in one parallel pass, and each layer caches its keys and values."
+          "t": 5.707,
+          "s": "Prefill processes prompt positions in parallel, often in chunks, within sequential layers, while each layer writes attention state to its cache."
         },
         {
-          "t": 14.64,
-          "s": "Your request shares the hardware with other users, batched continuously."
+          "t": 15.83,
+          "s": "In common serving engines, your request shares the hardware with other users through continuous batching."
         }
       ],
       "src": "./assets/narration/08-prefill.mp3",
@@ -258,26 +258,26 @@
       "id": "09-think",
       "g0": 8,
       "g1": 9,
-      "dur": 20.459,
+      "dur": 23.693,
       "cues": [
         {
           "t": 0,
           "s": "Stage nine: thinking."
         },
         {
-          "t": 2.64,
-          "s": "On Fable five point two, thinking is always on."
+          "t": 1.581,
+          "s": "On a modern frontier model, adaptive thinking can stay enabled by default."
         },
         {
-          "t": 6.8,
-          "s": "You set an effort level, from low to max, and the model decides how much to think."
+          "t": 6.509,
+          "s": "You set an effort level, from low to max, and the model decides whether and how much to think."
         },
         {
-          "t": 12.56,
-          "s": "The raw reasoning never leaves the server."
+          "t": 14.208,
+          "s": "Raw reasoning is not returned as readable text."
         },
         {
-          "t": 15.6,
+          "t": 17.481,
           "s": "Here, it works out that it can't know today's weather, and should call the tool."
         }
       ],
@@ -288,22 +288,22 @@
       "id": "10-decode",
       "g0": 9,
       "g1": 10,
-      "dur": 18.709,
+      "dur": 22.047,
       "cues": [
         {
           "t": 0,
           "s": "Stage ten: decode."
         },
         {
-          "t": 2.84,
-          "s": "Now it's a loop: one pass up the tower for each new token, each pass reading the whole cache."
+          "t": 1.49,
+          "s": "Now it's a loop: one forward pass for each new token, reading active weights and the cached history selected by attention, before a sampler picks the next token."
         },
         {
-          "t": 9.707,
-          "s": "A cheap draft can propose the next token for the big model to verify."
+          "t": 12.058,
+          "s": "A cheap draft can propose tokens ahead for the big model to verify."
         },
         {
-          "t": 14.107,
+          "t": 16.895,
           "s": "The model writes a tool call: get weather, for the city of Paris."
         }
       ],
@@ -340,23 +340,27 @@
       "id": "12-tool-loop",
       "g0": 11,
       "g1": 12,
-      "dur": 18.709,
+      "dur": 28.16,
       "cues": [
         {
           "t": 0,
           "s": "Stage twelve: the tool loop."
         },
         {
-          "t": 3.04,
-          "s": "Claude can't check the weather itself, so your code runs the tool and appends the result."
+          "t": 2.374,
+          "s": "The model can't check the weather itself, so your code runs the tool and appends the result."
         },
         {
-          "t": 8.747,
-          "s": "The whole conversation goes back in, and the unchanged prefix hits the cache."
+          "t": 9.304,
+          "s": "The whole conversation goes back in; with caching enabled and an eligible live prefix, its unchanged prefix may be reused."
         },
         {
-          "t": 13.92,
+          "t": 17.545,
           "s": "Decoding resumes, the reply ends, and Paris reaches your screen."
+        },
+        {
+          "t": 21.989,
+          "s": "For long sessions, opt-in compaction can summarize earlier turns so the loop can keep going."
         }
       ],
       "src": "./assets/narration/12-tool-loop.mp3",

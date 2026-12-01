@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Narration &amp; Voice Studio — One Token Explainers</title>
+  <meta name="description" content="Audition curated narrator voices, review 60 audited zero-Fable narration scripts across all 5 tracks, and generate -16 LUFS MP3 clips with automatic manifest parity.">
+  <style>
+    @font-face {
+      font-family: 'Roboto Flex';
+      src: url('../one-token/fonts/roboto-flex.woff2') format('woff2');
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Martian Mono';
+      src: url('../one-token/fonts/martian-mono.woff2') format('woff2');
+      font-weight: 100 800;
+      font-display: swap;
+    }
+
+    :root {
+      --bg: #f6f3ec;
+      --surface: #fffdf9;
+      --surface-muted: #efeae0;
+      --ink: #161514;
+      --ink-muted: #5a554d;
+      --border: #dcd5c7;
+      --border-strong: #bfb6a5;
+      --accent: #c0492e;
+      --accent-hover: #a23b23;
+      --accent-soft: #f9ebe6;
+      --blue: #235789;
+      --blue-soft: #e9f1f7;
+      --green: #246a4a;
+      --green-soft: #e6f3ec;
+      --amber: #8f5c0c;
+      --amber-soft: #f8efd9;
+      --mono: 'Martian Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      --sans: 'Roboto Flex', system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(246, 243, 236, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .brand-eyebrow {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .topbar-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .status-chip {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-chip.ready {
+      background: var(--green-soft);
+      border-color: #b7d9c6;
+      color: var(--green);
+    }
+    .status-chip.needs-key {
+      background: var(--amber-soft);
+      border-color: #e4cc97;
+      color: var(--amber);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .notice-banner {
+      background: var(--amber-soft);
+      border: 1px solid #e0c482;
+      border-left: 4px solid var(--amber);
+      border-radius: 6px;
+      padding: 14px 18px;
+      display: none;
+      gap: 12px;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .notice-banner.visible { display: flex; }
+    .notice-banner > div > strong { color: #5d3a04; display: block; margin-bottom: 2px; font-size: 14px; }
+    .notice-banner p { margin: 0; font-size: 13px; color: #5b451f; max-width: 820px; }
+    .notice-banner code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.7);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 14px 16px;
+    }
+    .metric-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+    }
+    .metric-value {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-top: 4px;
+    }
+    .metric-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+    }
+    .section-head h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .section-head p {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .delivery-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .delivery-checks {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .delivery-checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .delivery-checks input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+    }
+    .delivery-presets {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+    }
+    button:hover:not(:disabled) {
+      background: var(--surface-muted);
+      border-color: var(--ink-muted);
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    button.secondary {
+      background: var(--blue-soft);
+      border-color: #b7cfe3;
+      color: var(--blue);
+    }
+    button.secondary:hover:not(:disabled) {
+      background: #dce8f2;
+    }
+    button.small {
+      font-size: 12px;
+      padding: 6px 11px;
+    }
+
+    .voice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .voice-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .voice-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .voice-card h3 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+    }
+    .voice-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+    .field-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .field-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+      display: block;
+      margin-bottom: 4px;
+    }
+    select, textarea, input[type="search"] {
+      font-family: var(--sans);
+      font-size: 13px;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      padding: 7px 10px;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      line-height: 1.45;
+    }
+    .audio-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 10px;
+    }
+    .audio-slot audio {
+      width: 100%;
+      height: 34px;
+      margin-top: 4px;
+    }
+    .audio-slot-empty {
+      font-size: 12px;
+      color: var(--ink-muted);
+      padding: 8px 0;
+    }
+    .voice-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .inline-msg {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+    .inline-msg.error { color: var(--accent); }
+    .inline-msg.ok { color: var(--green); }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 7px 11px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--ink-muted);
+    }
+    .tab-btn.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+    .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .toolbar-right input[type="search"] {
+      width: 220px;
+    }
+
+    .batch-progress {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+    .batch-progress.visible { display: block; }
+    .progress-bar-track {
+      height: 8px;
+      background: var(--surface-muted);
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 8px 0 6px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      transition: width 0.2s ease;
+    }
+
+    .clip-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .clip-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .clip-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .clip-id-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .track-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 3px 7px;
+      border-radius: 3px;
+      background: var(--surface-muted);
+      color: var(--ink);
+      font-weight: 600;
+    }
+    .clip-id {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .clip-step {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+    }
+    .clip-status {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 3px;
+    }
+    .clip-status.synced {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+    .clip-status.pending {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+    .clip-status.new-clip {
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+    .clip-reason {
+      font-size: 12.5px;
+      color: var(--ink-muted);
+      background: var(--bg);
+      padding: 7px 10px;
+      border-radius: 4px;
+      border-left: 3px solid var(--border-strong);
+    }
+    .diff-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .diff-box {
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 10px 12px;
+      background: #fff;
+      font-size: 13px;
+    }
+    .diff-box.old {
+      background: #faf7f2;
+      color: var(--ink-muted);
+    }
+    .diff-box p { margin: 0; }
+    .clip-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .clip-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .clip-audio {
+      height: 32px;
+      max-width: 280px;
+    }
+
+    @media (max-width: 900px) {
+      .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .voice-grid, .diff-grid, .audio-pair { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .summary-strip { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-eyebrow">One Token Explainers · Audio Pipeline</span>
+        <h1>Narration &amp; Voice Studio</h1>
+      </div>
+      <div class="topbar-links">
+        <a href="../index.html">Journey</a>
+        <a href="../one-token/index.html">Reader</a>
+        <a href="../everyday/index.html">Everyday</a>
+        <span id="server-status" class="status-chip"><span class="dot"></span>Checking TTS engine…</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="summary-strip" aria-label="Narration parity summary">
+      <div class="metric-card">
+        <div class="metric-label">Planned Clips</div>
+        <div class="metric-value" id="m-total">60</div>
+        <div class="metric-sub">24 Detailed · 9 Simple · 18 Journey · 3 Reader · 6 Everyday</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Pending PR #10 Re-records</div>
+        <div class="metric-value" id="m-pending">—</div>
+        <div class="metric-sub">Tracked in tools/narration-lock.json</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Synced to v2 Scripts</div>
+        <div class="metric-value" id="m-synced">—</div>
+        <div class="metric-sub">Auto-updates manifests &amp; SHA-256 lock</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Fable Namedrops</div>
+        <div class="metric-value" id="m-fable">0</div>
+        <div class="metric-sub">Replaced with modern frontier model wording</div>
+      </div>
+    </section>
+
+    <section aria-labelledby="delivery-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="delivery-heading">Natural Delivery Controls</h2>
+          <p>Shape spoken expressiveness for Gemini 3.8 Flash TTS while keeping written captions and SHA-256 lock text clean and verbatim.</p>
+        </div>
+      </div>
+      <div class="delivery-panel">
+        <div class="delivery-checks">
+          <label for="opt-provider">Engine:
+            <select id="opt-provider" aria-label="Synthesis engine">
+              <option value="gemini">Gemini 3.8 Flash TTS</option>
+              <option value="elevenlabs">ElevenLabs (Original Voices)</option>
+            </select>
+          </label>
+          <label><input type="checkbox" id="opt-pauses" checked> Organic pauses (<code>...</code> &amp; em-dash)</label>
+          <label><input type="checkbox" id="opt-emphasis" checked> Vocal emphasis</label>
+          <label><input type="checkbox" id="opt-breaths" checked> Natural breaths (<code>&lt;breath&gt;</code>)</label>
+          <label><input type="checkbox" id="opt-cough"> Subtle throat-clear / cough (<code>&lt;cough&gt;</code>)</label>
+        </div>
+        <div class="delivery-presets">
+          <button type="button" class="small" id="preset-natural">Natural Documentary</button>
+          <button type="button" class="small" id="preset-cough">Natural + Subtle Cough</button>
+          <button type="button" class="small" id="preset-crisp">Crisp Verbatim</button>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="voices-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="voices-heading">1. Curated Voice Audition Lab</h2>
+          <p>Compare the existing ElevenLabs reference clips against curated Gemini 3.8 Flash TTS voices (French-English female, British RP female, warm British-French female, and warm British male). All output is normalized to -16 LUFS 44.1 kHz mono MP3.</p>
+        </div>
+      </div>
+      <div id="voice-grid" class="voice-grid"></div>
+    </section>
+
+    <section aria-labelledby="clips-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="clips-heading">2. Audited Scripts &amp; Batch Generator</h2>
+          <p>Review every PR #10 correction, zero-Fable replacement, Reader supplement, and Everyday beat. Generating a clip writes the -16 LUFS MP3 and syncs all manifest mirrors automatically.</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="tabs" id="track-tabs" role="tablist"></div>
+        <div class="toolbar-right">
+          <input type="search" id="clip-search" placeholder="Filter by ID, step, or text…" aria-label="Filter clips">
+          <button type="button" class="primary" id="batch-btn">Generate Filtered Track</button>
+          <button type="button" id="batch-stop-btn" hidden>Stop Batch</button>
+        </div>
+      </div>
+
+      <div id="batch-progress" class="batch-progress" aria-live="polite">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <strong id="batch-label">Preparing batch…</strong>
+          <span class="inline-msg" id="batch-count">0 / 0</span>
+        </div>
+        <div class="progress-bar-track"><div class="progress-bar-fill" id="batch-fill"></div></div>
+        <div class="inline-msg" id="batch-detail"></div>
+      </div>
+
+      <div id="clip-list" class="clip-list"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const VOICE_CHOICES = ['Zephyr', 'Kore', 'Charon', 'Fenrir', 'Puck', 'Aoede', 'Orus', 'Leda'];
+      const AUDITION_SAMPLES = {
+        beamline: 'One token... end to end. <breath> A single token — "Paris" — enters on the left as raw text, and leaves on the right as a streamed reply from a modern frontier language model.',
+        swiss: 'Follow one token through a modern frontier model. <breath> The token is "Paris", with its leading space... starting in the training data, and ending on your screen.',
+        journey: 'A single token... "Paris". <breath> Months before you ask a question, it begins inside a sentence on the web, and leaves a tiny trace across the weights.',
+        everyday: 'You ask for the weather in Paris... and a second later, an answer streams back. <breath> Follow one word through the whole journey, with no jargon along the way.',
+      };
+      const TRACK_LABELS = [
+        { id: 'all', label: 'All' },
+        { id: 'beamline', label: 'Detailed / Beamline' },
+        { id: 'swiss', label: 'Simple / Swiss' },
+        { id: 'journey', label: 'Journey' },
+        { id: 'reader', label: 'Reader Supplements' },
+        { id: 'everyday', label: 'Everyday' },
+      ];
+
+      let planData = null;
+      let activeTrack = 'all';
+      let searchQuery = '';
+      let batchAbort = false;
+      const voiceOverrides = {};
+      const clipTextEdits = {};
+      const clipAudioUrls = {};
+
+      const elStatus = document.getElementById('server-status');
+      const elVoiceGrid = document.getElementById('voice-grid');
+      const elTrackTabs = document.getElementById('track-tabs');
+      const elClipList = document.getElementById('clip-list');
+      const elSearch = document.getElementById('clip-search');
+      const elBatchBtn = document.getElementById('batch-btn');
+      const elBatchStopBtn = document.getElementById('batch-stop-btn');
+      const elBatchBox = document.getElementById('batch-progress');
+      const elBatchLabel = document.getElementById('batch-label');
+      const elBatchCount = document.getElementById('batch-count');
+      const elBatchFill = document.getElementById('batch-fill');
+      const elBatchDetail = document.getElementById('batch-detail');
+
+      const optProvider = document.getElementById('opt-provider');
+      const optPauses = document.getElementById('opt-pauses');
+      const optEmphasis = document.getElementById('opt-emphasis');
+      const optBreaths = document.getElementById('opt-breaths');
+      const optCough = document.getElementById('opt-cough');
+
+      function getNaturalOptions() {
+        return {
+          pauses: optPauses.checked,
+          emphasis: optEmphasis.checked,
+          breaths: optBreaths.checked,
+          lightCough: optCough.checked,
+        };
+      }
+
+      document.getElementById('preset-natural').addEventListener('click', () => {
+        optPauses.checked = true;
+        optEmphasis.checked = true;
+        optBreaths.checked = true;
+        optCough.checked = false;
+      });
+      document.getElementById('preset-cough').addEventListener('click', () => {
+        optPauses.checked = true;
+        optEmphasis.checked = true;
+        optBreaths.checked = true;
+        optCough.checked = true;
+      });
+      document.getElementById('preset-crisp').addEventListener('click', () => {
+        optPauses.checked = false;
+        optEmphasis.checked = false;
+        optBreaths.checked = false;
+        optCough.checked = false;
+      });
+
+      function escapeHtml(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderSummary() {
+        const { summary, clips } = planData;
+        document.getElementById('m-total').textContent = String(summary.totalClips);
+        document.getElementById('m-pending').textContent = String(summary.pendingLockCount);
+        document.getElementById('m-synced').textContent = `${summary.syncedCount} / ${summary.totalClips}`;
+        const fableHits = clips.filter((c) => /\bfable\b/i.test(c.cues.join(' ') + ' ' + (c.naturalSpoken || ''))).length;
+        document.getElementById('m-fable').textContent = String(fableHits);
+
+        const p = planData.providers || { gemini: Boolean(planData.configured), elevenlabs: false };
+        if (p.gemini && p.elevenlabs) {
+          elStatus.className = 'status-chip ready';
+          elStatus.innerHTML = '<span class="dot"></span>Gemini &amp; ElevenLabs Ready';
+        } else if (p.gemini) {
+          elStatus.className = 'status-chip ready';
+          elStatus.innerHTML = '<span class="dot"></span>Gemini 3.8 Flash TTS Ready';
+        } else if (p.elevenlabs) {
+          elStatus.className = 'status-chip ready';
+          elStatus.innerHTML = '<span class="dot"></span>ElevenLabs TTS Ready';
+          optProvider.value = 'elevenlabs';
+        } else {
+          elStatus.className = 'status-chip needs-key';
+          elStatus.innerHTML = '<span class="dot"></span>No TTS key: set GEMINI_API_KEY or ELEVENLABS_API_KEY in .env';
+        }
+      }
+
+      function renderVoices() {
+        elVoiceGrid.innerHTML = '';
+        for (const [id, v] of Object.entries(planData.voices)) {
+          if (!voiceOverrides[id]) {
+            voiceOverrides[id] = { voiceName: v.voiceName, style: v.style, sample: AUDITION_SAMPLES[id] || '' };
+          }
+          const card = document.createElement('article');
+          card.className = 'voice-card';
+          card.dataset.voiceId = id;
+
+          const optionsHtml = VOICE_CHOICES.map(
+            (name) => `<option value="${name}"${voiceOverrides[id].voiceName === name ? ' selected' : ''}>${name}</option>`
+          ).join('');
+
+          const refHtml = v.originalReference
+            ? `<div class="audio-slot">
+                 <span class="field-label">${escapeHtml(v.originalLabel)}</span>
+                 <audio controls preload="none" src="../${escapeHtml(v.originalReference)}"></audio>
+               </div>`
+            : `<div class="audio-slot">
+                 <span class="field-label">${escapeHtml(v.originalLabel)}</span>
+                 <div class="audio-slot-empty">New recorded track (replaces device speech)</div>
+               </div>`;
+
+          card.innerHTML = `
+            <div class="voice-card-head">
+              <div>
+                <h3>${escapeHtml(v.name)}</h3>
+                <div class="voice-meta">${escapeHtml(v.model)} · ${escapeHtml(v.bitrate)} mono · ${v.targetLufs} LUFS</div>
+              </div>
+              <div>
+                <label class="field-label" for="voice-select-${id}">Base Persona</label>
+                <select id="voice-select-${id}" data-voice-select="${id}">${optionsHtml}</select>
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="voice-style-${id}">Voice Design Prompt (Accent, Cadence &amp; Naturalness)</label>
+              <textarea id="voice-style-${id}" rows="2" data-voice-style="${id}">${escapeHtml(voiceOverrides[id].style)}</textarea>
+            </div>
+            <div>
+              <label class="field-label" for="voice-sample-${id}">Audition Line</label>
+              <textarea id="voice-sample-${id}" rows="2" data-voice-sample="${id}">${escapeHtml(voiceOverrides[id].sample)}</textarea>
+            </div>
+            <div class="audio-pair">
+              ${refHtml}
+              <div class="audio-slot">
+                <span class="field-label">New Gemini TTS Audition</span>
+                <audio controls data-voice-audio="${id}" hidden></audio>
+                <div class="audio-slot-empty" data-voice-empty="${id}">Click "Audition Voice" to preview</div>
+              </div>
+            </div>
+            <div class="voice-actions">
+              <button type="button" class="secondary" data-audition-voice="${id}">Audition Voice</button>
+              <span class="inline-msg" data-voice-msg="${id}"></span>
+            </div>
+          `;
+          elVoiceGrid.appendChild(card);
+        }
+
+        elVoiceGrid.querySelectorAll('[data-voice-select]').forEach((el) => {
+          el.addEventListener('change', () => { voiceOverrides[el.dataset.voiceSelect].voiceName = el.value; });
+        });
+        elVoiceGrid.querySelectorAll('[data-voice-style]').forEach((el) => {
+          el.addEventListener('input', () => { voiceOverrides[el.dataset.voiceStyle].style = el.value; });
+        });
+        elVoiceGrid.querySelectorAll('[data-voice-sample]').forEach((el) => {
+          el.addEventListener('input', () => { voiceOverrides[el.dataset.voiceSample].sample = el.value; });
+        });
+        elVoiceGrid.querySelectorAll('[data-audition-voice]').forEach((btn) => {
+          btn.addEventListener('click', () => auditionVoice(btn.dataset.auditionVoice, btn));
+        });
+      }
+
+      async function auditionVoice(id, btn) {
+        const msg = elVoiceGrid.querySelector(`[data-voice-msg="${id}"]`);
+        const audio = elVoiceGrid.querySelector(`[data-voice-audio="${id}"]`);
+        const empty = elVoiceGrid.querySelector(`[data-voice-empty="${id}"]`);
+        const ov = voiceOverrides[id];
+
+        btn.disabled = true;
+        msg.className = 'inline-msg';
+        msg.textContent = 'Synthesizing & normalizing (-16 LUFS)…';
+        try {
+          const res = await fetch('/api/tts/synthesize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: ov.sample,
+              profile: id,
+              provider: optProvider.value,
+              voiceNameOverride: ov.voiceName,
+              styleOverride: ov.style,
+              naturalOptions: getNaturalOptions(),
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({ error: res.statusText }));
+            throw new Error(err.error || 'Synthesis failed');
+          }
+          const dur = res.headers.get('X-Audio-Duration') || '?';
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          audio.src = url;
+          audio.hidden = false;
+          empty.hidden = true;
+          audio.play().catch(() => {});
+          msg.className = 'inline-msg ok';
+          msg.textContent = `Ready · ${dur}s (-16 LUFS)`;
+        } catch (err) {
+          msg.className = 'inline-msg error';
+          msg.textContent = err.message;
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      function getFilteredClips() {
+        const q = searchQuery.trim().toLowerCase();
+        return planData.clips.filter((c) => {
+          if (activeTrack !== 'all' && c.track !== activeTrack) return false;
+          if (!q) return true;
+          const hay = `${c.track} ${c.id} ${c.stepId} ${c.reason} ${c.cues.join(' ')} ${c.oldText || ''}`.toLowerCase();
+          return hay.includes(q);
+        });
+      }
+
+      function renderTabs() {
+        elTrackTabs.innerHTML = '';
+        for (const t of TRACK_LABELS) {
+          const count = t.id === 'all'
+            ? planData.clips.length
+            : (planData.summary.byTrack[t.id]?.total || 0);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tab-btn' + (activeTrack === t.id ? ' active' : '');
+          btn.textContent = `${t.label} (${count})`;
+          btn.addEventListener('click', () => {
+            activeTrack = t.id;
+            renderTabs();
+            renderClips();
+          });
+          elTrackTabs.appendChild(btn);
+        }
+      }
+
+      function renderClips() {
+        const list = getFilteredClips();
+        elClipList.innerHTML = '';
+        if (!list.length) {
+          elClipList.innerHTML = '<div class="clip-card"><span class="inline-msg">No clips match your filter.</span></div>';
+          return;
+        }
+
+        for (const clip of list) {
+          const key = `${clip.track}/${clip.id}`;
+          if (!(key in clipTextEdits)) clipTextEdits[key] = clip.naturalSpoken || clip.cues.join(' ');
+
+          const statusClass = clip.syncedToV2 ? 'synced' : (clip.pendingInLock ? 'pending' : 'new-clip');
+          const statusLabel = clip.syncedToV2 ? 'Synced v2' : (clip.pendingInLock ? 'Pending PR #10 Re-record' : 'New / Updated Clip');
+
+          const card = document.createElement('article');
+          card.className = 'clip-card';
+          card.dataset.clipKey = key;
+
+          const existingAudioUrl = clipAudioUrls[key] || (clip.existsOnDisk ? `../${clip.outFile}` : '');
+
+          const stepMeta = clip.stepId
+            ? `Step ${clip.stepId} · ${clip.outFile}`
+            : (clip.track === 'everyday' ? `Beat ${Number(clip.id.split('-')[0])} · ${clip.outFile}` : clip.outFile);
+
+          card.innerHTML = `
+            <div class="clip-card-head">
+              <div class="clip-id-group">
+                <span class="track-tag">${escapeHtml(clip.track)}</span>
+                <span class="clip-id">${escapeHtml(clip.id)}</span>
+                <span class="clip-step">${escapeHtml(stepMeta)}</span>
+              </div>
+              <span class="clip-status ${statusClass}">${statusLabel}</span>
+            </div>
+            <div class="clip-reason"><strong>Audit Note:</strong> ${escapeHtml(clip.reason)}</div>
+            <div class="diff-grid">
+              <div class="diff-box old">
+                <span class="field-label">Previous Recording</span>
+                <p>${clip.oldText ? escapeHtml(clip.oldText) : '<em>No prior recorded MP3 (new clip)</em>'}</p>
+              </div>
+              <div class="diff-box">
+                <span class="field-label">Audited Verbatim Captions (${clip.cues.length} cues)</span>
+                <p>${escapeHtml(clip.cues.join(' '))}</p>
+              </div>
+            </div>
+            <div>
+              <label class="field-label" for="spoken-${escapeHtml(key)}">Spoken Delivery Script (Pauses, Emphasis, Breaths)</label>
+              <textarea id="spoken-${escapeHtml(key)}" rows="2" data-clip-spoken="${escapeHtml(key)}">${escapeHtml(clipTextEdits[key])}</textarea>
+            </div>
+            <div class="clip-footer">
+              <div class="clip-actions">
+                <button type="button" class="small secondary" data-clip-audition="${escapeHtml(key)}">Audition</button>
+                <button type="button" class="small primary" data-clip-commit="${escapeHtml(key)}">Generate &amp; Sync MP3</button>
+                <span class="inline-msg" data-clip-msg="${escapeHtml(key)}"></span>
+              </div>
+              <audio class="clip-audio" controls preload="none" data-clip-audio="${escapeHtml(key)}" ${existingAudioUrl ? `src="${escapeHtml(existingAudioUrl)}"` : 'hidden'}></audio>
+            </div>
+          `;
+          elClipList.appendChild(card);
+        }
+
+        elClipList.querySelectorAll('[data-clip-spoken]').forEach((ta) => {
+          ta.addEventListener('input', () => { clipTextEdits[ta.dataset.clipSpoken] = ta.value; });
+        });
+        elClipList.querySelectorAll('[data-clip-audition]').forEach((btn) => {
+          btn.addEventListener('click', () => handleClipAudition(btn.dataset.clipAudition, btn));
+        });
+        elClipList.querySelectorAll('[data-clip-commit]').forEach((btn) => {
+          btn.addEventListener('click', () => handleClipCommit(btn.dataset.clipCommit, btn));
+        });
+      }
+
+      function findClip(key) {
+        const [track, id] = key.split('/');
+        return planData.clips.find((c) => c.track === track && c.id === id);
+      }
+
+      async function handleClipAudition(key, btn) {
+        const clip = findClip(key);
+        const card = elClipList.querySelector(`[data-clip-key="${CSS.escape(key)}"]`);
+        const msg = card.querySelector(`[data-clip-msg="${CSS.escape(key)}"]`);
+        const audio = card.querySelector(`[data-clip-audio="${CSS.escape(key)}"]`);
+        const ov = voiceOverrides[clip.profile] || {};
+
+        btn.disabled = true;
+        msg.className = 'inline-msg';
+        msg.textContent = 'Auditioning…';
+        try {
+          const res = await fetch('/api/tts/synthesize', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              text: clipTextEdits[key] || clip.naturalSpoken,
+              profile: clip.profile,
+              provider: optProvider.value,
+              voiceNameOverride: ov.voiceName,
+              styleOverride: ov.style,
+              naturalOptions: getNaturalOptions(),
+            }),
+          });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({ error: res.statusText }));
+            throw new Error(err.error || 'Audition failed');
+          }
+          const dur = res.headers.get('X-Audio-Duration') || '?';
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          clipAudioUrls[key] = url;
+          audio.src = url;
+          audio.hidden = false;
+          audio.play().catch(() => {});
+          msg.className = 'inline-msg ok';
+          msg.textContent = `Preview ready (${dur}s) — not yet saved`;
+        } catch (err) {
+          msg.className = 'inline-msg error';
+          msg.textContent = err.message;
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function commitClip(clip) {
+        const key = `${clip.track}/${clip.id}`;
+        const ov = voiceOverrides[clip.profile] || {};
+        const res = await fetch('/api/tts/commit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            track: clip.track,
+            id: clip.id,
+            provider: optProvider.value,
+            spokenOverride: clipTextEdits[key] || clip.naturalSpoken,
+            voiceNameOverride: ov.voiceName,
+            styleOverride: ov.style,
+            naturalOptions: getNaturalOptions(),
+          }),
+        });
+        const data = await res.json().catch(() => ({ error: res.statusText }));
+        if (!res.ok) throw new Error(data.error || 'Commit failed');
+        return data;
+      }
+
+      async function handleClipCommit(key, btn) {
+        const clip = findClip(key);
+        const card = elClipList.querySelector(`[data-clip-key="${CSS.escape(key)}"]`);
+        const msg = card.querySelector(`[data-clip-msg="${CSS.escape(key)}"]`);
+        const audio = card.querySelector(`[data-clip-audio="${CSS.escape(key)}"]`);
+
+        btn.disabled = true;
+        msg.className = 'inline-msg';
+        msg.textContent = 'Generating -16 LUFS MP3 & syncing manifests…';
+        try {
+          const data = await commitClip(clip);
+          const bustUrl = `../${data.outFile}?t=${Date.now()}`;
+          clipAudioUrls[key] = bustUrl;
+          audio.src = bustUrl;
+          audio.hidden = false;
+          msg.className = 'inline-msg ok';
+          msg.textContent = `Saved ${data.duration}s · synced ${data.updatedFiles.length} file(s)`;
+          await loadPlan(false);
+        } catch (err) {
+          msg.className = 'inline-msg error';
+          msg.textContent = err.message;
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      elBatchBtn.addEventListener('click', async () => {
+        const targets = getFilteredClips().filter((c) => !c.syncedToV2);
+        const queue = targets.length ? targets : getFilteredClips();
+        if (!queue.length) return;
+
+        batchAbort = false;
+        elBatchBtn.disabled = true;
+        elBatchStopBtn.hidden = false;
+        elBatchBox.classList.add('visible');
+        let okCount = 0;
+
+        for (let i = 0; i < queue.length; i += 1) {
+          if (batchAbort) break;
+          const clip = queue[i];
+          elBatchLabel.textContent = `Generating ${clip.track}/${clip.id}…`;
+          elBatchCount.textContent = `${i + 1} / ${queue.length}`;
+          elBatchFill.style.width = `${Math.round((i / queue.length) * 100)}%`;
+          try {
+            const data = await commitClip(clip);
+            okCount += 1;
+            elBatchDetail.className = 'inline-msg ok';
+            elBatchDetail.textContent = `Synced ${clip.track}/${clip.id} (${data.duration}s) → ${data.updatedFiles.join(', ')}`;
+          } catch (err) {
+            elBatchDetail.className = 'inline-msg error';
+            elBatchDetail.textContent = `Stopped on ${clip.track}/${clip.id}: ${err.message}`;
+            break;
+          }
+        }
+
+        elBatchFill.style.width = `${Math.round((okCount / queue.length) * 100)}%`;
+        elBatchLabel.textContent = batchAbort ? 'Batch stopped' : `Completed ${okCount} / ${queue.length} clips`;
+        elBatchBtn.disabled = false;
+        elBatchStopBtn.hidden = true;
+        await loadPlan(false);
+      });
+
+      elBatchStopBtn.addEventListener('click', () => {
+        batchAbort = true;
+      });
+
+      elSearch.addEventListener('input', () => {
+        searchQuery = elSearch.value;
+        renderClips();
+      });
+
+      async function loadPlan(rerenderVoices = true) {
+        const res = await fetch('/api/tts/plan');
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || 'Failed to load narration plan');
+        }
+        planData = await res.json();
+        renderSummary();
+        if (rerenderVoices) renderVoices();
+        renderTabs();
+        renderClips();
+      }
+
+      loadPlan(true).catch((err) => {
+        elStatus.className = 'status-chip needs-key';
+        elStatus.textContent = err.message;
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -18,41 +18,8 @@ const beamlineBeats = ids(beamline, /data-beat="([a-z0-9]+)"/g);
 const embeddedClips = (source, id) =>
   JSON.parse(source.match(new RegExp('<script type="application/json" id="' + id + '">([\\s\\S]*?)</script>'))[1]).clips;
 
-// Caption-only factual corrections. The MP3s and all unlisted source text stay unchanged.
-const captionCorrections = {
-  '2d': {
-    0: 'Context extension can be applied to a pretrained model.',
-    3.68: 'In the representative config, position rescaling extends addressable positions from sixty-five thousand, five hundred and thirty-six to one million, forty-eight thousand, five hundred and seventy-six.',
-  },
-  '3c': {
-    0: 'For behavior no test can check, model judgments guided by a written constitution can train a preference model.',
-    8.56: 'A KL penalty to the frozen reference model, the outline on the left, discourages drift.',
-  },
-  '3d': {
-    0: 'Reinforcement can train reasoning when answers can be verified.',
-    2.64: "Verified reasoning can earn reward during post-training; Fable five point two's exact training recipe is private.",
-  },
-  '4c': {
-    0: 'With caching enabled, an eligible unchanged live prefix may be reused.',
-    5.76: 'The doubled track is the prefix eligible for reuse.',
-    8.56: 'On a cache hit, only the rest has to be computed.',
-  },
-  '5c': {7.12: 'Thicker arcs mean more weight, and the neutral mask hides everything that comes after.'},
-  '6b': {
-    0: 'Fable five point two has adaptive thinking enabled on every turn.',
-    8.4: 'Raw reasoning is not returned as readable text, which is why the hollow tiles stop short of your app.',
-  },
-  '6c': {9.147: 'The cache gains compressed state as generation continues, so earlier computation is not repeated.'},
-  '6e': {0: 'Tokens can be decoded and streamed as server-sent events; output classifiers are a separate safeguard whose ordering is not set by the stream contract.'},
-  '7c': {
-    0: 'With caching enabled and an eligible live prefix, the unchanged request prefix may be reused.',
-    6.48: "On a cache hit, the old Paris doesn't go up the tower again.",
-    9.52: 'Then only the new part is computed.',
-  },
-  '7e': {2.36: 'With compaction enabled, nearing a configurable threshold summarizes earlier turns into one block so the run can continue.'},
-  '09-think': {12.56: 'Raw reasoning is not returned as readable text.'},
-  '12-tool-loop': {8.747: 'The whole conversation goes back in; with caching enabled and an eligible live prefix, its unchanged prefix may be reused.'},
-};
+// All previously drifted clips have been re-recorded; captions now match spoken MP3s verbatim.
+const captionCorrections = {};
 
 test('reader lessons and selected mechanisms match the canonical stops', () => {
   const html = lesson();
@@ -99,8 +66,8 @@ test('the two audio tracks retain source order, cue timing, local MP3s and only 
   const swissFileClips = JSON.parse(read('end-to-end-swiss/assets/narration/manifest.json')).clips;
   assert.deepEqual(embeddedClips(swiss, 'narration-manifest'), swissFileClips);
   const originals = [
-    [tracks.full, embeddedClips(beamline, 'narration-data'), 'end-to-end-beamline', 45, 581.174],
-    [tracks.quick, swissFileClips, 'end-to-end-swiss', 14, 278.017],
+    [tracks.full, embeddedClips(beamline, 'narration-data'), 'end-to-end-beamline', 45, 692.851],
+    [tracks.quick, swissFileClips, 'end-to-end-swiss', 14, 315.219],
   ];
   const stepIds = new Set(stops.map(({ id }) => id));
   assert.deepEqual(tracks.full.map(({ id }) => id), beamlineBeats);
@@ -136,7 +103,8 @@ test('source clip order stays independent of the written narrative route', () =>
 test('narrative routes cover every source range exactly once in written stop order', () => {
   const stepIds = new Set(stops.map(({ id }) => id));
   for (const track of ['full', 'quick']) {
-    const clips = tracks[track];
+    // The full route also plays the Reader-only supplements; each is covered once like any clip.
+    const clips = track === 'full' ? [...tracks.full, ...tracks.supplements] : tracks[track];
     const byId = new Map(clips.map(clip => [clip.id, clip]));
     const ranges = new Map(clips.map(clip => [clip.id, []]));
     for (const item of tracks.routes[track]) {
@@ -168,7 +136,9 @@ test('route order and cue ownership match the written mechanisms', () => {
   assert.deepEqual(clipsAt('7.4'), ['5b', '5f']);
   assert.deepEqual(clipsAt('12.2'), ['7b', '7c']);
   assert.deepEqual(clipsAt('8.3'), ['4d']);
-  assert.deepEqual(['10.1', '10.2', '10.3', '10.4'].flatMap(clipsAt), ['6c', '6d', '6c', '6d']);
+  assert.deepEqual(clipsAt('5.3'), ['3f', '3f-classifiers']);
+  assert.deepEqual(['9.2', '9.3'].flatMap(clipsAt), ['6b', '6b-tool']);
+  assert.deepEqual(['10.1', '10.2', '10.3', '10.4'].flatMap(clipsAt), ['6c', '6d', '6c-draft', '6d']);
   assert.deepEqual(['11.1', '11.2', '11.3'].flatMap(clipsAt), ['6e', '6e', '6e']);
 
   const direct = (track, id) => tracks.routes[track].find(item => item.selectable && item.stepId === id);
@@ -178,15 +148,35 @@ test('route order and cue ownership match the written mechanisms', () => {
   };
   owns('quick', '7.1', 8.347);
   assert.equal(direct('quick', '7.2').start, 11.867);
-  assert.equal(direct('quick', '8.2').start, 6.16);
-  assert.equal(direct('quick', '8.3').start, 14.64);
-  assert.equal(direct('quick', '9.2').start, 12.56);
-  assert.equal(direct('quick', '9.3').start, 15.6);
-  assert.equal(direct('quick', '10.3').start, 9.707);
-  assert.equal(direct('quick', '10.4').start, 14.107);
+  // Re-recorded clips: each split sits in the pause before its sentence or clause, checked
+  // against a transcript of the audio. Their cue times are word-count estimates, so a split
+  // can fall a little after the cue it starts.
+  assert.equal(direct('quick', '8.2').start, 5.776);
+  assert.equal(direct('quick', '8.3').start, 15.95);
+  assert.equal(direct('quick', '9.2').start, 15.074);
+  assert.equal(direct('quick', '9.3').start, 18.601);
+  assert.equal(direct('quick', '10.2').start, 10.246);
+  assert.equal(direct('quick', '10.3').start, 12.753);
+  assert.equal(direct('quick', '10.4').start, 17.024);
   assert.equal(direct('quick', '11.3').start, 10.533);
-  owns('full', '10.4', 3.68);
-  owns('full', '11.3', 6.56);
+  // Full 10.2 and 10.4 split 6d, so the jump to the draft clip must land between sentences.
+  assert.equal(direct('full', '10.2').end, 3.908);
+  assert.equal(direct('full', '10.4').start, 3.908);
+  assert.equal(direct('full', '11.3').start, 10.571);
+  // Supplements keep their base beat; the scene refines it per step (9.3 6b -> 6b-tool, 10.3 6c -> 6c-draft).
+  assert.equal(direct('full', '9.3').spatialBeat, '6b');
+  assert.equal(direct('full', '10.3').spatialBeat, '6c');
+});
+
+test('Reader supplements mirror their manifest and exist on disk', () => {
+  const manifestClips = JSON.parse(read('one-token/assets/narration/manifest.json')).clips;
+  const pick = ({ id, src, dur, cues, stepId }) => ({ id, src, dur, cues, stepId });
+  const byId = (list) => Object.fromEntries(list.map((clip) => [clip.id, pick(clip)]));
+  assert.deepEqual(byId(tracks.supplements), byId(manifestClips));
+  for (const clip of tracks.supplements) {
+    assert.ok(fs.statSync(path.resolve(root, 'one-token', clip.src)).size > 0, clip.id);
+    assert.ok(!tracks.full.some(({ id }) => id === clip.id), clip.id + ' stays out of the Beamline mirror');
+  }
 });
 
 test('browser scripts expose the same data without fetching a manifest', () => {

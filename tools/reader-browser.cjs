@@ -428,10 +428,12 @@ async function narrationScroll(browser, url) {
     await clickVisible(page, '#narrate'); await page.locator('#muted').check();
     await page.locator('#play-audio').click();
     await page.waitForFunction(() => window.__readerTestAudio?.readyState >= 1);
-    const routed = page.waitForRequest(/\/5e\.mp3$/);
+    // Land 7.3 clearly past the 35% reading line. Exactly on it, the step never changed and 5e only
+    // arrived once 5c and 5d played out, which the re-recorded 34.5 s no longer fits inside the timeout.
+    const routed = page.waitForRequest(/\/5e\.mp3$/, {timeout: 5000});
     await page.evaluate(() => {
       const article = document.querySelector('#step-7\\.3');
-      window.scrollTo({top: scrollY + article.getBoundingClientRect().top - innerHeight * .35, behavior: 'instant'});
+      window.scrollTo({top: scrollY + article.getBoundingClientRect().top - innerHeight * .25, behavior: 'instant'});
     });
     await routed; await step(page, '7.3');
     assert.equal(await page.locator('#play-audio').textContent(), 'Pause narration',
