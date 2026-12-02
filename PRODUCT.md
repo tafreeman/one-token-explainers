@@ -79,7 +79,7 @@ six formats and seven hands-on labs:
   Flythrough capstone.
 - **12-Stage Reader (`one-token/index.html`):** the twelve-stage Continuous
   Reader with synchronized Diagram/Spatial 3D views, Basic/Deep toggle, Present
-  mode, guided narration (9:41 full walkthrough + optional 4:38 quick summary),
+  mode, guided narration (12:16 full walkthrough + optional 5:15 quick summary),
   and an inline Component Inspector.
 - **One Token, End to End (Swiss) (`end-to-end-swiss/index.html`):** the classic
   twelve-stage editorial plate explanation.

@@ -85,6 +85,18 @@ check('Swiss separates FP8 pretraining from FP4 QAT release',
 check('Story benchmark labels the reported Think Max mode', /V4-PRO[^'\n]*THINK MAX/.test(src.story));
 check('Story does not invent a red-team pass', !/\['Red-team safety',\s*'PASS'/.test(src.story));
 
+// 2026-12-02 math/AI audit: V4 states no GRPO KL term; its only stated KL is OPD's reverse KL.
+for (const [name, page] of [['Reader', src.reader], ['Swiss', src.swiss], ['Story', src.story], ['Tour', src.tour]]) {
+  check(`${name} does not credit the KL leash to DeepSeek-V4`,
+    !/DeepSeek‑V4 trains separate domain experts this way|Typical KL anchor|KL tether anchors/.test(page));
+}
+const panelsSrc = read('one-token/learning-panels.js');
+check('Journey token strip shows the followed token’s own DeepSeek ID (" sat" = 3825)',
+  /DEEPSEEK_IDS = \{Paris: 11111, sat: 3825\}/.test(panelsSrc) && !/SFT \+ GRPO \+ KL anchor/.test(panelsSrc));
+check('Clip 20 keeps its inference title', !read('shared/journey-narration/manifest.json').includes('Training: loss up top'));
+check('FP4 QAT is placed in post-training, not pretraining', [src.reader, src.swiss].every((page) =>
+  /during post-training, quantization-aware training \(QAT\) prepares the FP4 expert weights/.test(page)));
+
 // Phase 6 epistemic hygiene & suite link integrity.
 const landing = read('one-token/index.html');
 const microLabsSrc = read('shared/micro-labs.js');

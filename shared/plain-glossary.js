@@ -14,7 +14,7 @@
     ['FP8', 'FP8', 'An 8-bit number format. Each value takes less memory, so training runs faster.'],
     ['SFT', 'SFT', 'Supervised fine-tuning: training on example prompts paired with good answers.'],
     ['GRPO', 'GRPO', 'Several attempts at one prompt are scored, and the ones that beat the group average are reinforced.'],
-    ['KL penalty', 'KL penalty', 'A cost for drifting too far from a reference model, so training changes behaviour gradually.'],
+    ['KL penalty', 'KL penalty', 'A cost for drifting too far from another model: a frozen reference in RLHF, or the teachers in distillation.'],
     ['embedding table', 'Embedding table', 'A table with one row of numbers per token. Looking up a row turns a token ID into a vector.'],
     ['RMSNorm', 'RMSNorm', 'A step that rescales a vector so its average size stays steady before the next layer.'],
     ['CSA', 'CSA', 'Compressed sparse attention: a token reads a small, selected set of compressed history entries.'],

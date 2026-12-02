@@ -24,7 +24,7 @@ their existing URLs and are linked with explicit HTML paths for local-file use.
   - From [`../shared/`](../shared/): `suite-theme.css`, `concept-map.js` and `concept-links.js` for suite navigation, and `obs-core.html` for the Observatory links.
   - Martian Mono and Roboto Flex from Google Fonts, with system fallbacks offline.
 - **Narration:**
-  - 14 clips, 4:38 in total, ElevenLabs voice `TYKLc7ViOIGE13dSZYlK` on `eleven_v4`.
+  - 14 clips, 5:15 in total, ElevenLabs voice `TYKLc7ViOIGE13dSZYlK` on `eleven_v4`.
   - The files are in `assets/narration/`, with `manifest.json`.
   - The page also carries an inline copy of the manifest (`<script id="narration-manifest">`) so narration works from `file://`. Regenerate that copy if `manifest.json` changes.
 - **Facts:**
