@@ -16,7 +16,7 @@ The unified **One Token, End to End** Continuous Reader lives at
 [`one-token/index.html`](one-token/index.html): all 43 written explanation steps across 12
 stages with their technical details and specifications visible without extra disclosure
 clicks, paired with a synchronized 3D figure (**Diagram** and **Spatial** views on one
-WebGL context), a **Present** mode, dual narration tracks (9:41 full walkthrough and 4:38
+WebGL context), a **Present** mode, dual narration tracks (12:16 full walkthrough and 5:15
 quick summary), and an inline **Component Inspector** with interactive micro-labs and lazy
 3D Observatory cutaways. Use **Steps** to jump within the lesson, or **Views** to switch to
 a classic edition, a deep dive, or a component lab. **Other views** also appears at the
@@ -35,13 +35,13 @@ and known limits. A file sits in `shared/` only when more than one explainer use
 
 | Path | Title | What it is | Narration | Design |
 |---|---|---|---|---|
-| [`index.html`](index.html) | **One Token's Journey (hub)** | Six chapters take one token (" sat") from raw text to the next token through DeepSeek-V4-Pro, with learning panels and 3D rooms you can orbit and inspect. | 32 clips, 6:25 (shared) | Blueprint sheets plus the shared 3D engine |
-| [`one-token/`](one-token/) | **One Token, End to End (Unified Reader)** | One continuous twelve-stage lesson pairing Swiss's written structure with Diagram and Spatial 3D views, Present mode, and an inline Component Inspector. | 45-clip 9:41 full + 14-clip 4:38 quick summary | Unified mineral paper, Roboto Flex & Martian Mono, `shared/theme-tokens.js`, Three.js 0.160 |
-| [`end-to-end-swiss/`](end-to-end-swiss/) | **One Token, End to End (Swiss)** | Classic Swiss edition: " Paris" crosses twelve stages on one line, from training data to the streamed reply. | 14 clips, 4:38 | Swiss: orthographic 3D figures, Martian Mono, Three.js r128 |
-| [`end-to-end-beamline/`](end-to-end-beamline/) | **One Token, End to End (Beamline)** | Classic Beamline edition: eleven physical stations in a pale hall, with Watch and Study modes. | 45 clips, 9:41 | Beamline: Archivo, one floor track, Three.js 0.160 |
+| [`index.html`](index.html) | **One Token's Journey (hub)** | Six chapters take one token (" sat") from raw text to the next token through DeepSeek-V4-Pro, with learning panels and 3D rooms you can orbit and inspect. | 32 clips, 8:35 (shared) | Blueprint sheets plus the shared 3D engine |
+| [`one-token/`](one-token/) | **One Token, End to End (Unified Reader)** | One continuous twelve-stage lesson pairing Swiss's written structure with Diagram and Spatial 3D views, Present mode, and an inline Component Inspector. | full walkthrough 12:16 + 14-clip 5:15 quick summary | Unified mineral paper, Roboto Flex & Martian Mono, `shared/theme-tokens.js`, Three.js 0.160 |
+| [`end-to-end-swiss/`](end-to-end-swiss/) | **One Token, End to End (Swiss)** | Classic Swiss edition: " Paris" crosses twelve stages on one line, from training data to the streamed reply. | 14 clips, 5:15 | Swiss: orthographic 3D figures, Martian Mono, Three.js r128 |
+| [`end-to-end-beamline/`](end-to-end-beamline/) | **One Token, End to End (Beamline)** | Classic Beamline edition: eleven physical stations in a pale hall, with Watch and Study modes. | 45 clips, 11:32 | Beamline: Archivo, one floor track, Three.js 0.160 |
 | [`everyday/`](everyday/) | **How AI Writes One Word** | Five plain-language beats for non-technical readers, each with a small demo and a 3D stage, plus a narrated Play tour. | Device voice reads the page text | Light skin plus the shared 3D engine |
 | [`journey-story/`](journey-story/) | Redirect | Forwards to the root Journey hub; `component-math.*` here is shared by the hub, the Tour and the Reader. | n/a | n/a |
-| [`journey-tour/`](journey-tour/) | **Guided Tour** | Thirty stops through the same model, with a chapter rail and a 31-component index. | 32 clips, 6:25 (shared) | Same engine as the story |
+| [`journey-tour/`](journey-tour/) | **Guided Tour** | Thirty stops through the same model, with a chapter rail and a 31-component index. | 32 clips, 8:35 (shared) | Same engine as the story |
 | [`shared/`](shared/) | Shared files | `theme-tokens.js`, `obs-core.html` (the shared 3D Observatory), `micro-labs.js`, `concept-map.js` (the one table mapping lesson steps to Observatory codes and Inspect panels), `concept-links.js`, and `journey-narration/`. | n/a | n/a |
 
 ### Old URLs

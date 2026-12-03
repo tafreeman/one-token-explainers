@@ -152,7 +152,7 @@ test('ridge uses the bandwidth and dense peak of a single GPU', () => {
 
 test('Guided Tour and Story offer the same component labs at all twelve lab stops', () => {
   const expected = {
-    3: ['bpe'], 4: ['bpe'], 11: ['kl'], 14: ['attention', 'rope'], 15: ['kv'],
+    3: ['bpe'], 4: ['bpe'], 12: ['kl'], 14: ['attention', 'rope'], 15: ['kv'],
     16: ['mix'], 17: ['moe'], 23: ['pd'], 24: ['roof'], 25: ['roof'], 26: ['stream'], 30: ['cache']
   };
   assert.deepEqual(lab.tourStops, expected);
@@ -306,6 +306,14 @@ test('concept registry resolves all 7 concepts, aliases, and Swiss<->Beamline st
   assert.equal(links.stepToSwissG('7.3'), 6.436);
   assert.equal(links.stepToSwissG('12.1'), 11.06);
   assert.equal(links.stepToSwissG('12.2'), 11.295);
+  // Every Swiss step survives the 3-decimal g round trip (1.2, 2.2, 5.2, 8.2, 9.2 and 11.2 used to land one step early).
+  const swissCounts = [3, 3, 4, 4, 3, 4, 5, 3, 3, 4, 3, 4];
+  swissCounts.forEach((count, i) => {
+    for (let k = 1; k <= count; k++) {
+      const step = (i + 1) + '.' + k;
+      assert.equal(links.swissGToStep(links.stepToSwissG(step)), step, 'Swiss round trip ' + step);
+    }
+  });
   for (let stage = 1; stage <= 12; stage++) {
     const href = links.editionHref('reader', 'swiss', {stage, step: stage + '.1', pos: stage + '.1'});
     const g = Number(new URL(href, 'https://example.test/').searchParams.get('g'));
@@ -335,6 +343,11 @@ test('Ch. 4 causal feature steering preserves 100% probability sum and shifts pr
   }
   assert.equal(math.steerCircuit('natural').top.token, 'France');
   assert.equal(math.steerCircuit('swap').top.token, 'Italy');
+  // A weak Rome clamp must not claim the answer is Italy when another row leads.
+  for (let step = 0; step <= 200; step += 5) {
+    const res = math.steerCircuit('swap', step / 100);
+    assert.equal(res.caption.includes('reads Italy'), res.top.token === 'Italy', 'Rome clamp ' + step + ': ' + res.caption);
+  }
   assert.ok(math.steerCircuit('ablate').probs.find(p => p.token === 'France').pct < 40);
   assert.ok(math.steerCircuit('amplify').top.pct > 90);
   // The clamp slider (0x..2x in 5% steps) moves France monotonically and keeps a 100% total.

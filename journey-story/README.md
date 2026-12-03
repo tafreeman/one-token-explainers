@@ -9,7 +9,7 @@ A scrolling 3D story of one token through DeepSeek-V4-Pro, from raw text to the 
   - [`../shared/journey-narration/`](../shared/journey-narration/), the clips and manifest.
   - Bricolage Grotesque from Google Fonts.
 - **Narration:**
-  - The 32-clip, 6:25 set shared with the tour, voice Jade.
+  - The 32-clip, 8:35 set shared with the tour, voice Jade.
   - "Narrated run" in the top bar plays the intro, then scrolls to each step card as its clip starts. Scrolling or arrow keys pause it.
   - The page carries an inline copy of the manifest (`<script id="narration-manifest">`), so regenerate it if `../shared/journey-narration/manifest.json` changes.
 - **Facts:** DeepSeek-V4 paper ([arXiv 2606.19348](https://arxiv.org/abs/2606.19348)) and the V4-Pro config, checked 21 November 2026.

@@ -50,7 +50,8 @@
     const idx = Math.max(0, Math.min(11, Math.floor(n)));
     const count = SWISS_STAGE_COUNTS[idx];
     const w = (1 - SWISS_A0) / count;
-    const k = Math.max(0, Math.min(count - 1, Math.floor((n - idx - SWISS_A0 + 1e-6) / w)));
+    // stepToSwissG rounds g to 3 decimals (error up to 5e-4, i.e. up to 0.003 of the narrowest step), so allow 0.005 of a step.
+    const k = Math.max(0, Math.min(count - 1, Math.floor((n - idx - SWISS_A0) / w + 5e-3)));
     return (idx + 1) + '.' + (k + 1);
   }
 

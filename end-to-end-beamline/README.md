@@ -13,7 +13,7 @@ This tells the same story as [`end-to-end-swiss/`](../end-to-end-swiss/), drawn 
   - Archivo and Azeret Mono from Google Fonts.
   - Study mode mounts the mechanism-focused math labs from `../shared/micro-labs.js`.
 - **Narration:**
-  - 45 clips, one per `data-beat`, 9:41 in total, ElevenLabs voice Sylvie on `eleven_v4`.
+  - 45 clips, one per `data-beat`, 11:32 in total, ElevenLabs voice Sylvie on `eleven_v4`.
   - The clips are in `assets/narration/<beat-id>.mp3`.
   - Captions and durations are inline in `<script type="application/json" id="narration-data">`, which also holds each clip's `src`.
   - `narration-script.json` is the narration text of record.

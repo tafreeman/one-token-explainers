@@ -558,7 +558,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
       </article>
       <article class="step">
         <h3><span class="sn">3.3</span>Update the weights</h3>
-        <p>Gradients flow back through the active computation, and the optimizer updates the model’s trainable weights. DeepSeek‑V4 uses Muon for most matrices and AdamW for embeddings, the output head and norms. Pretraining uses FP8 mixed precision; quantization-aware training (QAT) produces FP4 expert weights for the released model.</p>
+        <p>Gradients flow back through the active computation, and the optimizer updates the model’s trainable weights. DeepSeek‑V4 uses Muon for most matrices and AdamW for embeddings, the output head and norms. Pretraining uses FP8 mixed precision; later, during post-training, quantization-aware training (QAT) prepares the FP4 expert weights of the released model.</p>
         <div class="technical-detail">
           <dl class="spec">
           <div><dt>Optimizer</dt><dd>Muon + AdamW<span class="rep">*</span></dd><dd class="src">DeepSeek‑V4 paper</dd></div>
@@ -569,7 +569,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
       </article>
       <article class="step">
         <h3><span class="sn">3.4</span>Stretch the context</h3>
-        <p>Most training runs at a shorter context before staged long-context extension. In the representative config, rotary position frequencies are rescaled from a 65,536 base window (YaRN, ×16) so attention can reach 1,048,576 positions.</p>
+        <p>Training extends context in stages, 4K → 16K → 64K → 1M, with sparse attention from 64K. In the representative config, rotary position frequencies are rescaled from the 65,536 window (YaRN, ×16) so attention can reach 1,048,576 positions.</p>
         <div class="technical-detail">
           <pre class="eq"><code>max_positions = 65_536 × 16 = 1_048_576</code></pre>
           <dl class="spec">
@@ -618,7 +618,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
       </article>
       <article class="step">
         <h3><span class="sn">4.4</span>Stay near the anchor</h3>
-        <p>A KL penalty discourages divergence from the frozen starting model; it does not guarantee that reward hacking is prevented. DeepSeek‑V4 trains separate domain experts this way, then distills them into one model on-policy.</p>
+        <p>A KL penalty discourages divergence from the frozen starting model; it does not guarantee that reward hacking is prevented. This is the RLHF-style leash of the Constitutional AI approach above. DeepSeek‑V4’s report states no such penalty for its specialist GRPO runs: its only stated KL is the reverse KL used to distill those specialists into one model on-policy.</p>
         <div class="technical-detail">
           <dl class="spec">
           <div><dt>Recipe, representative</dt><dd>SFT → GRPO per domain → distillation<span class="rep">*</span></dd><dd class="src">DeepSeek‑V4 paper</dd></div>
@@ -711,7 +711,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
             <label><input type="radio" name="cacheMode6" data-sync="cache" value="hit" checked><span>Hit · $0.20 read</span></label>
             <label><input type="radio" name="cacheMode6" data-sync="cache" value="miss"><span>Miss · $10 write</span></label>
           </div>
-          <output class="effort-out" data-out="cache">Eligible prefix hit ($0.20 / MTok read): reuse matching tools + system (doubled line); prefill the uncached suffix at $8 / MTok</output>
+          <output class="effort-out" data-out="cache">Eligible prefix hit ($0.20 / MTok read): reuse matching tools + system (doubled line); automatic caching writes the new turn at $10 / MTok</output>
         </fieldset>
         <div class="technical-detail">
           <dl class="spec">
@@ -785,7 +785,7 @@ g_j = 2.5 · s_j / Σ_{k ∈ selected} s_k
       </article>
       <article class="step">
         <h3><span class="sn">7.4</span>Add back, sixty-one times</h3>
-        <p>Each sub-block’s output is added back to the stream, and the layer repeats 61 times with different weights each time: a stack, not a loop. The drawing keeps one stream for clarity; DeepSeek‑V4 widens it into four parallel streams mixed by learned doubly-stochastic matrices (manifold-constrained hyper-connections)<span class="rep">*</span>.</p>
+        <p>Each sub-block’s output is added back to the stream, and the layer repeats 61 times with different weights each time: a stack, not a loop. The drawing keeps one stream for clarity; DeepSeek‑V4 widens it into four parallel streams (manifold-constrained hyper-connections)<span class="rep">*</span>: a learned doubly-stochastic matrix mixes the streams, while sigmoid-bounded maps read each sub-block’s input from them and write its output back.</p>
         <p class="concept-bridge-row"><a class="concept-bridge" href="../journey-tour/index.html?from=swiss&amp;pos=6.624#concept=mhc-residual">Inspect mHC 4-Stream Residual in 3D →</a></p>
         <div class="technical-detail">
           <pre class="eq"><code>for layer in layers:
@@ -985,7 +985,7 @@ data: {"delta": {"type": "input_json_delta",
             <label><input type="radio" name="cacheMode12" data-sync="cache" value="hit" checked><span>Hit · $0.20 read</span></label>
             <label><input type="radio" name="cacheMode12" data-sync="cache" value="miss"><span>Miss · $10 write</span></label>
           </div>
-          <output class="effort-out" data-out="cache">Eligible prefix hit ($0.20 / MTok read): reuse matching tools + system (doubled line); prefill the uncached suffix at $8 / MTok</output>
+          <output class="effort-out" data-out="cache">Eligible prefix hit ($0.20 / MTok read): reuse matching tools + system (doubled line); automatic caching writes the new turn at $10 / MTok</output>
         </fieldset>
         <p class="concept-bridge-row"><a class="concept-bridge" href="../journey-tour/index.html?from=swiss&amp;pos=11.295#concept=mcp-loop">Inspect Tool Loop &amp; Prefix Cache in 3D →</a></p>
       </article>
@@ -1312,8 +1312,8 @@ $$('input[data-sync="kv"]').forEach(r=>r.addEventListener('change',()=>{
 }));
 
 const CACHE_COPY={
-  hit:'Eligible prefix hit ($0.20 / MTok read): reuse matching tools + system (doubled line); prefill the uncached suffix at $8 / MTok',
-  miss:'Eligible prefix miss ($10 / MTok 5-minute write): prefill the new prefix; uncached suffix costs $8 / MTok'
+  hit:'Eligible prefix hit ($0.20 / MTok read): reuse matching tools + system (doubled line); automatic caching writes the new turn at $10 / MTok',
+  miss:'Eligible prefix miss ($10 / MTok 5-minute write): prefill and cache the prompt up to the last breakpoint; only tokens after it cost $8 / MTok'
 };
 $$('input[data-sync="cache"]').forEach(r=>r.addEventListener('change',()=>{
   if(!r.checked) return;
@@ -1864,7 +1864,7 @@ function initGL(){
         ['loss = −log p(“ Paris”)',V(0.9,T.top+1.5,0),0.36,0.62],
         ['gradients flow through active computation',V(GX+0.3,8,0),0.42,0.8],
         ['1,048,576 · YaRN ×16*',t=>V(-5+Lr(t),0.9,4.6),0.86,1],
-        ['65,536',V(-5,0.9,4.6),0.8,1],
+        ['65,536 (staged from 4K)',V(-5,0.9,4.6),0.8,1],
         ['causal mask: position n sees ≤ n',V(-3.2,5.0,0),0.14,0.36],
         ['accelerator cluster',V(-5,0.2,5),0,0.3]
       ]

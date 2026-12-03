@@ -136,7 +136,9 @@ const JourneyMath = (() => {
     const probs = STEER_TOKENS.map((token, i) => ({token, pct: pct[i]}));
     const top = probs.reduce((m, p) => (p.pct > m.pct ? p : m)), fr = pct[0];
     const caption = city === 'Rome'
-      ? `Swap in “Rome” at ${c.toFixed(2)}×: the country feature now reads Italy, so the answer is “${top.token}” (${top.pct}%).`
+      ? (top.token === 'Italy'
+        ? `Swap in “Rome” at ${c.toFixed(2)}×: the country feature now reads Italy, so the answer is “Italy” (${top.pct}%).`
+        : `Swap in “Rome” at ${c.toFixed(2)}×: the Italy signal is still too weak, so “${top.token}” leads (${top.pct}%).`)
       : c === 0 ? `Ablate “Paris” (0×): only a weak direct path is left, so “France” falls to ${fr}%.`
       : c === 1 ? `Natural pass: “Eiffel Tower” lights “Paris”, which drives “France” (${fr}%).`
       : `Clamp “Paris” at ${c.toFixed(2)}×: ${c > 1 ? 'more' : 'less'} city signal reaches the country feature, so “France” is ${fr}%.`;

@@ -247,7 +247,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
         ['loss = −log p(“ Paris”)',V(0.9,T.top+1.5,0),0.29,0.52],
         ['gradients flow through active computation',V(GX+0.3,8,0),0.52,0.76],
         ['1,048,576 · YaRN ×16*',t=>V(-5+Lr(t),0.9,4.6),0.76,1],
-        ['65,536',V(-5,0.9,4.6),0.76,0.88],
+        ['65,536 (staged from 4K)',V(-5,0.9,4.6),0.76,0.88],
         ['causal mask: position n sees ≤ n',V(-3.2,5.0,0),0.12,0.29],
         ['accelerator cluster',V(-5,0.2,5),0,0.24]
       ]
