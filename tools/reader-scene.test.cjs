@@ -16,7 +16,7 @@ function representation(view = 'spatial', width = 390, clock) {
     createElement: () => ({width: 1, height: 1, getContext: () => drawing})};
   const context = vm.createContext({window, document, console, innerWidth: width,
     ...(clock ? {performance: {now: () => clock.now}} : {})});
-  const files = ['shared/theme-tokens.js', ...(view === 'spatial'
+  const files = ['shared/model-spec.js', 'shared/theme-tokens.js', ...(view === 'spatial'
     ? ['one-token/spatial-models.js', 'one-token/spatial-materials.js'] : []), 'one-token/scene-' + view + '.js'];
   for (const file of files) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);

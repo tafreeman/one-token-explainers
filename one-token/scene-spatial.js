@@ -3,6 +3,9 @@
 'use strict';
 
 function create(THREE, theme, renderer) {
+const SPEC = window.OneTokenModelSpec;
+if (!SPEC) throw new Error('model-spec.js must load before scene-spatial.js (window.OneTokenModelSpec is missing)');
+const N_EXPERTS = SPEC.get('experts.routed'), N_ACTIVE = SPEC.get('experts.active'), N_STREAMS = SPEC.get('streams');
 const { colors, scene } = theme.makeScene(THREE);
 const modelKit = window.ReaderSpatialModels.create(THREE);
 const lowGeometries = new WeakMap();
@@ -35,7 +38,7 @@ scene.background = new THREE.Color(HEX.haze);
 /* ---------------- world layout ---------------- */
 const Y0 = 0.62, X_GATE = 5, X_TOK = 12, X_TRAIN = 27, X_POST = 45, X_REL = 58, X_INTAKE = 72, X_TOWER = 86,
   X_SAMPLE = 95, X_STREAM = 103, X_SCREEN = 111, X_BENCH = 104, Z_BACK = -7;
-const NPL = 61, PLATE0 = 0.95, PSTEP = 0.2, TOWER_TOP = PLATE0 + (NPL - 1) * PSTEP, HEAD_Y = TOWER_TOP + 0.22;
+const NPL = SPEC.get('layers'), PLATE0 = 0.95, PSTEP = 0.2, TOWER_TOP = PLATE0 + (NPL - 1) * PSTEP, HEAD_Y = TOWER_TOP + 0.22;
 const RAIL_Z = [-3.2, -1.6, 0, 1.6, 3.2];
 const railPts = z => [[-15, 5.4, z], [-10, 3.7, z * .78], [-6, 1.5, z * .3], [-3, Y0, 0]];
 
@@ -280,10 +283,10 @@ const Tower = (() => {
   const embedding = modelKit.makeEmbedding(PM); embedding.g.position.set(0, 0, 2.25); g.add(embedding.g);
   // Three chamfered quadrants per layer leave a readable cutaway around four parallel mHC conduits.
   const QUAD = [[1.3, 1.3, -1, -1], [2.0, 1.3, .65, -1], [1.3, 2.0, -1, .65]], NQ = QUAD.length;
-  const plates = new THREE.InstancedMesh(CHAMFER, lam(colors.plate), NPL * NQ); plates.name = '61-chamfered-layers'; g.add(plates);
+  const plates = new THREE.InstancedMesh(CHAMFER, lam(colors.plate), NPL * NQ); plates.name = SPEC.render('{layers}-chamfered-layers'); g.add(plates);
   for (let i = 0; i < NPL; i++) QUAD.forEach(([sx, sz, px, pz], q) => { dummy.position.set(px, PLATE0 + i * PSTEP, pz); dummy.rotation.set(0, 0, 0); dummy.scale.set(sx, .13, sz); dummy.updateMatrix(); plates.setMatrixAt(i * NQ + q, dummy.matrix); plates.setColorAt(i * NQ + q, new THREE.Color(HEX.graphite)); });
   // Four parallel conduits represent the four 7,168-wide mHC streams; collars mark learned mixing.
-  const ROD0 = .4, ROD1 = TOWER_TOP + .1, NSTR = 4, NCOL = 7;
+  const ROD0 = .4, ROD1 = TOWER_TOP + .1, NSTR = N_STREAMS, NCOL = 7;
   for (let k = 0; k < NSTR; k++) {
     const a = k * Math.PI / 2 + Math.PI / 4;
     const rod = new THREE.Mesh(new THREE.CapsuleGeometry(.036, ROD1 - ROD0, 4, 8), k % 2 ? M.steelL : M.steel);
@@ -616,7 +619,7 @@ const Callouts = (() => {
   const lead = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V3(0, 0, 0), V3(0, 0, 0)]), new THREE.LineDashedMaterial({ color: colors.hardwareFrame, dashSize: .2, gapSize: .14 })); g.add(lead);
   // MoE
   const moe = new THREE.Group(); g.add(moe);
-  const MX = X_TOWER - 14, MY = 9.2, MZ = 4.4, CW = .27, COLS = 24, ROWS = 16;
+  const MX = X_TOWER - 14, MY = 9.2, MZ = 4.4, CW = .27, ROWS = 16, COLS = Math.ceil(N_EXPERTS / ROWS);
   // Switchyard frame enclosing the 384-expert bank + Weighted Sum Collector Ring on the output edge
   const bankCenterX = MX + 1.9 + (COLS - 1) * CW / 2, bankCenterY = MY - .5 * CW, bankW = COLS * CW + .36, bankH = ROWS * CW + .36;
   box(bankW, bankH, .12, M.slab, bankCenterX, bankCenterY, MZ - .14, moe);
@@ -625,15 +628,16 @@ const Callouts = (() => {
   const collectorX = MX + 1.9 + COLS * CW + .38;
   const collector = new THREE.Mesh(new THREE.TorusGeometry(.32, .048, 10, 32), M.serve);
   collector.name = 'moe-sum-collector'; collector.position.set(collectorX, MY, MZ + .08); moe.add(collector);
-  const cells = new THREE.InstancedMesh(CHAMFER, lam(colors.plate), COLS * ROWS); cells.name = '384-expert-bank'; moe.add(cells);
-  const LIT = [41, 98, 171, 214, 287, 340];
+  const cells = new THREE.InstancedMesh(CHAMFER, lam(colors.plate), N_EXPERTS); cells.name = SPEC.render('{experts.routed}-expert-bank'); moe.add(cells);
+  /* Illustrative slots: V4's six picks, scaled to the bank; spread evenly when a spec asks for more or fewer. */
+  const LIT = N_ACTIVE === 6 ? [41, 98, 171, 214, 287, 340].map(i => Math.floor(i * N_EXPERTS / 384)) : Array.from({ length: N_ACTIVE }, (_, k) => Math.floor((k + .5) * N_EXPERTS / N_ACTIVE));
   const pc = new THREE.Color(colors.hardwareBody), lc = new THREE.Color(HEX.token), hotC = new THREE.Color(HEX.train);
-  const expertHeroes = Array.from({length: 6}, (_, i) => {
+  const expertHeroes = Array.from({length: N_ACTIVE}, (_, i) => {
     const hero = modelKit.makeExpert(PM); hero.g.name = 'chosen-expert-' + (i + 1); moe.add(hero.g); return hero;
   });
   function paintMoeBank(entries, collapsed) {
     const byId = new Map(entries.map(e => [e.id, e.weight]));
-    for (let i = 0; i < COLS * ROWS; i++) {
+    for (let i = 0; i < N_EXPERTS; i++) {
       const cx = i % COLS, cy = Math.floor(i / COLS);
       const w = byId.get(i) || 0;
       const zScale = w ? 0.14 + 0.55 * Math.sqrt(w) : 0.08;
@@ -704,7 +708,7 @@ const Callouts = (() => {
   const lead2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V3(0, 0, 0), V3(0, 0, 0)]), new THREE.LineDashedMaterial({ color: colors.hardwareFrame, dashSize: .2, gapSize: .14 })); g.add(lead2);
   const setLead = (l, a, b) => { const p = l.geometry.attributes.position; p.setXYZ(0, a.x, a.y, a.z); p.setXYZ(1, b.x, b.y, b.z); p.needsUpdate = true; l.computeLineDistances(); l.geometry.computeBoundingSphere(); };
   return { anchors: { query: () => V3(AX + 12 * SP, AY + .6, AZ), mask: () => V3(AX + 12.55 * SP, AY + .95, AZ), blocks: () => V3(AX + 3.5 * SP, AY + .5, AZ), window: () => V3(AX + 10 * SP, AY + .5, AZ), indexer: () => V3(AX + 5.5 * SP, AY + 1.9, AZ),
-      router: () => V3(MX + .5, MY - 1.2, MZ), shared: () => V3(MX + .5, MY + 1.7, MZ), experts: () => V3(MX + 1.9 + 12 * CW, MY + ROWS * CW / 2 + .25, MZ) },
+      router: () => V3(MX + .5, MY - 1.2, MZ), shared: () => V3(MX + .5, MY + 1.7, MZ), experts: () => V3(MX + 1.9 + COLS / 2 * CW, MY + ROWS * CW / 2 + .25, MZ) },
     setRouting(k, bias) {
       if (!window.MicroLabs) return;
       paintMoeBank(MicroLabs.routeExperts(k, bias), bias < 0.05);
@@ -847,8 +851,8 @@ const TAGS = {
   embed: ['one row of the embedding table', () => V3(X_TOWER - 1.4, 1.5, 3.2)], rod: ['residual stream', () => V3(X_TOWER + .05, clamp(State.bead.pos.y - 1.6, 2, 11), .05)],
   query: ['query', () => Callouts.anchors.query()], mask: ['causal mask', () => Callouts.anchors.mask()],
   blocks: ['compressed blocks', () => Callouts.anchors.blocks()], window: ['window · 128', () => Callouts.anchors.window()], indexer: ['indexer picks top-k', () => Callouts.anchors.indexer()],
-  router: ['router', () => Callouts.anchors.router()], shared: ['shared expert', () => Callouts.anchors.shared()], experts: ['6 of 384 routed experts', () => Callouts.anchors.experts()],
-  layers: ['61 layers', () => V3(X_TOWER - 1.65, 9, 1.65)], lmhead: ['LM head · 129,280 scores', () => V3(X_TOWER, HEAD_Y + 2.3, .2)], mtp: ['MTP draft head', () => V3(X_TOWER + .1, HEAD_Y + .9, -1.05)],
+  router: ['router', () => Callouts.anchors.router()], shared: ['shared expert', () => Callouts.anchors.shared()], experts: [SPEC.render('{experts.active} of {experts.routed} routed experts'), () => Callouts.anchors.experts()],
+  layers: [SPEC.render('{layers} layers'), () => V3(X_TOWER - 1.65, 9, 1.65)], lmhead: ['LM head · 129,280 scores', () => V3(X_TOWER, HEAD_Y + 2.3, .2)], mtp: ['MTP draft head', () => V3(X_TOWER + .1, HEAD_Y + .9, -1.05)],
   kv: ['KV cache', () => V3(X_TOWER + 4.4, 1.8, 2.7)], thinking: ['illustrative thinking', () => V3(X_TOWER + 7.5, 1, -1.8)], notret: ['raw reasoning encrypted', () => V3(X_STREAM - 2.6, 1.1, -1.8)],
   sampler: ['sampler', () => V3(X_SAMPLE, 2.05, 0)], outcls: ['output classifiers', () => V3(X_STREAM, 1.35, 0)],
   bench: ['get_weather · your code', () => V3(X_BENCH, 1.45, Z_BACK - 2.6)], compact: ['compacted history', () => V3(X_INTAKE + 3.2, .9, 0)],

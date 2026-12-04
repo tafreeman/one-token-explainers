@@ -129,6 +129,7 @@
 /* theme-tokens.js writes its light palette inline on <html>; this page keeps its own palette, and the engines read window.ReaderTheme directly. */
 (() => { const s = document.documentElement.style; Object.keys((window.ReaderTheme && window.ReaderTheme.css) || {}).forEach(k => s.removeProperty('--' + k)); })();
 </script>
+<script src="../shared/model-spec.js"></script>
 <script src="../one-token/scene-diagram.js"></script>
 <script src="../one-token/spatial-models.js"></script>
 <script src="../one-token/spatial-materials.js"></script>

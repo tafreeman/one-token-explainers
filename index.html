@@ -1211,6 +1211,7 @@ body[data-depth="deep"] .ch-head .plain{display:none}
    The 3D and Diagram engines read window.ReaderTheme directly, so the inline properties are dropped here and the Journey stylesheet stays in charge. */
 (() => { const s = document.documentElement.style; Object.keys((window.ReaderTheme && window.ReaderTheme.css) || {}).forEach(k => s.removeProperty('--' + k)); })();
 </script>
+<script src="./shared/model-spec.js"></script>
 <script src="./one-token/stops-manifest.js"></script>
 <script src="./one-token/scene-diagram.js"></script>
 <script src="./one-token/spatial-models.js"></script>
