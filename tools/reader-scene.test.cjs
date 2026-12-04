@@ -236,3 +236,15 @@ test('live routing stays inside a smaller spec-sized expert bank', () => {
   assert.equal(heroes.length, 6);
   for (const hero of heroes) assert.ok(hero.position.y <= top + 1e-6, hero.name + ' sits on the bank, not above it');
 });
+
+test('routing signals fit a spec with many active experts', () => {
+  const api = representation('spatial', 1440, undefined, {'experts.active': 16});
+  const signal = [];
+  api.scene.traverse(o => { if (o.userData.connectionSignal) signal.push(o); });
+  assert.equal(signal.length, 1);
+  api.update(position('7.3', {present: true}), 1.5, 1440);
+  const mesh = signal[0];
+  assert.ok(mesh.count >= 17, 'all sixteen routed experts and the shared one get a signal');
+  assert.ok(mesh.count <= mesh.instanceMatrix.count, 'draw count stays inside the instance buffer');
+  assert.ok(!mesh.instanceColor || mesh.count <= mesh.instanceColor.count, 'and inside the colour buffer');
+});

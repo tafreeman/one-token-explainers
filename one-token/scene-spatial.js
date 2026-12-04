@@ -679,7 +679,8 @@ const Callouts = (() => {
   modelKit.mergeStatic(moe, streams);
   // One instanced draw carries direction along the active connections. The arrows
   // follow lesson progress, never a wall clock; rewinding reconstructs each pose.
-  const signal = new THREE.InstancedMesh(new THREE.ConeGeometry(.105, .31, 8), bas(0xffffff), 12);
+  // Sized for the longest path set it animates: dense attention, sparse attention, or the spec's routed experts plus the shared one.
+  const signal = new THREE.InstancedMesh(new THREE.ConeGeometry(.105, .31, 8), bas(0xffffff), Math.max(arcD.length, arcS.length, streams.length));
   signal.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   signal.frustumCulled = false;
   signal.userData.connectionSignal = true;
