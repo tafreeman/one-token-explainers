@@ -288,7 +288,7 @@ const Tower = (() => {
   // Four parallel conduits represent the four 7,168-wide mHC streams; collars mark learned mixing.
   const ROD0 = .4, ROD1 = TOWER_TOP + .1, NSTR = N_STREAMS, NCOL = 7;
   for (let k = 0; k < NSTR; k++) {
-    const a = k * Math.PI / 2 + Math.PI / 4;
+    const a = k * 2 * Math.PI / NSTR + Math.PI / 4;
     const rod = new THREE.Mesh(new THREE.CapsuleGeometry(.036, ROD1 - ROD0, 4, 8), k % 2 ? M.steelL : M.steel);
     rod.name = 'residual-stream-' + (k + 1);
     rod.position.set(Math.cos(a) * .11, (ROD0 + ROD1) / 2, Math.sin(a) * .11); g.add(rod);

@@ -7,7 +7,7 @@ const {createHash} = require('node:crypto');
 const THREE = require('../shared/vendor/three-r160.min.js');
 const {stops} = require('../one-token/stops-manifest.js');
 
-function representation(view = 'spatial', width = 390, clock) {
+function representation(view = 'spatial', width = 390, clock, specPatch) {
   const drawing = new Proxy({}, {get: (_, key) => key === 'measureText'
     ? text => ({width: text.length * 8})
     : /Gradient$/.test(key) ? () => ({addColorStop() {}}) : () => {}});
@@ -20,6 +20,7 @@ function representation(view = 'spatial', width = 390, clock) {
     ? ['one-token/spatial-models.js', 'one-token/spatial-materials.js'] : []), 'one-token/scene-' + view + '.js'];
   for (const file of files) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);
+    if (specPatch && file === 'shared/model-spec.js') window.OneTokenModelSpec = window.OneTokenModelSpec.with(specPatch);
   }
   return window[view === 'spatial' ? 'ReaderSpatial' : 'ReaderDiagram'].create(THREE, window.ReaderTheme);
 }
@@ -197,4 +198,18 @@ test('Spatial token contact shadow and halo follow the token and hide with it', 
     assert.equal(sprite.visible, token.visible, id + ': halo visibility tracks the token');
     if (token.visible) assert.ok(sprite.position.distanceTo(token.position) < 1e-9, id + ': halo sits on the token');
   }
+});
+
+test('a spec with more active experts and streams draws that many distinct parts', () => {
+  const patch = {'experts.active': 8, streams: 6};
+  // The Spatial tower merges its static rods, so only check that it builds; its rod angles step by 2π/streams.
+  assert.ok(representation('spatial', 1440, undefined, patch).scene);
+
+  const diagram8 = representation('diagram', 1440, undefined, patch);
+  const housings = [];
+  diagram8.scene.traverse(o => {
+    if (o.isGroup && o.children.length === 2 && Math.abs(Math.hypot(o.position.x, o.position.z) - 4.95) < 1e-6) housings.push(o.position.x.toFixed(3) + ',' + o.position.z.toFixed(3));
+  });
+  assert.equal(housings.length, 8);
+  assert.equal(new Set(housings).size, 8, 'every active expert housing sits on its own dial position');
 });

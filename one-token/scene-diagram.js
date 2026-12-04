@@ -448,7 +448,10 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     const MG=new THREE.Group();G.add(MG);
     const epos=a=>{const ang=a/N_EXPERTS*Math.PI*2;return V(Math.cos(ang)*4.95,yM,Math.sin(ang)*4.95);};
     const dial=[];for(let a=0;a<N_EXPERTS;a++){const ang=a/N_EXPERTS*Math.PI*2,c=Math.cos(ang),s=Math.sin(ang),r0=a%Math.round(N_EXPERTS/12)===0?4.4:4.68;dial.push(V(c*r0,yM,s*r0),V(c*5.24,yM,s*5.24));}MG.add(segs(dial,MAT.ghost));
-    const SEL=[27,120,189,264,303,357].slice(0,N_ACTIVE).map(a=>Math.floor(a*N_EXPERTS/384));
+    // Curated V4 dial positions (of 384); a spec with more active experts fills the largest remaining gaps.
+    const SEL_BASE=[27,120,189,264,303,357],selDial=SEL_BASE.slice(0,N_ACTIVE);
+    while(selDial.length<N_ACTIVE){const s=[...selDial].sort((a,b)=>a-b);let gap=0,mid=0;s.forEach((a,i)=>{const b=i+1<s.length?s[i+1]:s[0]+384;if(b-a>gap){gap=b-a;mid=a+gap/2;}});selDial.push(Math.round(mid)%384);}
+    const SEL=selDial.map(a=>Math.floor(a*N_EXPERTS/384));
     // Stepped FFN expert housings (narrow waist + wider intermediate slab) + upper weighted-sum merge collar
     const sel=SEL.map(a=>{
       const g=new THREE.Group();
