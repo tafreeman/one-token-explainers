@@ -248,3 +248,21 @@ test('routing signals fit a spec with many active experts', () => {
   assert.ok(mesh.count <= mesh.instanceMatrix.count, 'draw count stays inside the instance buffer');
   assert.ok(!mesh.instanceColor || mesh.count <= mesh.instanceColor.count, 'and inside the colour buffer');
 });
+
+test('the Diagram draws one mHC conduit per configured residual stream', () => {
+  const conduits = streams => {
+    const api = representation('diagram', 1440, undefined, {streams});
+    let lines = 0;
+    api.scene.traverse(o => {
+      if (!o.isLineSegments) return;
+      const pos = o.geometry.attributes.position;
+      if (!pos || pos.count !== streams * 2) return;
+      let vertical = true;
+      for (let i = 0; i < pos.count; i += 2) if (Math.abs(pos.getX(i) - pos.getX(i + 1)) > 1e-6 || Math.abs(pos.getZ(i) - pos.getZ(i + 1)) > 1e-6 || Math.abs(pos.getY(i) - 0.8) > 1e-6) vertical = false;
+      if (vertical) lines = Math.max(lines, pos.count / 2);
+    });
+    return lines;
+  };
+  assert.equal(conduits(4), 4);
+  assert.equal(conduits(6), 6);
+});

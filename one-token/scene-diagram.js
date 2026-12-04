@@ -5,7 +5,7 @@
 function create(THREE, theme) {
   const SPEC = window.OneTokenModelSpec;
   if (!SPEC) throw new Error('model-spec.js must load before scene-diagram.js (window.OneTokenModelSpec is missing)');
-  const N_LAYERS = SPEC.get('layers'), N_EXPERTS = SPEC.get('experts.routed'), N_ACTIVE = SPEC.get('experts.active');
+  const N_LAYERS = SPEC.get('layers'), N_EXPERTS = SPEC.get('experts.routed'), N_ACTIVE = SPEC.get('experts.active'), N_STREAMS = SPEC.get('streams');
   const { colors, scene } = theme.makeScene(THREE, 'diagram');
   const EFF = { low: 6, medium: 11, high: 16, xhigh: 21, max: 28 };
   let KV_MODE = 'sparse', CACHE_MODE = 'hit', EFFORT = 'high';
@@ -466,10 +466,11 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     const elines=SEL.map(a=>{const p=epos(a);p.y+=0.35;const l=polyline([V(0,yM,0),p]);MG.add(l);return l;});
     const mlines=SEL.map(a=>{const p=epos(a);p.y+=0.48;const l=curveLine(bez(p,V(0,yM+1.15,0),0.65),MAT.cacheLine);MG.add(l);return l;});
     MG.add(polyline([V(0,yM,0),V(0,yM,-3.4)]),curveLine(bez(V(0,yM+0.48,-3.4),V(0,yM+1.15,0),0.7),MAT.cacheLine));
-    // 4-stream mHC conduits + mixing collars revealed during Step 7.4 (0.624..0.812)
+    // One mHC conduit per residual stream (V4's four sit on the square's corners) + mixing collars, Step 7.4 (0.624..0.812)
     const MHC=new THREE.Group();G.add(MHC);
     const mhcPts=[];
-    for(const [dx,dz] of [[-0.36,-0.36],[0.36,-0.36],[-0.36,0.36],[0.36,0.36]]) mhcPts.push(V(dx,0.8,dz),V(dx,T.top+0.2,dz));
+    const MHC_XZ=N_STREAMS===4?[[-0.36,-0.36],[0.36,-0.36],[-0.36,0.36],[0.36,0.36]]:Array.from({length:N_STREAMS},(_,k)=>{const a=Math.PI/4+k*2*Math.PI/N_STREAMS;return [Math.cos(a)*0.36*Math.SQRT2,Math.sin(a)*0.36*Math.SQRT2];});
+    for(const [dx,dz] of MHC_XZ) mhcPts.push(V(dx,0.8,dz),V(dx,T.top+0.2,dz));
     MHC.add(segs(mhcPts,MAT.attention));
     for(let cy=2.4;cy<T.top-0.4;cy+=2.2) MHC.add(at(box(0.92,0.08,0.92,MAT.cache,MAT.edge),0,cy,0));
     const yH=T.top+0.5,NB=36,H=[],H2=[];for(let k=0;k<NB;k++){const r=Math.abs(Math.sin(k*12.9898)*43758.5453)%1;H.push(0.12+r*0.55);}H[23]=3.0;H[9]=2.1;H[30]=1.5;H[15]=1.05;

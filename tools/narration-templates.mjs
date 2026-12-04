@@ -18,6 +18,7 @@ export const NARRATION_TEMPLATES = {
   'swiss/07-forward-pass': ['to {experts.active|words} of {experts.routed|words} experts', 'repeats {layers|words} times'],
   'journey/17-router': ['pick {experts.active|words} of {experts.routed|words} routed'],
   'journey/18-layers': ['The block repeats {layers|words} times'],
+  'journey/13-embed': ['a vector of {width|words} numbers'],
 };
 
 // Recorded spoken text per clip: Beamline's ElevenLabs script, Swiss and Journey caption cues.

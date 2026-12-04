@@ -44,3 +44,9 @@ test('stops-manifest fails clearly when the spec script is missing', () => {
   const ctx = { window: { ReaderNarration: {}, SuiteLinks: {} } };
   assert.throws(() => vm.runInNewContext(readFileSync(path.join(root, 'one-token/stops-manifest.js'), 'utf8'), ctx), /model-spec\.js must load before/);
 });
+
+test('a width change flags every clip that speaks the width', async () => {
+  const { staleClips } = await import('./narration-templates.mjs');
+  const clips = staleClips(spec.with({ width: 4096 })).map((s) => s.clip).sort();
+  assert.deepEqual(clips, ['beamline/5a', 'journey/13-embed']);
+});
