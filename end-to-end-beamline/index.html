@@ -330,7 +330,7 @@ html.watch-mode .cam-bar{display:inline-flex}
 
     <article class="step beat" data-beat="2c">
       <h3>Spread across a cluster</h3>
-      <p>No single chip holds the model, so layers, experts and data are split across a cluster of accelerators that work in lockstep. Training runs its matrix math in 8-bit floating point. Quantization-aware training then lets the released model store its routed experts in 4 bits, to save memory and bandwidth.</p>
+      <p>No single chip holds the model, so layers, experts and data are split across a cluster of accelerators that work in lockstep. Training runs its matrix math in 8-bit floating point. Later, in post-training, quantization-aware training lets the released model store its routed experts in 4 bits, to save memory and bandwidth.</p>
       <table class="spec"><tr><td>Weights</td><td>FP8 (E4M3)</td><td><i class="src rep">DeepSeek‑V4</i></td></tr><tr><td>Routed experts, as released</td><td>FP4 (QAT)</td><td><i class="src rep">DeepSeek‑V4</i></td></tr><tr><td>Fable 5.2 cluster</td><td>not published</td><td><i class="src">Anthropic</i></td></tr></table>
     </article>
 
@@ -366,10 +366,10 @@ html.watch-mode .cam-bar{display:inline-flex}
         <code class="eq">J(θ) = E[ 1/G · Σ_i 1/|o_i| · Σ_t ( min( ρ_i,t · A_i ,  clip(ρ_i,t, 1 − ε, 1 + ε) · A_i )  −  β · KL(π_θ ‖ π_ref) ) ]
 ρ_i,t = π_θ(o_i,t | q, o_i,&lt;t) / π_old(o_i,t | q, o_i,&lt;t)
 A_i   = (r_i − mean(r)) / (std(r) + ε_std)      # equal rewards give A_i = 0; ε_std &gt; 0</code>
-        <p>The ratio ρ compares the policy being trained with the one that sampled the group. Clipping limits the surrogate incentive to change sampled-token probabilities; it is not a hard bound on the policy update. The KL term is the additional penalty in the next step.</p>
+        <p>The ratio ρ compares the policy being trained with the one that sampled the group. Clipping limits the surrogate incentive to change sampled-token probabilities; it is not a hard bound on the policy update. The KL term is the additional penalty in the next step. In practice it is a sampled estimator, not the exact divergence; the DeepSeekMath form shown here also normalizes by the group’s std and each attempt’s length, which later variants such as Dr. GRPO drop. The DeepSeek‑V4 report states no KL term for its GRPO runs; its only stated KL is the reverse KL of on-policy distillation.</p>
         <table class="spec"><tr><td>Objective</td><td>PPO-clipped, group baseline</td><td><i class="src">DeepSeekMath ’24</i></td></tr></table>
       </div>
-      <table class="spec"><tr><td>Method</td><td>GRPO</td><td><i class="src rep">DeepSeek‑V4</i></td></tr><tr><td>Group size</td><td>8</td><td><i class="src ill">Illustrative</i></td></tr></table>
+      <table class="spec"><tr><td>Method</td><td>GRPO (no KL term stated)</td><td><i class="src rep">DeepSeek‑V4</i></td></tr><tr><td>Group size</td><td>8</td><td><i class="src ill">Illustrative</i></td></tr></table>
     </article>
 
     <article class="step beat" data-beat="3c">
@@ -458,7 +458,7 @@ A_i   = (r_i − mean(r)) / (std(r) + ε_std)      # equal rewards give A_i = 0;
         <p class="k">Study · manifold-constrained hyper-connections</p>
         <code class="eq">X_l+1 = H_res · X_l  +  H_postᵀ · F( H_pre · X_l )    # X: 4 streams × 7,168
 H_res = SinkhornKnopp(·)    # doubly stochastic: rows and columns sum to 1</code>
-        <p>F is the layer’s attention or MoE block. H_pre reads one input from the four streams, H_post writes the output back across them, and H_res mixes the streams. Because H_res is doubly stochastic, repeated mixing across 61 layers can’t amplify the signal.</p>
+        <p>F is the layer’s attention or MoE block. H_pre reads one input from the four streams, H_post writes the output back across them, and H_res mixes the streams. Because H_res is doubly stochastic, repeated stream-to-stream mixing across 61 layers can’t amplify the signal; the read and write maps are bounded separately by sigmoids.</p>
       </div>
       <table class="spec"><tr><td>Norm</td><td>RMSNorm</td><td><i class="src rep">DeepSeek‑V4</i></td></tr><tr><td>Residual streams (hc_mult)</td><td>4</td><td><i class="src rep">DeepSeek‑V4</i></td></tr></table>
     </article>
@@ -494,8 +494,9 @@ g_i = 2.5 · s_i / Σ_{j ∈ selected} s_j
 
     <article class="step beat" data-beat="5g">
       <h3>Score the whole vocabulary</h3>
-      <p>A final RMSNorm and the LM head turn the vector into one score per vocabulary entry, and softmax turns the scores into probabilities. A small multi-token-prediction head, behind it, also drafts the token after next, which serving can use to decode faster.</p>
-      <code class="eq">p = softmax( norm(x) · W_headᵀ )    # 7,168 → 129,280</code>
+      <p>The four streams are first merged into one vector by a learned weighted sum. A final RMSNorm and the LM head then turn that vector into one score per vocabulary entry, and softmax turns the scores into probabilities. A small multi-token-prediction head, behind it, also drafts the token after next, which serving can use to decode faster.</p>
+      <code class="eq">x = merge_4_to_1(streams)    # 4 × 7,168 → 7,168
+p = softmax( norm(x) · W_headᵀ )    # 7,168 → 129,280</code>
       <table class="spec"><tr><td>Logits</td><td>129,280</td><td><i class="src rep">DeepSeek‑V4</i></td></tr><tr><td>MTP depth</td><td>1</td><td><i class="src rep">DeepSeek‑V4</i></td></tr></table>
     </article>
   </section>
@@ -607,7 +608,7 @@ output_config: { effort: "high" }</code>
         <tr><td>Experts</td><td>Not published</td><td><span class="num">384</span> routed + <span class="num">1</span> shared, <span class="num">6</span> active</td></tr>
         <tr><td>Attention</td><td>Not published</td><td>Compressed sparse attention, top-k <span class="num">1,024</span>, window <span class="num">128</span>, plus heavily compressed layers</td></tr>
         <tr><td>Vocabulary</td><td>Tokenizer introduced with Opus 4.7; size not published</td><td><span class="num">129,280</span> entries</td></tr>
-        <tr><td>Pretraining</td><td>Mix described; size not published</td><td><span class="num">33T</span> tokens, FP8, Muon + AdamW; FP4 experts via QAT in the released model</td></tr>
+        <tr><td>Pretraining</td><td>Mix described; size not published</td><td><span class="num">33T</span> tokens, FP8, Muon + AdamW; FP4 experts via post-training QAT in the released model</td></tr>
         <tr><td>Post-training</td><td>Constitutional AI and RL; recipe not published</td><td>SFT and GRPO per domain, then on-policy distillation</td></tr>
         <tr><td>Serving</td><td>Tool use, prompt caching, safety classifiers, compaction (beta)</td><td>Continuous batching, KV cache, speculative decoding</td></tr>
       </tbody>

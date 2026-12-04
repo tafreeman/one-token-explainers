@@ -363,7 +363,7 @@
     },
     {
       "id": "20-training",
-      "title": "Training: loss up top, gradients down",
+      "title": "Weights stay fixed; activations change",
       "src": "../shared/journey-narration/20-training.mp3",
       "dur": 20.637,
       "stop": 19,

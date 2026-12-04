@@ -12,6 +12,12 @@ window.ReaderPlayback = (() => {
     let loaded = null, playing = false, generation = 0;
     let selection = null, lastCue = '', pendingSeek = null;
     const seconds = n => Math.floor(n / 60) + ':' + String(Math.floor(n % 60)).padStart(2, '0');
+    // Track labels quote each route's real length, so re-recorded clips cannot leave them stale.
+    const routeSeconds = r => r.reduce((sum, item) => sum + item.end - item.start, 0);
+    for (const option of select?.options || []) {
+      const r = tracks.routes[option.value];
+      if (r) option.textContent = option.textContent.replace(/\(\d+:\d{2}\)/, '(' + seconds(routeSeconds(r)) + ')');
+    }
     // A seek can read back a hair short (16.4 as 16.399999); only a real backward seek changes segment.
     const SEEK_SLACK = 0.05;
     const stageOf = stepId => Number(String(stepId).split('.')[0]);

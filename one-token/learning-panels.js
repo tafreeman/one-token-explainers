@@ -431,14 +431,15 @@
   }
 
   /* ---------- Swiss / Beamline Stage Companion Graphic ---------- */
+  const DEEPSEEK_IDS = {Paris: 11111, sat: 3825};
   const STAGE_META = [
     ['UTF-8 text', 'MinHash + mix → clean stream', 'TRAINING · DATA'],
     ['ID 11111*', 'BPE merge → 129,280-row table', 'TRAINING · TOKENS'],
     ['−ln p(target)', 'forward ↑ · loss · gradients ↓ Δθ', 'PRETRAIN · Δθ'],
-    ['group attempt', 'SFT + GRPO + KL anchor → tuned θ', 'POST-TRAIN · Δθ'],
+    ['group attempt', 'SFT + GRPO specialists → distill → θ', 'POST-TRAIN · Δθ'],
     ['checkpoint θ*', 'evals + red-team + classifiers → freeze', 'RELEASE · SEAL'],
     ['prompt ID', 'tools → system → messages + prefix check', 'INFERENCE · θ*'],
-    ['h ∈ ℝ⁷¹⁶⁸', 'embed → CSA/HCA + 6/384 MoE ×61 → logits', 'FORWARD · θ*'],
+    ['h ∈ ℝ⁴ˣ⁷¹⁶⁸', 'embed → 4 streams ×61 layers → merge → logits', 'FORWARD · θ*'],
     ['KV cache entry', 'parallel prefill → paged compressed KV', 'PREFILL · KV'],
     ['reasoning ctx', 'adaptive thinking steps read cached KV', 'THINK · KV'],
     ['sampled token', 'memory-bound step + MTP draft/verify', 'DECODE · NEXT'],
@@ -554,7 +555,9 @@
     const drawing = document.createElementNS(NS, 'svg');
     drawing.setAttribute('viewBox', '0 0 440 126');
     drawing.setAttribute('role', 'img');
-    const [form, summary, badge] = STAGE_META[Math.max(0, Math.min(11, stage - 1))];
+    const [metaForm, summary, badge] = STAGE_META[Math.max(0, Math.min(11, stage - 1))];
+    // Stage 2 shows the followed token's real DeepSeek-V4-Pro ID (tools/bpe-golden.json), not always " Paris".
+    const form = stage === 2 && DEEPSEEK_IDS[token] ? `ID ${DEEPSEEK_IDS[token]}*` : metaForm;
     drawing.setAttribute('aria-label', `${stepCode ? stepCode + ' ' : ''}${title}: ${summary}`);
 
     svg('text', {x: 14, y: 20, class: 'learning-token'}, drawing, `“ ${token}” · ${form}`);
@@ -708,7 +711,7 @@
 
   /* ---------- Entry Point Wiring ---------- */
 
-  const JOURNEY_STAGE = [1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 8, 8, 10, 10, 11, 12, 12, 12];
+  const JOURNEY_STAGE = [1, 1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6, 8, 8, 10, 11, 12, 12, 12, 12];
 
   function journeyCard(cardEl, stop) {
     const stage = JOURNEY_STAGE[stop.i] || 7;

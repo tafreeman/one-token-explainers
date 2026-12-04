@@ -155,7 +155,7 @@
     const s = (tpBytes + epBytes) / GB200.nvlink;
     return {gpus, tpBytes, epBytes, tpUs: tpBytes / GB200.nvlink * 1e6, epUs: epBytes / GB200.nvlink * 1e6, stepsPerS: s ? 1 / s : Infinity};
   }
-  const stopLabs = {3: ['bpe'], 4: ['bpe'], 11: ['kl'], 14: ['attention', 'rope'], 15: ['kv'],
+  const stopLabs = {3: ['bpe'], 4: ['bpe'], 12: ['kl'], 14: ['attention', 'rope'], 15: ['kv'],
     16: ['mix'], 17: ['moe'], 23: ['pd'], 24: ['roof'], 25: ['roof'], 26: ['stream'], 30: ['cache']};
   // Observatory cards. Each concept's components (concept-map.js `obs`) carry its Break lab.
   const components = {'MD-2a': ['attention', 'rope'], 'MD-2b': ['kv'], 'MD-2c': ['kv'], 'MD-2d': ['attention', 'rope'], 'MD-2g': ['moe'], 'MD-2h': ['moe'],
@@ -856,7 +856,7 @@
     pd: ['Test PD-disaggregation stalls', pdLab, 'Press Break to run prefill and decode on the same GPU.', 'Separate pools keep streaming smooth while a long prompt is processed.'],
     roof: ['Explore the 3-bound GB200 roofline', roofLab, 'Raise the batch size and watch the decode square climb toward the roof.', 'It shows whether a step waits on compute, memory bandwidth, or the network.'],
     mix: ['Follow the four residual streams', b => couplingLab(b, 'mix'), 'Pick a stream x1 to x4 to see where it flows.', 'Mixing lets the four streams share information while every row and column still sums to one.'],
-    kl: ['Inspect the KL penalty', b => couplingLab(b, 'kl'), 'Slide the current policy away from the 0.50 reference and watch the penalty grow.', 'KL is the leash that keeps a tuned model close to its reference.']
+    kl: ['Inspect the KL penalty', b => couplingLab(b, 'kl'), 'Slide the current policy away from the 0.50 reference and watch the penalty grow.', 'RLHF uses KL as a leash to a reference model; V4 states it only in distillation, pulling the student toward its teachers.']
   };
   function dock(parent, names = [], options = {}) {
     for (const name of names) {

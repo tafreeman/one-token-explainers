@@ -9,7 +9,7 @@ Thirty stops through DeepSeek-V4-Pro, the same model as the [story](../journey-s
   - [`../shared/journey-narration/`](../shared/journey-narration/), the clips and manifest.
   - Bricolage Grotesque from Google Fonts.
 - **Narration:**
-  - The 32-clip, 6:25 set shared with the story, voice Jade.
+  - The 32-clip, 8:35 set shared with the story, voice Jade.
   - "Narrated tour" plays the intro, then each stop, moving the tour along as each clip ends. Choosing a stop yourself jumps the narration to it. Escape or Explore pauses it.
   - The page carries an inline copy of the manifest, so regenerate it if `../shared/journey-narration/manifest.json` changes.
 - **Facts:** DeepSeek-V4 paper ([arXiv 2606.19348](https://arxiv.org/abs/2606.19348)) and the V4-Pro config, checked 21 November 2026.

@@ -77,7 +77,7 @@ The block repeats sixty-one times, each layer with its own weights: a stack, not
 **19 · Score the whole vocabulary**
 At the top, a final norm and the output head turn the vector into one score for every token in the vocabulary. A second head guesses one token further ahead.
 
-**20 · Training: loss up top, gradients down**
+**20 · Weights stay fixed; activations change**
 In training, the top score is compared with the real next token, "on". The loss flows back down as gradients. There is no K V cache, because the whole sequence runs at once.
 
 **21 · Inference: the same tower, frozen**

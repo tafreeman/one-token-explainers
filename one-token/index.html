@@ -64,10 +64,10 @@
   </div>
   <div class="audio-full">
     <label for="track">Recording</label>
-    <select id="track"><option value="full">Full walkthrough (9:41)</option><option value="quick">Quick summary (4:38)</option></select>
+    <select id="track"><option value="full">Full walkthrough (12:16)</option><option value="quick">Quick summary (5:15)</option></select>
     <div class="audio-options"><label><input id="captions" type="checkbox" checked>Captions</label><label><input id="muted" type="checkbox">Mute</label></div>
   </div>
-  <div class="audio-controls"><button id="play-audio" class="primary" type="button">Play narration</button><output id="audio-time">0:00 / 9:41</output></div>
+  <div class="audio-controls"><button id="play-audio" class="primary" type="button">Play narration</button><output id="audio-time">0:00 / 12:16</output></div>
   <p id="audio-status" role="status" hidden></p>
   <nav class="audio-full audio-chapters" aria-label="Narration chapters, one per stage"><h3>Jump to a stage</h3><ol id="chapters"></ol></nav>
 </section>
@@ -244,7 +244,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
       </article>
       <article class="step" id="step-3.3" data-step="3.3">
         <h3><span class="sn">3.3</span>Update the weights</h3>
-        <p>Gradients flow back through the active computation, and the optimizer updates the model’s trainable weights. DeepSeek‑V4 uses Muon for most matrices and AdamW for embeddings, the output head and norms. Pretraining uses FP8 mixed precision; quantization-aware training (QAT) produces FP4 expert weights for the released model.</p>
+        <p>Gradients flow back through the active computation, and the optimizer updates the model’s trainable weights. DeepSeek‑V4 uses Muon for most matrices and AdamW for embeddings, the output head and norms. Pretraining uses FP8 mixed precision; later, during post-training, quantization-aware training (QAT) prepares the FP4 expert weights of the released model.</p>
         <div class="technical-detail">
           <dl class="spec">
           <div><dt>Optimizer</dt><dd>Muon + AdamW<span class="rep">*</span></dd><dd class="src">DeepSeek‑V4 paper</dd></div>
@@ -255,7 +255,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
       </article>
       <article class="step" id="step-3.4" data-step="3.4">
         <h3><span class="sn">3.4</span>Stretch the context</h3>
-        <p>Most training runs at a shorter context before staged long-context extension. In the representative config, rotary position frequencies are rescaled from a 65,536 base window (YaRN, ×16) so attention can reach 1,048,576 positions.</p>
+        <p>Training extends context in stages, 4K → 16K → 64K → 1M, with sparse attention from 64K. In the representative config, rotary position frequencies are rescaled from the 65,536 window (YaRN, ×16) so attention can reach 1,048,576 positions.</p>
         <div class="technical-detail">
           <pre class="eq"><code>max_positions = 65_536 × 16 = 1_048_576</code></pre>
           <dl class="spec">
@@ -305,7 +305,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
       </article>
       <article class="step" id="step-4.4" data-step="4.4">
         <h3><span class="sn">4.4</span>Stay near the anchor</h3>
-        <p>A KL penalty discourages divergence from the frozen starting model; it does not guarantee that reward hacking is prevented. DeepSeek‑V4 trains separate domain experts this way, then distills them into one model on-policy.</p>
+        <p>A KL penalty discourages divergence from the frozen starting model; it does not guarantee that reward hacking is prevented. This is the RLHF-style leash of the Constitutional AI approach above. DeepSeek‑V4’s report states no such penalty for its specialist GRPO runs: its only stated KL is the reverse KL used to distill those specialists into one model on-policy.</p>
         <div class="technical-detail">
           <dl class="spec">
           <div><dt>Recipe, representative</dt><dd>SFT → GRPO per domain → distillation<span class="rep">*</span></dd><dd class="src">DeepSeek‑V4 paper</dd></div>
@@ -432,7 +432,7 @@ keep = not lsh_index.has_near_duplicate(sig)</code></pre>
         <div class="depth-sheet">
       <article class="step" id="step-7.1" data-step="7.1">
         <h3><span class="sn">7.1</span>Look up a vector</h3>
-        <p>The ID selects one row of the embedding table: a lookup, not a multiplication. Out comes a vector of 7,168 numbers, the start of the residual stream.</p>
+        <p>The ID selects one row of the embedding table: a lookup, not a multiplication. Out comes a vector of 7,168 numbers. DeepSeek‑V4 copies it into four parallel residual streams (4 × 7,168) that run up the tower and merge before the output head.</p>
         <div class="technical-detail">
           <pre class="eq"><code>h = E[11111]        # float[7168]</code></pre>
           <dl class="spec">
@@ -725,7 +725,7 @@ data: {"delta": {"type": "input_json_delta",
         <button class="btn btn-quiet interactive" id="narrStory" type="button" aria-pressed="false">
           <svg class="i-play" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.2 4.3h2.1l2.9-2.5v8.4L3.3 7.7H1.2z" fill="currentColor"/><path d="M8 3.9a2.9 2.9 0 0 1 0 4.2M9.5 2.4a5 5 0 0 1 0 7.2" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
           <svg class="i-stop" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2h8v8H2z" fill="currentColor"/></svg>
-          <span>Narrated run</span><small class="dur">(9:41)</small>
+          <span>Narrated run</span><small class="dur">(12:16)</small>
         </button>
       </div>
       <ol class="recap">
