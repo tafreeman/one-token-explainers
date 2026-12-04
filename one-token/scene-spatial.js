@@ -711,7 +711,16 @@ const Callouts = (() => {
       router: () => V3(MX + .5, MY - 1.2, MZ), shared: () => V3(MX + .5, MY + 1.7, MZ), experts: () => V3(MX + 1.9 + COLS / 2 * CW, MY + ROWS * CW / 2 + .25, MZ) },
     setRouting(k, bias) {
       if (!window.MicroLabs) return;
-      paintMoeBank(MicroLabs.routeExperts(k, bias), bias < 0.05);
+      // The lab routes over its own 384-expert pool. Keep in-range picks in place and wrap any beyond this
+      // spec's bank onto the next free cell, so k picks still light k distinct cells (identity for 384).
+      const taken = new Set(), picks = [];
+      for (const entry of MicroLabs.routeExperts(k, bias)) {
+        if (taken.size >= N_EXPERTS) break;
+        let id = entry.id % N_EXPERTS;
+        while (taken.has(id)) id = (id + 1) % N_EXPERTS;
+        taken.add(id); picks.push({ ...entry, id });
+      }
+      paintMoeBank(picks, bias < 0.05);
     },
     update(S) {
       const va = Math.max(S.v.attn, S.v.attnS), vm = S.v.moe;
