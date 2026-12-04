@@ -246,6 +246,13 @@
     const qualityParam = typeof location !== 'undefined'
       ? new URLSearchParams(location.search).get('quality')
       : null;
+    // ?finish=off keeps the direct render for A/B checks; ?finish=high|medium forces a finish tier.
+    const finishParam = typeof location !== 'undefined'
+      ? new URLSearchParams(location.search).get('finish')
+      : null;
+    let finish = null;
+    let finishTier = 'off';
+    let lastTriangles = 0;
     const lowPower = Boolean(
       typeof navigator !== 'undefined' &&
       (navigator.connection?.saveData || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2)
@@ -743,9 +750,25 @@
         snapNext = false;
         moving = Boolean(pinState?.moving);
 
-        renderer.toneMapping = engine === 'spatial' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-        renderer.toneMappingExposure = engine === 'spatial' ? (current.exposure ?? 1) : 1;
-        renderer.render(current.scene, current.camera);
+        // The studio finish covers the Spatial hall for now; Diagram keeps its direct render.
+        finishTier = finish && engine === 'spatial'
+          ? window.StageFinish.resolveTier({ quality: qualityTier, software, param: finishParam })
+          : 'off';
+        if (finishTier !== 'off') {
+          const drawn = finish.render(current.scene, current.camera, {
+            tier: finishTier,
+            toneMapping: THREE.ACESFilmicToneMapping,
+            exposure: current.exposure ?? 1
+          });
+          calls = drawn.calls;
+          lastTriangles = drawn.triangles;
+        } else {
+          renderer.toneMapping = engine === 'spatial' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+          renderer.toneMappingExposure = engine === 'spatial' ? (current.exposure ?? 1) : 1;
+          renderer.render(current.scene, current.camera);
+          calls = renderer.info.render.calls;
+          lastTriangles = renderer.info.render.triangles;
+        }
 
         if (engine === 'spatial') {
           const ms = performance.now() - started;
@@ -754,7 +777,6 @@
         }
 
         frames += 1;
-        calls = renderer.info.render.calls;
         lastFrame = pinState?.frame || null;
         renderedEngine = engine;
         renderedSkin = skin;
@@ -874,6 +896,15 @@
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1;
+      createFinish();
+    }
+
+    function createFinish() {
+      finish?.dispose();
+      finish = null;
+      if (window.StageFinish && finishParam !== 'off') {
+        try { finish = window.StageFinish.create(THREE, renderer); } catch (err) { console.warn('StageFinish unavailable:', err); }
+      }
     }
 
     function onContextLost(event) {
@@ -890,6 +921,7 @@
       height = 0;
       pixelRatio = 0;
       scenes.spatial?.contextRestored?.();
+      createFinish();
       appliedSpatialQuality = null;
       lastSignature = '';
       if (activeSlot) schedule();
@@ -994,9 +1026,10 @@
           view: renderedEngine,
           frame: lastFrame,
           qualityTier,
+          finish: finishTier,
           pixelRatio,
           p95FrameMs,
-          triangles: renderer?.info?.render?.triangles ?? 0,
+          triangles: lastTriangles,
           buffer: renderer ? [canvas.width, canvas.height] : [0, 0],
           slotCount: slots.length,
           rafActive: Boolean(raf)
@@ -1012,6 +1045,7 @@
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('resize', onResize);
         reduced.removeEventListener('change', onReducedChange);
+        finish?.dispose();
         renderer?.dispose?.();
         hostEl.remove();
       }
