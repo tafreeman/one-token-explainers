@@ -10,6 +10,7 @@ const { failsGate } = require('./console-gate.cjs');
 const {
   verifyLayoutAndAxe,
   verifyPathsAndInteractions,
+  verifyStageBarAndPlayControl,
   verifyOfflineFileMode,
   verifySimpleWarp,
 } = require('./simple-browser.cjs');
@@ -90,6 +91,7 @@ async function main() {
     } else {
       if (runs('layout') || runs('simple')) await verifyLayoutAndAxe(browser, base, shotDir);
       if (runs('paths') || runs('simple')) await verifyPathsAndInteractions(browser, base);
+      if (runs('paths') || runs('simple')) await verifyStageBarAndPlayControl(browser, base);
       if (runs('offline') || runs('simple')) await verifyOfflineFileMode(browser);
       if (runs('observatory') || runs('simple')) await verifyObservatoryFlythroughAndContext(browser, base);
       if (runs('everyday') || runs('simple')) await verifyEverydayTour(browser, base);

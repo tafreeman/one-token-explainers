@@ -194,6 +194,12 @@ html.rm .stage-focus { transition-duration: 0s; }
   .fig-head:has(.begin:not([hidden])) .fig-title { display: none; }
   .fig-head .begin { flex: 1 0 100%; justify-content: center; margin: 2px 0 0; height: 40px; font-size: 14.5px; }
 }
+/* Narrow two-column layouts: the header row cannot hold the chapter and the button, so the only play control
+   takes its own row instead of being clipped. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  .fig-head:has(.begin:not([hidden])) { flex-wrap: wrap; row-gap: 10px; }
+  .fig-head .begin { flex: 1 0 100%; justify-content: center; margin: 0; }
+}
 
 @media (min-width: 900px) {
   .path { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); column-gap: clamp(32px, 4vw, 72px); }
@@ -221,11 +227,8 @@ html.rm .stage-focus { transition-duration: 0s; }
 .st.is-here i { border-color: var(--ink); }
 .st b { font: 500 12px/1.35 var(--sans); color: var(--faint); white-space: nowrap; font-stretch: 92%; }
 .st.is-here b { color: var(--ink); font-weight: 650; }
-.track.is-dense .st b { font-family: var(--mono); font-size: 11px; visibility: hidden; }
-.track.is-dense .st.is-here b, .track.is-dense .st.lab b { visibility: visible; }
 @media (max-width: 899px) {
   .track { height: 58px; }
-  .track.is-dense .ride { top: 24px; font-size: 11px; padding: .04em .36em .08em; border-width: 1px; }
   .st b { visibility: hidden; }
   .st.is-here b, .st.lab b { visibility: visible; }
 }
@@ -233,6 +236,40 @@ html.rm .stage-focus { transition-duration: 0s; }
 .ride.is-inference { box-shadow: 0 0 0 2.5px var(--plate), 0 0 0 4.5px var(--attention), 0 3px 8px rgba(30, 78, 200, .28); }
 .ride-baked { position: absolute; top: 24px; transform: translateX(-50%); width: 12px; height: 12px; border-radius: 50%; background: var(--token); border: 2px solid var(--ink); z-index: 1; opacity: 0; transition: opacity .4s var(--ease); pointer-events: none; }
 .track.is-inference .ride-baked { opacity: 1; }
+
+/* Deep: the visible 01–12 stage bar. A scrolling strip that keeps the current stage centred; all twelve in
+   one row once the plate is wide enough. The token's pill marks where it is; a dashed rule marks the freeze. */
+.track.is-stages { height: auto; margin: 0; container-type: inline-size; }
+.stage-bar { position: relative; list-style: none; margin: 0; padding: 0 0 2px; display: flex; gap: 4px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior-x: contain; }
+.stage-bar::-webkit-scrollbar { display: none; }
+.stage-bar li { flex: none; display: flex; scroll-snap-align: center; }
+.stage-bar li.sb-freeze { margin-right: 9px; position: relative; }
+.stage-bar li.sb-freeze::after { content: ''; position: absolute; right: -7px; top: 0; bottom: 2px; border-right: 2px dashed var(--ink); }
+.sb { flex: 1; min-width: 0; min-height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px 4px; border: 0; border-top: 3px solid var(--line); border-radius: 0; background: none; color: var(--muted); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; transition: color .25s, border-color .3s; }
+.sb[data-realm="training"] { border-top-color: color-mix(in srgb, var(--fault) 30%, var(--line)); }
+.sb[data-realm="inference"] { border-top-color: color-mix(in srgb, var(--attention) 30%, var(--line)); }
+.sb-n { font: 600 12px/1 var(--mono); letter-spacing: .02em; padding: 3px 5px; border-radius: 999px; transition: background-color .3s, color .3s; }
+.sb-l { font: 500 13px/1.2 var(--sans); font-stretch: 92%; }
+.sb:hover { color: var(--ink); }
+.sb:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.sb.is-past { color: var(--ink); border-top-color: var(--ink); }
+.sb.is-here { color: var(--ink); border-top-color: var(--token-edge); }
+.sb.is-here .sb-n { background: var(--token); color: var(--ink); box-shadow: inset 0 0 0 1px var(--token-edge); }
+.sb.is-here .sb-l { font-weight: 700; }
+@container (min-width: 600px) {
+  /* Five training stages, a 6 px track for the freeze rule, seven inference stages (track.gate is 4.5). */
+  .stage-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 6px repeat(7, minmax(0, 1fr)); overflow: visible; gap: 4px; }
+  .stage-bar li.sb-freeze { margin-right: 0; }
+  .stage-bar li.sb-freeze::after { right: -8px; }
+  .stage-bar li.sb-freeze + li { grid-column-start: 7; }
+  .sb { flex-direction: column; align-items: flex-start; gap: 4px; min-height: 52px; padding: 6px 2px 2px; white-space: normal; }
+  .sb-n { margin-left: -5px; }
+  .sb-l { font-size: 12px; max-width: 100%; }
+}
+/* Twelve columns on a laptop plate are ~45 px: condense the names rather than break a word. */
+@container (min-width: 600px) and (max-width: 759px) {
+  .sb-l { font-stretch: 78%; letter-spacing: -.005em; }
+}
 
 /* Reading column: transcript + optional expandable Deep math/specs. */
 .text { padding: 24px 0 60svh; max-width: 34rem; }
@@ -670,7 +707,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     });
     return {
       key: 'deep', name: 'Deep', token, stops, total: man.totalDuration, next: null,
-      track: { stations: STAGES.map((_, i) => String(i + 1)), gate: 4.5, token, dense: true }
+      track: { stations: STAGES.map((_, i) => String(i + 1)), gate: 4.5, token, stages: true }
     };
   }
 
@@ -1026,10 +1063,48 @@ html.rm .stage-focus { transition-duration: 0s; }
 
   const trackX = (track, pos) => 2 + ((pos + 1) / (track.stations.length + 1)) * 96;
 
-  function renderTrack(path) {
+  // Short stage names come from the Deep manifest (stops-manifest.js); the sentence is the fallback.
+  const stageName = (i) => {
+    const m = window.ReaderManifest;
+    return (m && m.stages && m.stages[i] && m.stages[i].name) || STAGES[i];
+  };
+
+  function renderStageBar(path) {
     const t = path.track;
     trackEl.replaceChildren();
-    trackEl.className = 'track' + (t.dense ? ' is-dense' : '');
+    trackEl.className = 'track is-stages';
+    const bar = el('ol', 'stage-bar');
+    STAGES.forEach((sentence, i) => {
+      const firstStop = path.stops.findIndex(s => Math.round(s.pos) === i);
+      const item = el('li', i === Math.floor(t.gate) ? 'sb-freeze' : null);
+      const b = el('button', 'sb');
+      b.type = 'button';
+      b.dataset.station = String(i);
+      b.dataset.realm = i < t.gate ? 'training' : 'inference';
+      const n = String(i + 1).padStart(2, '0');
+      b.title = sentence;
+      // The visible "01 Corpus" leads the accessible name; the stage's sentence follows for screen readers.
+      b.append(el('span', 'sb-n', n), ' ', el('span', 'sb-l', stageName(i)), el('span', 'visually-hidden', `, stage ${i + 1} of 12: ${sentence}`));
+      b.addEventListener('click', () => { if (firstStop >= 0) go(firstStop, { manual: true }); });
+      item.append(b);
+      bar.append(item);
+    });
+    trackEl.append(bar);
+  }
+
+  // On a narrow plate the bar scrolls; keep the current stage centred without moving the page.
+  function centreStage(item) {
+    const bar = item && item.parentNode && item.parentNode.parentNode;
+    if (!bar || !(bar.scrollWidth > bar.clientWidth + 1) || typeof bar.scrollTo !== 'function') return;
+    const left = item.parentNode.offsetLeft - (bar.clientWidth - item.parentNode.offsetWidth) / 2;
+    bar.scrollTo({ left: Math.max(0, left), behavior: isReduced() ? 'auto' : 'smooth' });
+  }
+
+  function renderTrack(path) {
+    if (path.track.stages) return renderStageBar(path);
+    const t = path.track;
+    trackEl.replaceChildren();
+    trackEl.className = 'track';
     trackEl.append(el('span', 'track-rail'), el('span', 'track-done'));
     const gate = el('span', 'track-gate'); gate.style.left = trackX(t, t.gate) + '%'; gate.append(el('span', null, 'weights freeze'));
     trackEl.append(el('span', 'track-half l', 'Training'), el('span', 'track-half r', 'Inference'), gate);
@@ -1275,13 +1350,17 @@ html.rm .stage-focus { transition-duration: 0s; }
     trackEl.classList.toggle('is-inference', realm === 'inference');
     const rideEl = $('ride');
     if (rideEl) rideEl.classList.toggle('is-inference', realm === 'inference');
-    trackEl.querySelectorAll('.st').forEach((st, k) => {
-      const here = Math.abs(k - s.pos) < .01;
-      st.classList.toggle('is-past', k < s.pos);
-      st.classList.toggle('is-here', here);
-      if (here) st.setAttribute('aria-current', 'step');
-      else st.removeAttribute('aria-current');
-    });
+    let hereEl = null;
+    for (const sel of ['.st', '.sb']) {
+      trackEl.querySelectorAll(sel).forEach((st, k) => {
+        const here = Math.abs(k - s.pos) < .01;
+        st.classList.toggle('is-past', k < s.pos);
+        st.classList.toggle('is-here', here);
+        if (here) { st.setAttribute('aria-current', 'step'); hereEl = st; }
+        else st.removeAttribute('aria-current');
+      });
+    }
+    if (path.track.stages) centreStage(hereEl);
     applyFigure(s);
   }
 
@@ -1305,6 +1384,13 @@ html.rm .stage-focus { transition-duration: 0s; }
     paused: false, finished: false,
     timer: 0, silentGen: -1, silentStart: null, silentOffset: 0
   };
+
+  // One play control at a time: while the browser blocks autoplay, "Start narration" is the only one, and
+  // the bar's Pause/Resume returns once narration is playing.
+  function showBegin(on) {
+    $('begin').hidden = !on;
+    $('pauseBtn').hidden = Boolean(on);
+  }
 
   function syncPauseBtn() {
     $('pauseBtn').setAttribute('aria-pressed', String(state.paused));
@@ -1334,11 +1420,11 @@ html.rm .stage-focus { transition-duration: 0s; }
         const pr = audio.play();
         if (pr) pr.then(() => {
           if (gen !== state.gen || state.paused || !state.path) return;
-          $('begin').hidden = true;
+          showBegin(false);
           kickFrame();
         }).catch(err => {
           if (gen !== state.gen || state.paused || !state.path) return;
-          if (err && err.name === 'NotAllowedError') { $('begin').hidden = false; cancelFigRaf(); }
+          if (err && err.name === 'NotAllowedError') { showBegin(true); cancelFigRaf(); }
         });
       }
       kickFrame();
@@ -1368,11 +1454,11 @@ html.rm .stage-focus { transition-duration: 0s; }
     const p = audio.play();
     if (p) p.then(() => {
       if (gen !== state.gen) return;
-      $('begin').hidden = true;
+      showBegin(false);
       kickFrame();
     }).catch(err => {
       if (gen !== state.gen) return;
-      if (err && err.name === 'NotAllowedError') { $('begin').hidden = false; cancelFigRaf(); }
+      if (err && err.name === 'NotAllowedError') { showBegin(true); cancelFigRaf(); }
       else runWithoutAudio(s, gen, 0);
     });
   }
@@ -1424,7 +1510,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     fig.stop = null; fig.mob3d = false;
     slot3d.hidden = true;
     hide3d();
-    $('begin').hidden = true;
+    showBegin(false);
     $('mobFlip').hidden = true;
   }
 
@@ -1438,7 +1524,8 @@ html.rm .stage-focus { transition-duration: 0s; }
   }
   $('pauseBtn').addEventListener('click', () => setPaused(!state.paused));
   $('mute').addEventListener('click', () => setMuted(!state.muted));
-  $('begin').addEventListener('click', () => {
+  $('begin').addEventListener('click', () => startNarration());
+  function startNarration() {
     if (!state.path) return;
     state.paused = false;
     syncPauseBtn();
@@ -1446,10 +1533,10 @@ html.rm .stage-focus { transition-duration: 0s; }
     const pr = audio.play();
     if (pr) pr.then(() => {
       if (gen !== state.gen || state.paused || !state.path) return;
-      $('begin').hidden = true;
+      showBegin(false);
       kickFrame();
     }).catch(() => {});
-  });
+  }
 
   /* ---------- Scroll & Keyboard Navigation ---------- */
 
@@ -1463,7 +1550,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     const onInteractive = Boolean(e.target.closest('button,a,summary,input,textarea,select,[contenteditable]'));
     if (NAV_KEYS.has(e.key) && !onInteractive) { userAt = performance.now(); return; }
     if (onInteractive) return;
-    if (e.key === ' ') { e.preventDefault(); setPaused(!state.paused); }
+    if (e.key === ' ') { e.preventDefault(); if (!$('begin').hidden) startNarration(); else setPaused(!state.paused); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); go(clamp(state.i + 1, 0, state.path.stops.length - 1), { manual: true }); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); go(clamp(state.i - 1, 0, state.path.stops.length - 1), { manual: true }); }
     else if (e.key === 'm' || e.key === 'M') { setMuted(!state.muted); }

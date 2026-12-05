@@ -652,6 +652,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       OneTokenSpec: TokenSpec,
       DeepDetails: require('../shared/engine/deep-details.js'),
       OneTokenNarration: { quick: MANIFESTS.quick, story: MANIFESTS.story, deep: MANIFESTS.deep },
+      ReaderManifest: StopsManifest, // in the browser the Deep bundle loads stops-manifest.js before the path renders
       SpineStagePool: {
         create(opts) {
           return {
@@ -805,6 +806,13 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     assert.equal(vmEnv.api.route, 'deep');
     vmEnv.flushRaf();
     assert.equal(vmEnv.api.rafActive, true, 'active visible deep path drives RAF');
+    // Deep's track is the visible 01–12 stage bar, and the current stage carries aria-current="step".
+    const stageBtns = vmEnv.byId.get('track').querySelectorAll('.sb');
+    const part = (b, cls) => b.children.find((c) => c.classList && c.classList.contains(cls)).textContent;
+    assert.deepEqual(stageBtns.map((b) => part(b, 'sb-n')), Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')));
+    assert.deepEqual(stageBtns.map((b) => part(b, 'sb-l')), StopsManifest.stages.map((st) => st.name), 'stage names come from the Deep manifest');
+    stageBtns[7].click();
+    assert.deepEqual(stageBtns.map((b) => b.getAttribute('aria-current')), stageBtns.map((_, k) => (k === 7 ? 'step' : null)), 'clicking stage 08 makes it the one current stage');
 
     // Pause -> drain single static paint frame -> RAF must halt.
     vmEnv.api.setPaused(true);
@@ -854,6 +862,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     vmEnv.navigate('#deep');
     await new Promise((r) => setImmediate(r));
     assert.equal(vmEnv.byId.get('begin').hidden, false, 'NotAllowedError unhides Start narration button');
+    assert.equal(vmEnv.byId.get('pauseBtn').hidden, true, 'Start narration is the only play control while autoplay is blocked');
     assert.equal(vmEnv.api.rafActive, false, 'autoplayBlocked must cancel RAF');
 
     // 3. Generation Guard: stale play() rejection AND stale silent-fallback timer from an earlier stop
@@ -879,6 +888,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     await new Promise((r) => setImmediate(r));
     assert.equal(vmEnv.api.stopIndex, 5, 'stale play rejection must not alter stop index');
     assert.equal(vmEnv.byId.get('begin').hidden, true, 'stale NotAllowedError must not unhide begin button');
+    assert.equal(vmEnv.byId.get('pauseBtn').hidden, false, 'Pause returns once Start narration is gone');
 
     // Even if time advances well past stop 0's duration, no stale silent timer advances stop 5.
     vmEnv.fireAllTimers(60_000);

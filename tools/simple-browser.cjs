@@ -72,6 +72,63 @@ async function verifyLayoutAndAxe(browser, base, artifacts) {
   }
 }
 
+// Phone: Deep's stage bar scrolls so the current stage stays in view, and while autoplay is blocked
+// "Start narration" is the only play control (the bar's Pause/Resume returns once narration plays).
+async function verifyStageBarAndPlayControl(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    const errors = await attachErrorGate(page);
+    await blockGoogleFonts(page);
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = function play() {
+        return window.__allowPlay ? Promise.resolve() : Promise.reject(new DOMException('autoplay blocked (test)', 'NotAllowedError'));
+      };
+    });
+    await page.goto(base + '?rm=1&at=27#deep', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready && window.__oneToken.route === 'deep');
+    await page.waitForFunction(() => !document.getElementById('begin').hidden);
+    const controls = async () => page.locator('#begin:visible, #pauseBtn:visible').evaluateAll((ns) => ns.map((n) => n.id));
+    assert.deepEqual(await controls(), ['begin'], 'autoplay blocked: Start narration is the only play control');
+
+    const m = await page.locator('.stage-bar').evaluate((bar) => {
+      const cur = bar.querySelectorAll('.sb[aria-current="step"]'), b = bar.getBoundingClientRect();
+      const r = cur[0] && cur[0].getBoundingClientRect();
+      return { count: cur.length, inView: Boolean(r) && r.left >= b.left - 1 && r.right <= b.right + 1, scrolls: bar.scrollWidth > bar.clientWidth,
+        h: r ? r.height : 0, px: Math.min(...[...bar.querySelectorAll('.sb-n, .sb-l')].map((n) => parseFloat(getComputedStyle(n).fontSize))) };
+    });
+    assert.ok(m.count === 1 && m.inView && m.scrolls && m.h >= 36 && m.px >= 12, `phone stage bar ${JSON.stringify(m)}`);
+
+    // Narrow two-column layout: the sole play control takes its own row rather than being clipped.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const fit = await page.evaluate(() => { const b = document.getElementById('begin').getBoundingClientRect(), p = document.querySelector('#figure .fig-plate').getBoundingClientRect();
+      return b.width > 0 && b.left >= p.left - 1 && b.right <= p.right + 1; });
+    assert.equal(fit, true, '1024 px: Start narration sits inside the figure plate');
+    assert.deepEqual(await controls(), ['begin']);
+
+    // Laptop: all twelve stages in one row, and no name breaks inside a word (a break after a hyphen is fine).
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const lap = await page.locator('.stage-bar').evaluate((bar) => {
+      const labs = [...bar.querySelectorAll('.sb-l')];
+      const broken = labs.filter((lab) => { const t = lab.firstChild; let at = 0;
+        return t.textContent.split(/(?<=[ -])/).some((w) => { const r = document.createRange(); r.setStart(t, at); r.setEnd(t, at + w.trimEnd().length); at += w.length; return r.getClientRects().length > 1; })
+          || lab.scrollWidth > lab.clientWidth + 1; }).map((lab) => lab.textContent);
+      return { rows: new Set([...bar.querySelectorAll('.sb')].map((b) => Math.round(b.getBoundingClientRect().top))).size, broken };
+    });
+    assert.deepEqual(lap, { rows: 1, broken: [] }, `1280 px stage bar ${JSON.stringify(lap)}`);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.evaluate(() => { window.__allowPlay = true; });
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => document.getElementById('begin').hidden);
+    assert.deepEqual(await controls(), ['pauseBtn'], 'narration playing: Pause is the only play control');
+    assert.equal(await page.locator('#pauseLbl').textContent(), 'Pause');
+    assert.deepEqual(errors, [], `Stage bar / play control console errors: ${errors.join('; ')}`);
+    console.log('Deep stage bar (phone) and single play control passed');
+  } finally {
+    await page.close();
+  }
+}
+
 async function verifyPathsAndInteractions(browser, base) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   try {
@@ -151,8 +208,18 @@ async function verifyPathsAndInteractions(browser, base) {
     await page.locator('#end .btn').click();
     await page.waitForFunction(() => window.__oneToken.route === 'deep');
     assert.equal(await page.evaluate(() => window.__oneToken.token.word), 'Paris');
-    assert.equal(await page.locator('#ride').textContent(), 'Paris');
     await chipOn('Deep start');
+    // Deep shows the visible 01–12 stage bar: twelve numbered, named stages in one row, one current, click to jump.
+    const deepBar = await page.locator('.track.is-stages .sb').evaluateAll((bs) => bs.map((b) => ({
+      n: b.querySelector('.sb-n').textContent, name: b.querySelector('.sb-l').textContent, top: Math.round(b.getBoundingClientRect().top),
+      px: Math.min(...[...b.children].map((c) => parseFloat(getComputedStyle(c).fontSize))), w: b.getBoundingClientRect().width })));
+    assert.deepEqual(deepBar.map((b) => b.n), Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')));
+    assert.ok(deepBar.every((b) => b.name.length > 1 && b.px >= 11 && b.w > 0), `Deep stage bar items ${JSON.stringify(deepBar)}`);
+    assert.equal(new Set(deepBar.map((b) => b.top)).size, 1, 'all twelve stages sit in one row on desktop');
+    await page.locator('.track button.sb[data-station="6"]').click();
+    await page.waitForFunction(() => { const c = document.querySelectorAll('.sb[aria-current="step"]'); return c.length === 1 && c[0].dataset.station === '6'; });
+    assert.equal(await page.locator('#figRealm').getAttribute('data-realm'), 'inference');
+    assert.equal(await page.locator('.sb.is-past').count(), 6, 'stages before the current one read as done');
     await focusOn('Deep start', false);
     assert.ok(await page.locator('details.deep-more').count() >= 25, 'Deep has expandable Math/Specs disclosures');
 
@@ -292,6 +359,7 @@ async function verifySimpleWarp(browser, base, budgetMs = 160, trials = 5) {
 module.exports = {
   verifyLayoutAndAxe,
   verifyPathsAndInteractions,
+  verifyStageBarAndPlayControl,
   verifyOfflineFileMode,
   verifySimpleWarp,
 };
