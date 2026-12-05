@@ -120,6 +120,21 @@ for (const page of ['index.html', 'everyday/index.html']) {
   check(`${page} loads stage-finish.js before the stage pool`, finishAt >= 0 && finishAt < poolAt, `finish at ${finishAt}, pool at ${poolAt}`);
 }
 // Narration that states spec facts still matches its recording; a non-empty list is the re-record queue.
+// Landing reference card and figure chips: the card's counts are the spec's, its chip key uses the
+// provenance kinds' own labels, and the provenance table loads after the spec it renders with.
+const landing = read('index.html');
+const cardFacts = [...landing.matchAll(/<span data-spec="([^"]+)">([^<]*)<\/span>/g)];
+const cardDrift = cardFacts.filter(([, tpl, text]) => modelSpec.render(tpl) !== text);
+check('landing reference card states the spec facts it renders', cardFacts.length >= 7 && cardDrift.length === 0,
+  cardDrift.map(([, tpl, text]) => `${tpl} shows "${text}", spec says "${modelSpec.render(tpl)}"`).join('; '));
+const provenance = createRequire(import.meta.url)('../shared/figure-provenance.js');
+const chipKey = [...landing.matchAll(/<span class="prov" data-kind="(\w+)"><i[^>]*><\/i>([^<]+)<\/span>/g)];
+check('landing chip key names all three provenance kinds with their labels',
+  chipKey.length === 3 && chipKey.every(([, kind, word]) => provenance.KINDS[kind]?.label === word.trim()),
+  chipKey.map(([, kind, word]) => `${kind}="${word}"`).join(', '));
+const landingOrder = loadOrder(landing);
+check('index.html loads figure-provenance.js after model-spec.js',
+  landingOrder.indexOf('./shared/model-spec.js') >= 0 && landingOrder.indexOf('./shared/model-spec.js') < landingOrder.indexOf('./shared/figure-provenance.js'));
 const staleNarration = staleClips();
 check('narration clips stating spec facts match the recordings', staleNarration.length === 0,
   staleNarration.map((s) => `${s.clip} needs "${s.expected.join('" and "')}"`).join('; '));

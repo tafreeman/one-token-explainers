@@ -30,7 +30,7 @@ const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a.toFixed(3)}
 const lumOf = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
 const cr = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 function E(tag, attrs, parent) { const n = document.createElementNS(NS, tag); if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
-function T(parent, x, y, str, cls, extra) { const ex = Object.assign({}, extra || {}); const fs = ex['font-size']; delete ex['font-size']; const n = E('text', Object.assign({ x, y, class: cls || '' }, ex), parent); if (fs) n.style.fontSize = fs + 'px'; n.textContent = str; return n; }
+function T(parent, x, y, str, cls, extra) { const ex = Object.assign({}, extra || {}); const fs = ex['font-size']; delete ex['font-size']; const n = E('text', Object.assign({ x, y, class: cls || '' }, ex), parent); if (fs) n.style.fontSize = `max(${fs}px, calc(var(--mn, 11) * var(--fsl, var(--fs, 0)) * 1px))`; n.textContent = str; return n; }
 function grad(svg, id, x1, y1, x2, y2, c1, c2) { let d = svg.querySelector('defs'); if (!d) d = E('defs', null, svg); const g = E('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1, y1, x2, y2 }, d); E('stop', { offset: 0, 'stop-color': c1 }, g); E('stop', { offset: 1, 'stop-color': c2 }, g); return `url(#${id})`; }
 const op = (n, v) => { n.style.opacity = v < 0.002 ? 0 : v > 0.998 ? 1 : v.toFixed(3); };
 const tr = (n, s) => n.setAttribute('transform', s);
@@ -137,18 +137,18 @@ function buildS1(svg) {
   for (let i = 0; i < 12; i++) { const s = i % 4; fr.push({ n: E('rect', { width: 22, height: 10, rx: 5, fill: i % 3 === 0 ? 'url(#gAccF)' : '#C9D3EA' }, r), s, j: ((i * 7) % 5 - 2) * 6, dup: i === 3 || i === 8 }); }
   SX.forEach((x, i) => { E('rect', { x, y: 36, width: 84, height: 36, rx: 18, class: 'chip' }, r); T(r, x + 42, 59, NAMES[i], 'lab', { 'text-anchor': 'middle' }); });
   E('rect', { x: 126, y: 150, width: 228, height: 34, rx: 17, fill: '#F6F7FA', stroke: '#D5DAE2' }, r);
-  const words = [['dedupe', 178], ['filter', 240], ['mix', 296]].map(([w, x]) => T(r, x, 172, w, 'mono', { 'text-anchor': 'middle' }));
+  const words = [['dedupe', 160], ['filter', 236], ['mix', 306]].map(([w, x]) => T(r, x, 172, w, 'mono', { 'text-anchor': 'middle' }));
   const corpus = T(r, 36, 236, '33T-token corpus', 'mono-i');
   const W = [64, 72, 72, 58], LB = ['The', 'cat', 'sat', 'on'];
   const chips = W.map((w, i) => { const g = E('g', null, r); const bgR = E('rect', { x: 0, y: 262, width: w, height: 36, rx: 18, fill: i === 2 ? 'none' : '#EEF1F7', stroke: 'none' }, g); let t = null, dot = null;
     if (i !== 2) { t = T(g, w / 2, 286, '', 'disp', { 'text-anchor': 'middle', 'font-size': 20 }); if (i > 0) { dot = E('tspan', { fill: '#2b5b84', 'font-size': 12 }, t); dot.textContent = '␣'; } const ts = E('tspan', null, t); ts.textContent = LB[i]; }
     return { g, bgR, t, dot, w }; });
   const bpe = E('g', null, r);
-  T(bpe, 36, 348, 'Architecting', 'disp', { 'font-size': 17 }); E('path', { d: 'M150 343 H178', class: 'ln strong', 'marker-end': 'url(#mD)' }, bpe);
-  E('rect', { x: 186, y: 328, width: 92, height: 28, rx: 14, fill: '#EEF1F7' }, bpe); T(bpe, 232, 347, 'Architect', 'mono-i', { 'text-anchor': 'middle' });
-  E('rect', { x: 284, y: 328, width: 44, height: 28, rx: 14, fill: '#EEF1F7' }, bpe); T(bpe, 306, 347, 'ing', 'mono-i', { 'text-anchor': 'middle' });
-  T(bpe, 232, 374, '4182', 'mono', { 'text-anchor': 'middle' }); T(bpe, 306, 374, '287', 'mono', { 'text-anchor': 'middle' }); T(bpe, 340, 374, 'illustrative IDs', 'tiny');
-  const vocab = T(r, 444, 236, '129,280-token vocabulary', 'mono-i', { 'text-anchor': 'end' });
+  T(bpe, 36, 348, 'Architecting', 'disp', { 'font-size': 17 }); E('path', { d: 'M150 343 H174', class: 'ln strong', 'marker-end': 'url(#mD)' }, bpe);
+  E('rect', { x: 180, y: 328, width: 104, height: 28, rx: 14, fill: '#EEF1F7' }, bpe); T(bpe, 232, 347, 'Architect', 'mono-i', { 'text-anchor': 'middle' });
+  E('rect', { x: 290, y: 328, width: 48, height: 28, rx: 14, fill: '#EEF1F7' }, bpe); T(bpe, 314, 347, 'ing', 'mono-i', { 'text-anchor': 'middle' });
+  T(bpe, 232, 374, '4182', 'mono', { 'text-anchor': 'middle' }); T(bpe, 314, 374, '287', 'mono', { 'text-anchor': 'middle' }); T(bpe, 274, 395, 'illustrative IDs', 'tiny', { 'text-anchor': 'middle' });
+  const vocab = T(r, 444, 216, '129,280-token vocabulary', 'mono-i', { 'text-anchor': 'end' });
   const a = anchorRect(r, 72, 36, 1);
   const bez = (s, t) => { const x = SX[s] + 42; return [Math.pow(1 - t, 3) * x + 3 * Math.pow(1 - t, 2) * t * x + 3 * (1 - t) * t * t * 240 + t * t * t * 240, Math.pow(1 - t, 3) * 54 + 3 * Math.pow(1 - t, 2) * t * 114 + 3 * (1 - t) * t * t * 106 + t * t * t * 167]; };
   return { anchor: a, render(p) {
@@ -177,26 +177,26 @@ function buildS2(svg) {
   for (let i = 0; i < 7; i++) E('line', { x1: P2.COLX(i), y1: 40, x2: P2.COLX(i), y2: 306, class: 'ln faint' }, r);
   P2.PLANES.forEach((y) => { E('path', { d: `M24 ${y + 6} L40 ${y - 6} L262 ${y - 6} L246 ${y + 6} Z`, class: 'ln', fill: 'rgba(255,255,255,.02)' }, r); });
   T(r, 24, 24, 'LM head → loss', 'tiny'); T(r, 24, 324, 'embedding', 'tiny');
-  T(r, 268, 64, 'L61', 'tiny'); T(r, 268, 304, 'L1', 'tiny');
+  T(r, 262, 52, 'L61', 'tiny', { 'text-anchor': 'end' }); T(r, 262, 295, 'L1', 'tiny', { 'text-anchor': 'end' });
   const cu = grad(svg, 'cu-s2', 24, 0, 262, 0, '#E5672F', '#F2A65A');
   const wave = E('g', null, r); const wl = E('rect', { x: 24, y: 0, width: 238, height: 2, rx: 1, fill: cu }, wave);
   const wg = E('rect', { x: 24, y: 0, width: 238, height: 16, fill: cu, opacity: 0.1 }, wave);
-  const lf = T(r, 250, 120, 'forward ↑', 'tiny', { 'text-anchor': 'end', fill: '#9fc4d7' }); lf.style.fill = '#9fc4d7';
-  const lg = T(r, 250, 136, 'gradients ↓', 'tiny', { 'text-anchor': 'end' }); lg.style.fill = '#F2A65A';
+  const lf = T(r, 250, 112, 'forward ↑', 'tiny', { 'text-anchor': 'end', fill: '#9fc4d7' }); lf.style.fill = '#9fc4d7';
+  const lg = T(r, 250, 138, 'gradients ↓', 'tiny', { 'text-anchor': 'end' }); lg.style.fill = '#F2A65A';
   E('line', { x1: 280, y1: 34, x2: 280, y2: 306, class: 'ln faint' }, r);
   const A = E('g', null, r);
   T(A, 292, 52, '“The cat” → next?', 'mono-i');
   const TOK = ['sat', 'is', 'was', 'ran'], FR = [0.45, 0.35, 0.2];
   const bars = TOK.map((t, i) => { const y = 70 + i * 26; { const tx = T(A, 292, y + 10, '', 'mono'); const sp = E('tspan', { 'font-size': 9, fill: '#9fc4d7' }, tx); sp.textContent = '␣'; const ts = E('tspan', null, tx); ts.textContent = t; } E('rect', { x: 336, y, width: 116, height: 12, rx: 6, fill: 'rgba(255,255,255,.06)' }, A); return E('rect', { x: 336, y, width: 4, height: 12, rx: 6, fill: i === 0 ? 'url(#gAccF)' : 'rgba(255,255,255,.28)' }, A); });
-  const readout = T(A, 292, 190, '', 'mono');
+  const readout = T(A, 292, 184, '', 'mono'); const rd1 = E('tspan', { x: 292 }, readout); rd1.textContent = 'loss = −log p(sat)'; const rd2 = E('tspan', { x: 292, dy: '1.25em' }, readout);
   const B = E('g', null, r); T(B, 292, 52, 'accelerator racks', 'lab');
   const cells = []; for (let i = 0; i < 128; i++) cells.push(E('rect', { x: 292 + (i % 16) * 10.4, y: 66 + Math.floor(i / 16) * 10.4, width: 8, height: 8, rx: 1.5, fill: 'rgba(255,255,255,.1)' }, B));
   const lit = []; for (let i = 0; i < 128; i++) lit.push(E('rect', { x: 292 + (i % 16) * 10.4, y: 66 + Math.floor(i / 16) * 10.4, width: 8, height: 8, rx: 1.5, fill: 'url(#gAccF)', opacity: 0 }, B));
-  T(B, 292, 168, 'illustrative cluster', 'tiny'); T(B, 292, 184, 'Muon + AdamW', 'tiny'); T(B, 292, 198, 'FP8 train · FP4 QAT', 'tiny');
+  T(B, 292, 166, 'illustrative cluster', 'tiny'); T(B, 292, 188, 'Muon + AdamW', 'tiny'); T(B, 292, 210, 'FP8 train · FP4 QAT', 'tiny');
   const C = E('g', null, r); T(C, 292, 52, 'context window', 'lab');
-  const ctx = [[10, '4K'], [28, '16K'], [64, '64K'], [128, '1M · bars not to scale']].map(([k, l], i) => { const y = 76 + i * 28; T(C, 292, y - 6, l, 'mono'); E('rect', { x: 292, y, width: 160, height: 10, rx: 5, fill: 'rgba(255,255,255,.06)' }, C); return { r: E('rect', { x: 292, y, width: 0.1, height: 10, rx: 5, fill: 'url(#gAccF)' }, C), w: 160 * k / 128 }; });
-  T(C, 292, 196, 'sparse attention from 64K', 'tiny');
-  E('path', { d: 'M292 216 V300 H458', class: 'ln' }, r); T(r, 458, 226, 'loss · illustrative', 'tiny', { 'text-anchor': 'end' });
+  const ctx = [[10, '4K'], [28, '16K'], [64, '64K'], [128, '1M · bars not to scale']].map(([k, l], i) => { const y = 76 + i * 28; T(C, 458, y - 6, l, 'mono', { 'text-anchor': 'end' }); E('rect', { x: 292, y, width: 160, height: 10, rx: 5, fill: 'rgba(255,255,255,.06)' }, C); return { r: E('rect', { x: 292, y, width: 0.1, height: 10, rx: 5, fill: 'url(#gAccF)' }, C), w: 160 * k / 128 }; });
+  { const sa = T(C, 458, 185, '', 'tiny', { 'text-anchor': 'end' }); const s1 = E('tspan', { x: 458 }, sa); s1.textContent = 'sparse attention'; const s2 = E('tspan', { x: 458, dy: '1.1em' }, sa); s2.textContent = 'from 64K'; }
+  E('path', { d: 'M292 216 V300 H458', class: 'ln' }, r); T(r, 458, 322, 'loss · illustrative', 'tiny', { 'text-anchor': 'end' });
   let d = ''; for (let k = 0; k <= 48; k++) { const u = k / 48; d += (k ? ' L' : 'M') + (292 + 166 * u).toFixed(1) + ' ' + (292 - 66 * Math.exp(-3.2 * u) - 3 * Math.sin(u * 37) * Math.exp(-2.2 * u)).toFixed(1); }
   const loss = E('path', { d, class: 'acc', stroke: 'url(#gAccF)', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, r);
   const PILLS = [['33T tokens', 24, 124], ['Muon + AdamW', 158, 116], ['FP4 + FP8', 284, 112]];
@@ -205,7 +205,7 @@ function buildS2(svg) {
   return { anchor: a, timeAnim: true, render(p, time) {
     const ps = lerp(0.03, 0.58, seg(p, 0.27, 0.46));
     bars.forEach((b, i) => { const v = i === 0 ? ps : (1 - ps) * FR[i - 1]; b.setAttribute('width', Math.max(4, 116 * v).toFixed(1)); });
-    readout.textContent = `loss = −log p(sat) = ${(-Math.log(ps)).toFixed(2)}`;
+    rd2.textContent = `= ${(-Math.log(ps)).toFixed(2)}`;
     const oA = 1 - seg(p, 0.5, 0.56), oB = seg(p, 0.5, 0.56) * (1 - seg(p, 0.74, 0.8)), oC = seg(p, 0.74, 0.8);
     op(A, oA); op(B, oB); op(C, oC);
     const g = lin(p, 0.52, 0.66); lit.forEach((c, i) => op(c, clamp(g * 1.3 - i / 128)));
@@ -229,8 +229,8 @@ function buildS3(svg) {
   const acc = grad(svg, 'acc-s3', 140, 0, 300, 0, '#4ea5b8', '#e6bf80');
   const r = E('g', null, svg);
   for (const y of [20, 150, 214, 300]) E('line', { x1: 0, y1: y, x2: 480, y2: y, class: 'ln cons' }, r);
-  E('rect', { x: 300, y: 350, width: 168, height: 38, class: 'ln' }, r); E('line', { x1: 300, y1: 369, x2: 468, y2: 369, class: 'ln faint' }, r);
-  T(r, 308, 364, 'SHEET 3 · POST-TRAINING', 'tiny'); T(r, 308, 383, 'GROUP SIZE ILLUSTRATIVE', 'tiny');
+  E('rect', { x: 190, y: 334, width: 282, height: 58, class: 'ln' }, r); E('line', { x1: 190, y1: 364, x2: 472, y2: 364, class: 'ln faint' }, r);
+  T(r, 464, 355, 'SHEET 3 · POST-TRAINING', 'tiny', { 'text-anchor': 'end' }); T(r, 464, 384, 'GROUP SIZE ILLUSTRATIVE', 'tiny', { 'text-anchor': 'end' });
   const P = [['SFT', 24, 72], ['RL · GRPO', 120, 120], ['OPD · MERGE', 264, 168]];
   const pip = P.map(([s, x, w]) => { const f = E('rect', { x, y: 20, width: w, height: 28, rx: 4, fill: 'url(#gAccF)', opacity: 0 }, r); E('rect', { x, y: 20, width: w, height: 28, rx: 4, class: 'ln' }, r); T(r, x + w / 2, 38, s, 'mono-i', { 'text-anchor': 'middle', 'font-size': 11 }); return f; });
   E('path', { d: 'M96 34 H118', class: 'ln', 'marker-end': 'url(#mW)' }, r); E('path', { d: 'M240 34 H262', class: 'ln', 'marker-end': 'url(#mW)' }, r);
@@ -238,14 +238,14 @@ function buildS3(svg) {
   E('rect', { x: 24, y: 150, width: 120, height: 64, rx: 4, class: 'ln' }, r);
   E('rect',{x:26,y:152,width:41,height:59,fill:'transparent','data-port':''},r);
   tower(r, 30, 156, 30, 52, 'rgba(255,255,255,.9)', 5);
-  T(r, 102, 180, 'POLICY', 'mono-i', { 'text-anchor': 'middle', 'font-size': 12 }); T(r, 102, 196, 'the tower', 'tiny', { 'text-anchor': 'middle' });
-  const upd = T(r, 24, 138, 'GRPO + OPD distill', 'tiny');
-  E('rect', { x: 24, y: 300, width: 120, height: 40, rx: 4, class: 'ln dash' }, r); T(r, 84, 318, 'TEACHERS', 'mono-i', { 'text-anchor': 'middle', 'font-size': 11 }); T(r, 84, 332, 'specialists', 'tiny', { 'text-anchor': 'middle' });
+  T(r, 102, 178, 'POLICY', 'mono-i', { 'text-anchor': 'middle', 'font-size': 12 }); T(r, 102, 202, 'tower', 'tiny', { 'text-anchor': 'middle' });
+  const upd = T(r, 24, 118, '', 'tiny'); { const u1 = E('tspan', { x: 24 }, upd); u1.textContent = 'GRPO + OPD'; const u2 = E('tspan', { x: 24, dy: '1.1em' }, upd); u2.textContent = 'distill'; }
+  E('rect', { x: 12, y: 300, width: 144, height: 52, rx: 4, class: 'ln dash' }, r); T(r, 84, 322, 'TEACHERS', 'mono-i', { 'text-anchor': 'middle', 'font-size': 11 }); T(r, 84, 344, 'specialists', 'tiny', { 'text-anchor': 'middle' });
   const kl = E('path', { d: 'M84 214 V228 L94 234 L74 246 L94 258 L74 270 L94 282 L84 288 V300', class: 'ln', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, r);
-  const klT = E('g', null, r); T(klT, 100, 254, 'reverse KL (OPD)', 'mono-i', { 'font-size': 11 }); T(klT, 100, 268, 'student ← teachers', 'tiny');
+  const klT = E('g', null, r); { const kt = T(klT, 100, 230, '', 'mono-i', { 'font-size': 11 }); [['reverse KL', 'mono-i'], ['(OPD)', 'mono-i'], ['student ←', 'tiny'], ['teachers', 'tiny']].forEach(([w, c], j) => { const ts = E('tspan', { x: 100, class: c }, kt); if (j) ts.setAttribute('dy', '1.15em'); ts.textContent = w; }); }
   const SC = [0, 1, 0, 1, 0, 0, 1, 0]; const mean = SC.reduce((a, b) => a + b, 0) / SC.length; const sd = Math.sqrt(SC.reduce((a, b) => a + (b - mean) * (b - mean), 0) / SC.length) || 1;
   const AY = i => 92 + i * 28;
-  T(r, 326, 84, 'VERIFY', 'mono-i', { 'text-anchor': 'middle', 'font-size': 11 }); T(r, 410, 84, 'group mean', 'tiny', { 'text-anchor': 'middle' });
+  T(r, 292, 84, 'VERIFY', 'mono-i', { 'font-size': 11 }); T(r, 478, 84, 'group mean', 'tiny', { 'text-anchor': 'end' });
   const axis = E('line', { x1: 410, y1: 90, x2: 410, y2: 318, class: 'ln dash' }, r);
   E('line', { x1: 310, y1: 90, x2: 310, y2: 318, class: 'ln faint' }, r);
   E('path', { d: 'M200 92 V316 M196 92 H204 M196 316 H204', class: 'ln faint' }, r);
@@ -255,7 +255,7 @@ function buildS3(svg) {
     const fanA = s ? E('path', { d: `M144 182 C176 182 182 ${y + 10} 210 ${y + 10}`, class: 'acc', stroke: acc, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, opacity: 0 }, r) : null;
     const g = E('g', null, r); const ink = E('rect', { x: 210, y, width: 90, height: 20, rx: 3, fill: '#fff', opacity: 0 }, g);
     E('rect', { x: 210, y, width: 90, height: 20, rx: 3, class: 'ln', 'stroke-dasharray': '4 3' }, g); const lab = T(g, 220, y + 14, 'attempt ' + (i + 1), 'tiny nh');
-    const sc = T(r, 326, y + 14, String(s), 'mono-i', { 'text-anchor': 'middle' });
+    const sc = T(r, 338, y + 14, String(s), 'mono-i', { 'text-anchor': 'middle' });
     const adv = (s - mean) / sd; const len = Math.abs(adv) * 34;
     const bar = E('rect', { x: adv >= 0 ? 410 : 410 - len, y: y + 4, width: len, height: 12, rx: 2, fill: s ? 'url(#gAccF)' : 'rgba(255,255,255,.38)' }, r);
     return { fan, fanA, g, ink, lab, sc, bar, adv, len, s };
@@ -314,9 +314,9 @@ function buildS4(svg) {
   L('M110 370 V240 H410 V220');
   const plates = []; const plate = y => { R(160, y, 280, 10, 'ln', 2); L(`M110 ${y + 5} H160`, 'ln faint'); plates.push(y); };
   for (let k = 0; k < 6; k++) plate(254 + k * 16);
-  X(96, 300, 'layers i+1…61', 'w-tiny', 'end');
+  X(104, 300, 'layers i+1…61', 'w-tiny', 'end');
   R(140, 370, 320, 730, 'ln dash', 8); X(152, 394, 'LAYER i · ONE DECODER BLOCK', 'w-tiny');
-  L('M110 1100 V370'); X(96, 1010, 'mHC 4-stream', 'w-tiny', 'end');
+  L('M110 1100 V370'); X(104, 1010, 'mHC 4-stream', 'w-tiny', 'end');
   L('M110 1080 H300 V1064'); R(200, 1030, 200, 34); X(212, 1052, 'RMSNorm', 'w-sm'); L('M300 1030 V1004');
   R(160, 800, 280, 204); X(172, 824, 'CSA / HCA'); X(428, 824, 'hybrid attn', 'w-tiny', 'end');
   R(222, 858, 104, 104, 'ln faint', 2); R(216, 852, 104, 104, 'ln faint', 2);
@@ -338,8 +338,7 @@ function buildS4(svg) {
   E('circle', { cx: 300, cy: 462, r: 14, class: 'ln' }, base); X(322, 466, 'Σ weighted sum', 'w-tiny');
   L('M300 448 V420 H122'); oplus(110, 410);
   for (let k = 0; k < 6; k++) plate(1132 + k * 16);
-  X(96, 1144, 'layers 4…i−1', 'w-tiny', 'end'); X(96, 1160, 'MoE', 'w-tiny', 'end');
-  X(96, 1206, 'layers 1–3', 'w-tiny', 'end'); X(96, 1222, 'Hash-MoE', 'w-tiny', 'end');
+  [[1138, 'layers 4…i−1', 'MoE'], [1200, 'layers 1–3', 'Hash-MoE']].forEach(([y, l1, l2]) => { const t2 = X(104, y, '', 'w-tiny', 'end'); const a1 = E('tspan', { x: 104 }, t2); a1.textContent = l1; const a2 = E('tspan', { x: 104, dy: '1.15em' }, t2); a2.textContent = l2; });
   L('M110 1240 V1100');
   R(160, 1250, 280, 56); for (let y = 1258; y < 1306; y += 8) L(`M160 ${y} H440`, 'ln faint');
   const embA = E('rect', { x: 161, y: 1274, width: 278, height: 8, fill: 'url(#gAccF)', opacity: 0 }, base);
@@ -349,7 +348,7 @@ function buildS4(svg) {
   const kvG = E('g', null, base); E('path', { d: 'M426 921 H470', class: 'ln', 'marker-end': 'url(#mW)' }, kvG);
   const kvCells = []; for (let i = 0; i < 6; i++) { E('rect', { x: 476, y: 836 + i * 26, width: 84, height: 20, rx: 3, class: 'ln' }, kvG); kvCells.push(E('rect', { x: 478, y: 838 + i * 26, width: 0.1, height: 16, rx: 2, fill: 'url(#gAccF)' }, kvG)); }
   const kvPl = plates.map(y => { E('rect', { x: 452, y, width: 40, height: 10, rx: 2, class: 'ln faint' }, kvG); return E('rect', { x: 453, y: y + 1, width: 0.1, height: 8, rx: 1.5, fill: 'url(#gAccF)' }, kvG); });
-  const kvT = X(476, 826, 'KV cache · c', 'w-tiny');
+  const kvT = X(560, 813, '', 'w-tiny', 'end'); [['KV cache', 813], ['compressed', 827]].forEach(([l, y]) => { const ts = E('tspan', { x: 560, y }, kvT); ts.textContent = l; });
   const TAGS = [[448, 138], [448, 208], [448, 300], [448, 526], [448, 640], [408, 734], [448, 900], [408, 1052], [448, 1176], [448, 1282]];
   const tags = TAGS.map(([x, y]) => { const t = T(TG, x, y, 'Δw', 'w-sm'); t.style.fill = '#F2A65A'; return { t, f: (y - 20) / 1380 }; });
   const ovLoss = T(OV, 96, 58, 'LOSS', 'w-ov', { 'text-anchor': 'end' }), ovSamp = T(OV, 96, 58, 'SAMPLER', 'w-ov', { 'text-anchor': 'end' });
@@ -395,7 +394,7 @@ function buildS4(svg) {
     const cx = clamp(rawCx, maxX - w / 2, minX + w / 2);
     const cy = lerp(A0[2], A1[2], u);
     svg.setAttribute('viewBox', `${(cx - w / 2).toFixed(1)} ${(cy - h / 2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
-    const zoom = self.cw / w; svg.style.setProperty('--sw', (1.25 / zoom).toFixed(3) + 'px');
+    const zoom = self.cw / w; svg.style.setProperty('--sw', (1.25 / zoom).toFixed(3) + 'px'); svg.style.setProperty('--fs', (1 / zoom).toFixed(4));
     const det = clamp((zoom - 0.50) / 0.08); op(DET, det); op(OV, 1 - det); OV.style.fontSize = Math.max(30, 12.5 / zoom).toFixed(1) + 'px';
     const m = clamp(self.m), trainA = 1 - m;
     const q = fwd.at(p); place(a, q.x, q.y);
@@ -425,14 +424,14 @@ function buildS5(svg) {
   const r = E('g', null, svg);
   const d = E('defs', null, svg); const pat = E('pattern', { id: 'dots5', width: 24, height: 24, patternUnits: 'userSpaceOnUse' }, d); E('circle', { cx: 12, cy: 12, r: 1, fill: '#CDD3DF' }, pat);
   E('rect', { x: -480, y: -400, width: 1440, height: 1200, fill: 'url(#dots5)' }, r);
-  const segs = [[108, 80, 134, 80], [220, 80, 246, 80], [332, 80, 358, 80], [402, 100, 402, 268], [358, 290, 332, 290], [246, 290, 220, 290], [134, 290, 110, 290], [66, 270, 66, 102]];
+  const segs = [[111, 80, 133, 80], [223, 80, 245, 80], [335, 80, 357, 80], [402, 100, 402, 268], [357, 290, 335, 290], [245, 290, 223, 290], [133, 290, 113, 290], [66, 270, 66, 102]];
   segs.forEach(([x1, y1, x2, y2]) => E('path', { d: `M${x1} ${y1} L${x2} ${y2}`, class: 'ln strong', 'marker-end': 'url(#mD)' }, r));
-  E('path', { d: 'M332 182 H400', class: 'ln strong', 'marker-end': 'url(#mD)', 'marker-start': 'url(#mD)' }, r); T(r, 366, 172, 'forward ↑', 'tiny', { 'text-anchor': 'middle' });
-  E('path', { d: 'M290 270 C290 240 380 240 380 268', class: 'ln strong', 'marker-end': 'url(#mD)' }, r); T(r, 335, 234, 'next token', 'tiny', { 'text-anchor': 'middle' });
+  E('path', { d: 'M332 182 H400', class: 'ln strong', 'marker-end': 'url(#mD)', 'marker-start': 'url(#mD)' }, r); const fwdLab = T(r, 366, 172, 'forward ↑', 'tiny', { 'text-anchor': 'middle' });
+  E('path', { d: 'M290 270 C290 240 380 240 380 268', class: 'ln strong', 'marker-end': 'url(#mD)' }, r); const nextLab = T(r, 335, 234, 'next token', 'tiny', { 'text-anchor': 'middle' });
   T(r, 402, 50, 'often compute-limited', 'tiny', { 'text-anchor': 'middle' });
   const NODES = [['client', 24, 60], ['gate', 136, 60], ['batch', 248, 60], ['prefill', 360, 60], ['decode', 360, 270], ['sampler', 248, 270], ['guardrail', 136, 270], ['stream', 24, 270]];
   P5.NODES = NODES.map(([, x, y]) => [x - 3, y - 3, x + 87, y + 43]);
-  const nodes = {}; NODES.forEach(([n, x, y]) => { const g = E('g', null, r); E('rect', { x, y, width: 84, height: 40, rx: 10, fill: '#fff', stroke: '#CFD5E1' }, g); const hl = E('rect', { x, y, width: 84, height: 40, rx: 10, fill: 'url(#gAccF)', opacity: 0 }, g); const t = T(g, x + 42, y + 25, n, 'lab', { 'text-anchor': 'middle', 'font-size': 14 }); nodes[n] = { hl, t }; });
+  const nodes = {}; NODES.forEach(([n, x, y]) => { const g = E('g', null, r); E('rect', { x: x - 3, y, width: 90, height: 40, rx: 10, fill: '#fff', stroke: '#CFD5E1' }, g); const hl = E('rect', { x: x - 3, y, width: 90, height: 40, rx: 10, fill: 'url(#gAccF)', opacity: 0 }, g); const t = T(g, x + 42, y + 25, n, 'lab', { 'text-anchor': 'middle', 'font-size': 14 }); nodes[n] = { hl, t }; });
   const mG = E('g', null, r);
   const mShadow = E('rect', { x: 172, y: 156, width: 156, height: 62, rx: 12, fill: 'rgba(18,58,99,.22)', filter: 'url(#fBlur)', opacity: 0 }, mG);
   E('rect', { x: 170, y: 148, width: 160, height: 68, rx: 12, fill: '#fff', stroke: '#123A63' }, mG);
@@ -451,11 +450,11 @@ function buildS5(svg) {
     if (PL[i]) { const t = T(r, px + w / 2, 28, '', 'mono-i', { 'text-anchor': 'middle' }); if (i > 0) { const sp = E('tspan', { fill: '#2b5b84', 'font-size': 10 }, t); sp.textContent = '␣'; } const ts = E('tspan', null, t); ts.textContent = PL[i]; }
     pchips.push({ x: px, w, h }); px += w + 6; });
   T(r, px + 6, 28, 'prompt', 'tiny');
-  T(r, 256, 326, 'KV CACHE · inference only', 'tiny');
-  E('rect', { x: 250, y: 334, width: 218, height: 48, rx: 10, fill: '#F4F6FA', stroke: '#D5DAE5' }, r);
-  const KVL = ['The', 'cat', '', 'on', 'the', 'mat']; const kv = KVL.map((l, i) => { const x = 254 + i * 35; E('rect', { x, y: 346, width: 32, height: 24, rx: 6, fill: '#E6EAF2' }, r); const f = E('rect', { x, y: 346, width: 32, height: 24, rx: 6, fill: 'url(#gAccF)', opacity: 0 }, r); const t = l ? T(r, x + 16, 362, l, 'tiny', { 'text-anchor': 'middle' }) : null; return { f, t }; });
+  T(r, 252, 326, 'KV CACHE · inference only', 'tiny').style.letterSpacing = '0';
+  E('rect', { x: 256, y: 334, width: 218, height: 48, rx: 10, fill: '#F4F6FA', stroke: '#D5DAE5' }, r);
+  const KVL = ['The', 'cat', '', 'on', 'the', 'mat']; const kv = KVL.map((l, i) => { const x = 260 + i * 35; E('rect', { x, y: 346, width: 32, height: 24, rx: 6, fill: '#E6EAF2' }, r); const f = E('rect', { x, y: 346, width: 32, height: 24, rx: 6, fill: 'url(#gAccF)', opacity: 0 }, r); const t = l ? T(r, x + 16, 362, l, 'tiny', { 'text-anchor': 'middle' }) : null; return { f, t }; });
   /* Word conveyor under the stream node. The sentence rolls along the belt as each token arrives: earlier words slide left, the new one drops on at the head and takes the orange highlight. The travelling "sat" token rides its own tile. */
-  const CV = { x: 24, y: 322, w: 212, h: 34, head: 228 }, CGAP = 5;
+  const CV = { x: 24, y: 316, w: 212, h: 34, head: 228 }, CGAP = 5;
   const CW = [34, 42, 50, 36, 42, 42], CL = ['The', 'cat', 'sat', 'on', 'the', 'mat'], CT = [0.56, 0.595, 0.63, 0.665, 0.82, 0.86], SATI = 2;
   const cdefs = svg.querySelector('defs') || E('defs', null, svg);
   E('rect', { x: CV.x + 2, y: CV.y + 2, width: CV.w - 4, height: CV.h - 4, rx: 15 }, E('clipPath', { id: 'clip-conv' }, cdefs));
@@ -469,13 +468,13 @@ function buildS5(svg) {
     const t = T(g, CW[i] / 2, CV.y + 20, '', 'mono-i', { 'text-anchor': 'middle' }); if (i > 0) { const sp = E('tspan', { fill: '#2b5b84', 'font-size': 10 }, t); sp.textContent = '␣'; } const ts = E('tspan', null, t); ts.textContent = l;
     return { g, hot, t, w: CW[i] }; });
   const check = E('path', { d: 'M200 262 l4 4 l9 -9', fill: 'none', stroke: '#2b5b84', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, r);
-  const lefts = [T(r, 24, 370, 'example PD pools · small-batch decode', 'tiny'), T(r, 24, 390, 'TTFT 0.2 s · 180 tok/s (illustrative)', 'tiny')];
+  const lefts = [T(r, 24, 372, 'example PD pools · small-batch decode', 'tiny'), T(r, 24, 396, 'TTFT 0.2 s · 180 tok/s (illustrative)', 'tiny')];
   const a = anchorRect(r, 50, 24, 50 / 72);
   const ptr = makeTrack([[0.42, 0.53, [[155, 24], [470, 24], [470, 392], [340, 392], [340, 358]]]]);
   const ACT = [['client', 'gate'], ['batch'], ['prefill'], ['decode'], ['sampler', 'guardrail', 'stream']];
   const self = { anchor: a, timeAnim: true, mobile: false, aspect: 400 / 480 };
   self.render = function (p, time) {
-    lefts.forEach(n => op(n, 1)); if (svg.getAttribute('viewBox') !== '0 0 480 400') svg.setAttribute('viewBox', '0 0 480 400');
+    const fk = parseFloat(svg.style.getPropertyValue('--fs')) || 0; lefts[0].textContent = fk > 1.05 ? 'example PD pools' : 'example PD pools · small-batch decode'; lefts.forEach(n => op(n, 1)); if (svg.getAttribute('viewBox') !== '0 0 480 400') svg.setAttribute('viewBox', '0 0 480 400');
     const n = 5; const hlv = {};
     ACT.forEach((names, k) => { const v = RM ? (Math.min(4, Math.floor(p * n)) === k ? 1 : 0) : bump(p, k / n, (k + 1) / n, 0.035); names.forEach(nm => { hlv[nm] = Math.max(hlv[nm] || 0, v); }); });
     Object.keys(nodes).forEach(nm => { const v = hlv[nm] || 0; op(nodes[nm].hl, v); nodes[nm].t.style.fill = v > 0.5 ? '#fff' : ''; });
@@ -491,7 +490,7 @@ function buildS5(svg) {
     check.style.strokeDashoffset = (1 - seg(p, 0.85, 0.9)).toFixed(4);
     const z = RM ? (p >= 0.4 && p < 0.8 ? 1 : 0) : seg(p, 0.4, 0.47) * (1 - seg(p, 0.77, 0.83));
     const s = 1 + 0.78 * z; tr(mG, `translate(250 182) scale(${s.toFixed(4)}) translate(-250 -182)`);
-    op(inset, z); op(mShadow, z); op(mSub, 1 - z); op(mHl, Math.max(hlv.prefill || 0, hlv.decode || 0));
+    op(inset, z); op(mShadow, z); op(mSub, 1 - z); op(fwdLab, 1 - z); op(nextLab, 1 - z); if (fk > 0) mG.style.setProperty('--fsl', (fk / s).toFixed(3)); op(mHl, Math.max(hlv.prefill || 0, hlv.decode || 0));
     op(mBus, z); mBus.style.strokeDashoffset = RM ? 0 : (-(time * 16) % 8).toFixed(2);
     insetKV.forEach(c => c.setAttribute('width', Math.max(0.1, 9 * seg(p, 0.46, 0.54)).toFixed(2)));
     const u = sseg(p, 0.42, 0.53), aw = lerp(lerp(50, 32, u), 46, sseg(p, 0.56, 0.63)); a.setAttribute('width', aw.toFixed(1)); a.dataset.u = aw.toFixed(1); a.dataset.k = (aw / 72).toFixed(3);
@@ -504,28 +503,29 @@ function buildS5(svg) {
 /* ---------- Chapter 6: agent loop ---------- */
 function buildS6(svg) {
   const r = E('g', null, svg);
-  const NODES = [['Model', 'server', 28, 64], ['Your app', 'app / MCP', 322, 64], ['Tool', 'client / hosted', 322, 212], ['New request', 'messages + result', 28, 212]];
-  const nodes = NODES.map(([n, s, x, y]) => { const g = E('g', null, r); E('rect', { x, y, width: 130, height: 52, rx: 12, fill: '#fff', stroke: '#CFD5E1' }, g); const hl = E('rect', { x, y, width: 130, height: 52, rx: 12, fill: 'url(#gAccF)', opacity: 0 }, g); const t = T(g, x + 65 + (n === 'Model' ? 8 : 0), y + 24, n, 'lab', { 'text-anchor': 'middle' }); const t2 = T(g, x + 65 + (n === 'Model' ? 8 : 0), y + 41, s, 'tiny', { 'text-anchor': 'middle' }); return { hl, t, t2 }; });
-  tower(r, 38, 72, 14, 36, '#123A63', 4);
-  const arc = E('path', { d: 'M158 90 C200 24 280 24 322 90', class: 'ln strong', 'marker-end': 'url(#mD)', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, r);
-  T(r, 240, 106, 'stop_reason: tool_use', 'tiny', { 'text-anchor': 'middle' });
-  E('path', { d: 'M387 118 V210', class: 'ln strong', 'marker-end': 'url(#mD)' }, r); T(r, 352, 162, 'runs it', 'tiny', { 'text-anchor': 'end' });
-  E('path', { d: 'M322 238 H160', class: 'ln strong', 'marker-end': 'url(#mD)' }, r); T(r, 240, 262, '+ tool_call + result', 'tiny', { 'text-anchor': 'middle' });
-  E('path', { d: 'M93 212 V118', class: 'ln strong', 'marker-end': 'url(#mD)' }, r); T(r, 101, 170, 'example cache hit', 'tiny');
-  E('circle', { cx: 240, cy: 166, r: 20, class: 'ln faint', 'stroke-dasharray': '3 4' }, r); T(r, 240, 170, 'loop', 'tiny', { 'text-anchor': 'middle' });
-  T(r, 28, 396, 'turn 2 · the whole conversation is sent again', 'tiny');
-  const CL = [['sys', 28, 26], ['…', 57, 26], ['…', 86, 26], ['…', 115, 26], ['The', 144, 26], ['cat', 173, 26], ['', 202, 26], ['on', 231, 26], ['the', 260, 26], ['mat', 289, 26], ['call', 318, 55], ['result', 376, 55]];
-  const cells = CL.map(([l, x, w], i) => { const isNew = i >= 10; const b = E('rect', { x, y: 310, width: w, height: 26, rx: 6, fill: isNew ? '#fff' : (i === 6 ? 'none' : '#E9EDF5'), stroke: isNew ? '#987237' : 'none' }, r);
-    const c = E('rect', { x, y: 310, width: w, height: 26, rx: 6, fill: isNew ? 'url(#gAccF)' : '#D5E2EC', opacity: 0 }, r); const t = l ? T(r, x + w / 2, 327, l, 'tiny', { 'text-anchor': 'middle' }) : null; return { b, c, t, isNew }; });
-  const br1 = E('g', null, r); E('path', { d: 'M28 344 V350 H315 V344', class: 'ln' }, br1); T(br1, 28, 366, 'cached prefix · reused', 'tiny');
-  const br2 = E('g', null, r); E('path', { d: 'M318 344 V350 H431 V344', class: 'ln' }, br2); T(br2, 431, 366, 'new · prefill these', 'tiny', { 'text-anchor': 'end' });
+  const NODES = [['Model', 'server', 0, 34], ['Your app', 'app / MCP', 290, 34], ['Tool', 'client / hosted', 290, 180], ['New request', 'messages + result', 0, 180]];
+  const nodes = NODES.map(([n, s, x, y]) => { const g = E('g', null, r); E('rect', { x, y, width: 190, height: 60, rx: 12, fill: '#fff', stroke: '#CFD5E1' }, g); const hl = E('rect', { x, y, width: 190, height: 60, rx: 12, fill: 'url(#gAccF)', opacity: 0 }, g); const t = T(g, x + 95 + (n === 'Model' ? 12 : 0), y + 26, n, 'lab', { 'text-anchor': 'middle' }); const t2 = T(g, x + 95 + (n === 'Model' ? 12 : 0), y + 50, s, 'tiny', { 'text-anchor': 'middle' }); return { hl, t, t2 }; });
+  tower(r, 12, 42, 14, 36, '#123A63', 4);
+  const arc = E('path', { d: 'M190 64 C226 2 254 2 290 64', class: 'ln strong', 'marker-end': 'url(#mD)', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, r);
+  T(r, 240, 116, 'stop_reason: tool_use', 'tiny', { 'text-anchor': 'middle' });
+  E('path', { d: 'M385 94 V178', class: 'ln strong', 'marker-end': 'url(#mD)' }, r); T(r, 377, 152, 'runs it', 'tiny', { 'text-anchor': 'end' });
+  E('path', { d: 'M290 210 H192', class: 'ln strong', 'marker-end': 'url(#mD)' }, r); T(r, 240, 266, '+ tool_call + result', 'tiny', { 'text-anchor': 'middle' });
+  E('path', { d: 'M95 180 V96', class: 'ln strong', 'marker-end': 'url(#mD)' }, r);
+  { const ec = T(r, 103, 146, '', 'tiny'); const e1 = E('tspan', { x: 103 }, ec); e1.textContent = 'example'; const e2 = E('tspan', { x: 103, dy: '1.15em' }, ec); e2.textContent = 'cache hit'; }
+  E('circle', { cx: 240, cy: 150, r: 20, class: 'ln faint', 'stroke-dasharray': '3 4' }, r); T(r, 240, 154, 'loop', 'tiny', { 'text-anchor': 'middle' });
+  { const tc = T(r, 4, 372, '', 'tiny'); const c1 = E('tspan', { x: 4 }, tc); c1.textContent = 'turn 2 · the whole conversation'; const c2 = E('tspan', { x: 4, dy: '1.15em' }, tc); c2.textContent = 'is sent again'; }
+  const CL = [['sys', 8, 36], ['…', 47, 36], ['The', 86, 36], ['cat', 125, 36], ['', 164, 36], ['on', 203, 36], ['the', 242, 36], ['mat', 281, 36], ['call', 320, 52], ['result', 375, 70]];
+  const cells = CL.map(([l, x, w], i) => { const isNew = i >= 8; const b = E('rect', { x, y: 284, width: w, height: 26, rx: 6, fill: isNew ? '#fff' : (i === 4 ? 'none' : '#E9EDF5'), stroke: isNew ? '#987237' : 'none' }, r);
+    const c = E('rect', { x, y: 284, width: w, height: 26, rx: 6, fill: isNew ? 'url(#gAccF)' : '#D5E2EC', opacity: 0 }, r); const t = l ? T(r, x + w / 2, 301, l, 'tiny', { 'text-anchor': 'middle' }) : null; return { b, c, t, isNew }; });
+  const br1 = E('g', null, r); E('path', { d: 'M8 318 V324 H317 V318', class: 'ln' }, br1); T(br1, 4, 346, 'cached prefix · reused', 'tiny');
+  const br2 = E('g', null, r); E('path', { d: 'M320 318 V324 H445 V318', class: 'ln' }, br2); T(br2, 478, 346, 'new · prefill these', 'tiny', { 'text-anchor': 'end' });
   const a = anchorRect(r, 56, 26, 56 / 72);
   const trk = makeTrack([
-    [0.08, 0.2, cubicPts([158, 90], [200, 24], [280, 24], [322, 90], 18).slice(0, 10)],
-    [0.28, 0.42, cubicPts([158, 90], [200, 24], [280, 24], [322, 90], 18).slice(9).concat([[322, 132], [387, 132], [387, 174]])],
-    [0.53, 0.66, [[387, 174], [387, 238], [240, 238]]],
-    [0.76, 0.84, [[240, 238], [172, 238], [172, 292]]],
-    [0.86, 0.94, [[172, 292], [215, 292], [215, 323]]]
+    [0.08, 0.2, cubicPts([190, 64], [226, 2], [254, 2], [290, 64], 18).slice(0, 10)],
+    [0.28, 0.42, cubicPts([190, 64], [226, 2], [254, 2], [290, 64], 18).slice(9).concat([[290, 110], [385, 110], [385, 140]])],
+    [0.53, 0.66, [[385, 140], [385, 210], [240, 210]]],
+    [0.76, 0.84, [[240, 210], [172, 210], [172, 262]]],
+    [0.86, 0.94, [[172, 262], [215, 262], [215, 297]]]
   ]);
   const ACT = [[0], [1, 2], [1, 3], [0]];
   return { anchor: a, render(p) {
@@ -711,34 +711,33 @@ function buildTR6(svg) {
   const acc = grad(svg, 'acc-tr6', 40, 0, 440, 0, '#4ea5b8', '#e6bf80');
   const r = E('g', null, svg);
   for (const y of [44, 150, 256, 336]) E('line', { x1: 0, y1: y, x2: 480, y2: y, class: 'ln cons' }, r);
-  E('rect', { x: 278, y: 350, width: 190, height: 38, class: 'ln' }, r);
-  E('line', { x1: 278, y1: 369, x2: 468, y2: 369, class: 'ln faint' }, r);
-  T(r, 286, 364, 'TR-6 · EVAL & RELEASE GATE', 'tiny');
-  T(r, 286, 383, 'V4-PRO · THINK MAX REPORTS', 'tiny');
-  E('rect', { x: 20, y: 146, width: 96, height: 64, rx: 6, class: 'ln' }, r);
-  T(r, 68, 174, 'CANDIDATE', 'mono-i', { 'text-anchor': 'middle', 'font-size': 11 });
-  T(r, 68, 192, 'θ (OPD)', 'tiny', { 'text-anchor': 'middle' });
+  E('rect', { x: 166, y: 344, width: 308, height: 50, class: 'ln' }, r);
+  E('line', { x1: 166, y1: 372, x2: 474, y2: 372, class: 'ln faint' }, r);
+  T(r, 466, 364, 'TR-6 · EVAL & RELEASE GATE', 'tiny', { 'text-anchor': 'end' });
+  T(r, 466, 388, 'V4-PRO · THINK MAX REPORTS', 'tiny', { 'text-anchor': 'end' });
+  E('rect', { x: 6, y: 146, width: 120, height: 64, rx: 6, class: 'ln' }, r);
+  T(r, 66, 170, 'CANDIDATE', 'mono-i', { 'text-anchor': 'middle', 'font-size': 11 });
+  T(r, 66, 197, 'θ (OPD)', 'tiny', { 'text-anchor': 'middle' });
   const EVALS = [
     ['SWE-bench Ver.', '80.6%', 72],
     ['MRCR 1M MMR', '83.5%', 156],
     ['Red-team safety', 'No cited result', 240]
   ];
   EVALS.forEach(([nm, sc, y]) => {
-    E('path', { d: `M116 178 C140 178 136 ${y + 20} 158 ${y + 20}`, class: 'ln' }, r);
-    E('rect', { x: 160, y, width: 146, height: 40, rx: 5, class: 'ln', fill: 'rgba(255,255,255,.04)' }, r);
-    T(r, 170, y + 17, nm, 'mono-i', { 'font-size': 11 });
-    T(r, 170, y + 32, sc, 'tiny');
-    E('path', { d: `M306 ${y + 20} C326 ${y + 20} 326 178 346 178`, class: 'acc', stroke: acc }, r);
+    E('path', { d: `M126 178 C140 178 136 ${y + 27} 150 ${y + 27}`, class: 'ln' }, r);
+    E('rect', { x: 152, y, width: 184, height: 54, rx: 5, class: 'ln', fill: 'rgba(255,255,255,.04)' }, r);
+    T(r, 160, y + 21, nm, 'mono-i', { 'font-size': 11 });
+    T(r, 160, y + 45, sc, 'tiny');
+    E('path', { d: `M336 ${y + 27} C346 ${y + 27} 340 178 350 178`, class: 'acc', stroke: acc }, r);
   });
-  E('rect', { x: 348, y: 144, width: 112, height: 68, rx: 6, class: 'ln', fill: 'rgba(59,168,116,.18)' }, r);
-  T(r, 404, 168, 'SIGN-OFF', 'mono-i', { 'text-anchor': 'middle', 'font-size': 11 });
-  T(r, 404, 184, 'freeze θ* (FP4+8)', 'tiny', { 'text-anchor': 'middle' });
-  T(r, 404, 199, '→ serving tier', 'tiny', { 'text-anchor': 'middle' });
-  E('path', { d: 'M233 280 V316 H156', class: 'ln dash' }, r);
-  E('rect', { x: 20, y: 298, width: 136, height: 36, rx: 5, class: 'ln dash' }, r);
-  T(r, 88, 320, 'FAIL → QUARANTINE', 'tiny', { 'text-anchor': 'middle' });
+  E('rect', { x: 352, y: 118, width: 122, height: 120, rx: 6, class: 'ln', fill: 'rgba(59,168,116,.18)' }, r);
+  { const so = T(r, 413, 144, '', 'mono-i', { 'text-anchor': 'middle', 'font-size': 11 });
+    [['SIGN-OFF', 'mono-i'], ['freeze θ*', 'tiny'], ['(FP4+8)', 'tiny'], ['→ serving', 'tiny'], ['tier', 'tiny']].forEach(([w, c], k) => { const ts = E('tspan', { x: 413, class: c }, so); if (k) ts.setAttribute('dy', '1.15em'); ts.textContent = w; }); }
+  E('path', { d: 'M243 294 V320 H226', class: 'ln dash' }, r);
+  E('rect', { x: 6, y: 302, width: 220, height: 36, rx: 5, class: 'ln dash' }, r);
+  T(r, 116, 326, 'FAIL → QUARANTINE', 'tiny', { 'text-anchor': 'middle' });
   const a = anchorRect(r, 24, 24, 1);
-  place(a, 404, 178);
+  place(a, 352, 178);
   return { anchor: a, render() {} };
 }
 const SL = { bg: hex('#ECEAE3'), gl: [28, 36, 64, 0.1], gd: [28, 36, 64, 0.2], R: 1.5, dots: 1, maj: 0, th: [1, 0, 0] };

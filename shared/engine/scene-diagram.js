@@ -285,8 +285,8 @@ const lerp=(a,b,u)=>a+(b-a)*u;
         ['policy samples a group of 8 (illustrative)',V(0.6,T.top+3.3,0),0.29,0.43],
         ['verifiers: tests pass · answer matches',V(6.4,8.0,-5.25),0.43,0.52],
         ['constitution → AI feedback',V(6.4,3.7,-8.2),0.52,0.76],
-        ['frozen reference model',V(-10.5,R.top*0.6+0.7,-5.5),0.76,1],
-        ['KL penalty',V(-7.2,T.top*0.82,-2.8),0.76,1]
+        ['frozen reference (RLHF-style)',V(-10.5,R.top*0.6+0.7,-5.5),0.76,1],
+        ['KL penalty · V4 states none for GRPO',V(-7.2,T.top*0.82,-2.8),0.76,1]
       ]
     };
   });

@@ -88,11 +88,21 @@ async function verifyPathsAndInteractions(browser, base) {
     assert.match(metaQuick, /20 stops/, metaQuick);
     assert.match(metaStory, /33 stops/, metaStory);
     assert.match(metaDeep, /48 stops/, metaDeep);
+    // Reference card renders the spec's counts; every figure carries a provenance chip.
+    assert.match(await page.locator('.ref-card .ref-nums').textContent(), /61 layers/);
+    const chipOn = async (where) => {
+      const chip = page.locator('#figure .prov:visible');
+      assert.equal(await chip.count(), 1, `${where}: exactly one provenance chip visible`);
+      const kind = await chip.getAttribute('data-kind');
+      assert.ok(['published', 'mixed', 'illustrative'].includes(kind), `${where}: chip kind ${kind}`);
+      assert.ok(((await page.locator('#figProvNote').textContent()) || '').length > 8, `${where}: provenance note`);
+    };
 
     // 2. Click Quick -> verify Training -> Weights freeze -> Inference phase boundary, Pause, zero idle RAF, and clickable track
     await page.locator('a[data-path="quick"]').click();
     await page.waitForFunction(() => window.__oneToken.route === 'quick');
     assert.equal(await page.locator('#figRealm').getAttribute('data-realm'), 'training');
+    await chipOn('Quick start');
     assert.equal(await page.locator('.phase-shift').count(), 1, 'Quick has Training-to-Inference phase shift card');
     assert.match(await page.locator('.phase-shift').textContent(), /Weights freeze \(θ\*\)/);
 
@@ -121,12 +131,14 @@ async function verifyPathsAndInteractions(browser, base) {
     await page.evaluate(() => window.__oneToken.go(17));
     await page.waitForFunction(() => document.getElementById('stage').classList.contains('has-band'));
     assert.equal(await page.evaluate(() => window.__oneToken.stopIndex), 17);
+    await chipOn('Story band stop 17');
 
     // 4. Switch to Deep -> verify "Paris" token, expandable Math/Specs/Lab details, augmented-math tooltip, and stage navigation
     await page.locator('#end .btn').click();
     await page.waitForFunction(() => window.__oneToken.route === 'deep');
     assert.equal(await page.evaluate(() => window.__oneToken.token.word), 'Paris');
     assert.equal(await page.locator('#ride').textContent(), 'Paris');
+    await chipOn('Deep start');
     assert.ok(await page.locator('details.deep-more').count() >= 25, 'Deep has expandable Math/Specs disclosures');
 
     // Expand MoE step disclosure and click an interactive augmented-math term
