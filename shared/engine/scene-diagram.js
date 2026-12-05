@@ -3,6 +3,9 @@
 'use strict';
 
 function create(THREE, theme) {
+  const SPEC = window.OneTokenModelSpec;
+  if (!SPEC) throw new Error('model-spec.js must load before scene-diagram.js (window.OneTokenModelSpec is missing)');
+  const N_LAYERS = SPEC.get('layers'), N_EXPERTS = SPEC.get('experts.routed'), N_ACTIVE = SPEC.get('experts.active'), N_STREAMS = SPEC.get('streams');
   const { colors, scene } = theme.makeScene(THREE, 'diagram');
   const EFF = { low: 6, medium: 11, high: 16, xhigh: 21, max: 28 };
   let KV_MODE = 'sparse', CACHE_MODE = 'hit', EFFORT = 'high';
@@ -83,7 +86,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
 
   /* ---------- shared figures ---------- */
   function tower(ghostOnly){
-    const n=61,gap=0.2,w=5.2,y0=0.7,G=new THREE.Group();
+    const n=N_LAYERS,gap=0.2,w=5.2,y0=0.7,G=new THREE.Group();
     G.add(at(box(w+1.0,0.7,w+1.0,ghostOnly?null:MAT.paper,ghostOnly?MAT.ghost:MAT.edge),0,0.35,0));
     const pg=bg(w,0.08,w),M=[];for(let i=0;i<n;i++) M.push(mT(0,y0+0.12+i*gap,0));
     const inst=instFill(pg,M),edges=mergedEdges(pg,M),ghost=mergedEdges(pg,M,MAT.ghostTower);G.add(inst,edges,ghost);
@@ -213,7 +216,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       cams:[{t:0,c:cam(-11.2,0,-4.9,10.2,6.9,5.2,-24,20)}],
       labels:[
         ['byte-level BPE',V(BX,3.7,0),0.04,0.36],
-        ['vocabulary · 129,280 tokens*',V(-1.8,6.4,-4.6),0.36,0.68],
+        [SPEC.render('vocabulary · {vocab|fmt} tokens*'),V(-1.8,6.4,-4.6),0.36,0.68],
         ['ID 11111 (DeepSeek-V4)',cell.clone().add(V(0.3,0.1,0)),0.42,0.68],
         ['image → patches → vectors',V(IX+2.2,2.4,IZ),0.68,0.98],
         ...[0,1,2,3,4,6].map(i=>[WORDS[i],t=>{const p=C.piece(i,cOf(t));return p?p.add(V(0,0.8+(i%2)*0.32,0)):V(-99,-99,0);},0.18,0.66])
@@ -236,14 +239,14 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     const Lr=t=>lerp(0.7,11.2,seg(t,0.76,0.94));
     return {
       update(t){B.forEach((b,k)=>{if(!b) return;b.visible=t<0.32;b.position.copy(bpos(k,t));});
-        T.solid(t<0.10?0:61*lin(t,0.10,0.28));
+        T.solid(t<0.10?0:N_LAYERS*lin(t,0.10,0.28));
         ring.visible=t>0.27;const gv=t>0.50&&t<0.76;gl.visible=gv;pulses.forEach((p,k)=>{p.visible=gv;const f=((t-0.50)*7+k/3)%1;p.position.set(GX,T.top-f*(T.top-0.9),0);});
         const L=Lr(t);ruler.visible=t>0.74;ruler.scale.x=L;ruler.position.set(-5+L/2,0.06,4.6);ticksL.visible=t>0.74;ticksL.geometry.setDrawRange(0,2*(1+Math.floor(L/0.7+0.001)));},
       tok:track([{t:0,p:V(-12,0.45,0)},{t:0.04,p:bpos(5,0)},{t:0.29,f:t=>bpos(5,t)},{t:0.33,p:V(0,T.top+0.9,0)},{t:0.74,p:V(0,T.top+0.9,0)},{t:0.77,p:V(-4.3,0.5,4.6)},{t:0.95,f:t=>V(-5+Lr(t),0.5,4.6)},{t:1,p:V(12,0.45,0)}]),
       shape:shp([[0,CUBE],[0.04,V(0.62,0.62,0.62)],[0.29,V(0.62,0.62,0.62)],[0.33,CUBE]]),
       cams:[{t:0,c:cam(-11.6,0,-5.6,5.6,15,5.6,-28,16)},{t:0.29,c:cam(-5.6,0,-5.6,5.6,15.4,5.6,-28,16)},{t:0.76,c:cam(-6,0,-3.5,7,8,5.2,-24,20)}],
       labels:[
-        ['tower · 61 layers*',V(-3.2,9.5,0),0.05,0.29],
+        [SPEC.render('tower · {layers} layers*'),V(-3.2,9.5,0),0.05,0.29],
         ['loss = −log p(“ Paris”)',V(0.9,T.top+1.5,0),0.29,0.52],
         ['gradients flow through active computation',V(GX+0.3,8,0),0.52,0.76],
         ['1,048,576 · YaRN ×16*',t=>V(-5+Lr(t),0.9,4.6),0.76,1],
@@ -443,9 +446,12 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     AG.add(at(box(2.15, 0.08, 0.72, MAT.fault), 3.98, yA + 0.86, AZ));
     AG.add(polyline([V(0.3,yA+0.25,0.4),V(3.1,yA+0.25,AZ)],MAT.ghostDash));
     const MG=new THREE.Group();G.add(MG);
-    const epos=a=>{const ang=a/384*Math.PI*2;return V(Math.cos(ang)*4.95,yM,Math.sin(ang)*4.95);};
-    const dial=[];for(let a=0;a<384;a++){const ang=a/384*Math.PI*2,c=Math.cos(ang),s=Math.sin(ang),r0=a%32===0?4.4:4.68;dial.push(V(c*r0,yM,s*r0),V(c*5.24,yM,s*5.24));}MG.add(segs(dial,MAT.ghost));
-    const SEL=[27,120,189,264,303,357];
+    const epos=a=>{const ang=a/N_EXPERTS*Math.PI*2;return V(Math.cos(ang)*4.95,yM,Math.sin(ang)*4.95);};
+    const dial=[];for(let a=0;a<N_EXPERTS;a++){const ang=a/N_EXPERTS*Math.PI*2,c=Math.cos(ang),s=Math.sin(ang),r0=a%Math.round(N_EXPERTS/12)===0?4.4:4.68;dial.push(V(c*r0,yM,s*r0),V(c*5.24,yM,s*5.24));}MG.add(segs(dial,MAT.ghost));
+    // Curated V4 dial positions (of 384); a spec with more active experts fills the largest remaining gaps.
+    const SEL_BASE=[27,120,189,264,303,357],selDial=SEL_BASE.slice(0,N_ACTIVE);
+    while(selDial.length<N_ACTIVE){const s=[...selDial].sort((a,b)=>a-b);let gap=0,mid=0;s.forEach((a,i)=>{const b=i+1<s.length?s[i+1]:s[0]+384;if(b-a>gap){gap=b-a;mid=a+gap/2;}});selDial.push(Math.round(mid)%384);}
+    const SEL=selDial.map(a=>Math.floor(a*N_EXPERTS/384));
     // Stepped FFN expert housings (narrow waist + wider intermediate slab) + upper weighted-sum merge collar
     const sel=SEL.map(a=>{
       const g=new THREE.Group();
@@ -460,10 +466,11 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     const elines=SEL.map(a=>{const p=epos(a);p.y+=0.35;const l=polyline([V(0,yM,0),p]);MG.add(l);return l;});
     const mlines=SEL.map(a=>{const p=epos(a);p.y+=0.48;const l=curveLine(bez(p,V(0,yM+1.15,0),0.65),MAT.cacheLine);MG.add(l);return l;});
     MG.add(polyline([V(0,yM,0),V(0,yM,-3.4)]),curveLine(bez(V(0,yM+0.48,-3.4),V(0,yM+1.15,0),0.7),MAT.cacheLine));
-    // 4-stream mHC conduits + mixing collars revealed during Step 7.4 (0.624..0.812)
+    // One mHC conduit per residual stream (V4's four sit on the square's corners) + mixing collars, Step 7.4 (0.624..0.812)
     const MHC=new THREE.Group();G.add(MHC);
     const mhcPts=[];
-    for(const [dx,dz] of [[-0.36,-0.36],[0.36,-0.36],[-0.36,0.36],[0.36,0.36]]) mhcPts.push(V(dx,0.8,dz),V(dx,T.top+0.2,dz));
+    const MHC_XZ=N_STREAMS===4?[[-0.36,-0.36],[0.36,-0.36],[-0.36,0.36],[0.36,0.36]]:Array.from({length:N_STREAMS},(_,k)=>{const a=Math.PI/4+k*2*Math.PI/N_STREAMS;return [Math.cos(a)*0.36*Math.SQRT2,Math.sin(a)*0.36*Math.SQRT2];});
+    for(const [dx,dz] of MHC_XZ) mhcPts.push(V(dx,0.8,dz),V(dx,T.top+0.2,dz));
     MHC.add(segs(mhcPts,MAT.attention));
     for(let cy=2.4;cy<T.top-0.4;cy+=2.2) MHC.add(at(box(0.92,0.08,0.92,MAT.cache,MAT.edge),0,cy,0));
     const yH=T.top+0.5,NB=36,H=[],H2=[];for(let k=0;k<NB;k++){const r=Math.abs(Math.sin(k*12.9898)*43758.5453)%1;H.push(0.12+r*0.55);}H[23]=3.0;H[9]=2.1;H[30]=1.5;H[15]=1.05;
@@ -484,10 +491,10 @@ const lerp=(a,b,u)=>a+(b-a)*u;
         row.visible=in71&&t<0.21;const ru=seg(t,0.04,0.16);row.position.set(lerp(EX,-4.4,ru),3.6,lerp(EZ,-1.2,ru));
         // Synchronize cutaway top, act highlight plate, MG ring, mHC conduits, and LM head with stops-manifest.js
         const li=in72?LA:in73?LM:layerIdx7(t);
-        let k=61;
+        let k=N_LAYERS;
         if(in72) k=LA+1;
         else if(in73) k=LM+1;
-        else if(in74) k=Math.round(lerp(LM+1,61,lin(t,0.624,0.78)));
+        else if(in74) k=Math.round(lerp(LM+1,N_LAYERS,lin(t,0.624,0.78)));
         T.solid(k);
         act.position.y=T.layerY(li);
         act.visible=in72||in73;
@@ -513,17 +520,17 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       shape:shp([[0,CUBE],[0.16,CUBE],[0.22,V(0.42,1.5,0.42)],[0.79,V(0.42,1.5,0.42)],[0.812,V(0.7,0.7,0.7)],[0.97,CUBE]]),
       cams:[{t:0,c:cam(-11,0,-5.6,3.4,T.top+0.4,3.4,-30,18)},{t:0.23,c:cam(-13,yA-1.6,-0.8,5.4,yA+3.4,3.8,-26,24)},{t:0.434,c:cam(-5.6,yM-0.6,-5.6,5.6,yM+2.0,5.6,-30,34)},{t:0.622,c:cam(-3.4,0,-3.4,3.4,T.top+1,3.4,-30,16)},{t:0.81,c:cam(-4.6,T.top-4,-2.6,4.6,T.top+4.3,2.6,-28,16)}],
       labels:[
-        ['embedding table · 129,280 × 7,168*',V(EX,6.6,EZ),0,0.22],
-        ['E[11111] → float[7,168]',V(-3.6,4.3,-1.2),0.06,0.23],
+        [SPEC.render('embedding table · {vocab|fmt} × {width|fmt}*'),V(EX,6.6,EZ),0,0.22],
+        [SPEC.render('E[11111] → float[{width|fmt}]'),V(-3.6,4.3,-1.2),0.06,0.23],
         [()=>KV_MODE==='dense'?'dense: attend stored history':'CSA: selected + recent KV',V(-9.6,yA-1.0,AZ),0.24,0.43],
         ['RMSNorm + RoPE, then attention',V(0.6,yA+1.9,0),0.24,0.43],
-        ['router · top-6 of 384* (layer 18)',V(0.8,yM+1.4,0),0.434,0.62],
+        [SPEC.render('router · top-{experts.active} of {experts.routed}* (layer 18)'),V(0.8,yM+1.4,0),0.434,0.62],
         ['6 routed experts + weighted sum',epos(120).add(V(0.3,0.9,0)),0.48,0.62],
-        ['4-stream mHC × 61 layers*',V(3.2,9.5,0),0.622,0.805],
-        ['LM head → 129,280 logits',V(-4.6,yH+0.7,0),0.81,1],
+        [SPEC.render('{streams}-stream mHC × {layers} layers*'),V(3.2,9.5,0),0.622,0.805],
+        [SPEC.render('LM head → {vocab|fmt} logits'),V(-4.6,yH+0.7,0),0.81,1],
         ['p(“ right”) = 0.31 (illustrative)',topBar.clone().add(V(0.4,0.4,0)),0.81,1],
         [()=>KV_MODE==='dense'?'all historical KV slabs attended':'older context, compressed',V(-11.4,yA+1.1,AZ),0.28,0.43],
-        ['DeepSeek-V4-Pro · 128-token window',V(-4.7,yA+1.0,AZ),0.31,0.43],
+        [SPEC.render('{model.name} · {window}-token window'),V(-4.7,yA+1.0,AZ),0.31,0.43],
         ['future: masked',V(4.1,yA+1.15,AZ),0.34,0.43],
         ['shared expert · always on',V(0.2,yM+1.1,-3.4),0.46,0.62],
         ['MTP head: token after next',V(-2.4,yH+1.6,-1.4),0.84,1]
@@ -545,7 +552,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
         row.forEach((b,i)=>{if(!b) return;b.visible=t<0.52;b.position.copy(rpos(i,t));});
         const ry=rpos(0,t).y;
         const shelves=clamp(Math.floor(ry-0.4),0,12)*(t>0.12?1:0);
-        T.solid(t<0.12?0:61*lin(t,0.12,0.5));
+        T.solid(t<0.12?0:N_LAYERS*lin(t,0.12,0.5));
         const fillShelves=t>=0.5?12:shelves;
         K.set(3*fillShelves,0);
         K.setDense(KV_MODE==='dense'?4*fillShelves:0);

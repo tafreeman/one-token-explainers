@@ -14,7 +14,7 @@ function spatial() {
   const document = {documentElement: {style: {setProperty() {}}},
     createElement: () => ({width: 1, height: 1, getContext: () => drawing})};
   const context = vm.createContext({window, document, console});
-  for (const file of ['shared/theme-tokens.js', 'shared/engine/spatial-models.js',
+  for (const file of ['shared/model-spec.js', 'shared/theme-tokens.js', 'shared/engine/spatial-models.js',
     'shared/engine/spatial-materials.js', 'shared/engine/scene-spatial.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);
   }

@@ -5,7 +5,9 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { drift, readLock, pendingStale } from './narration-lock.mjs';
+import { modelSpec, staleClips } from './narration-templates.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -29,8 +31,8 @@ const src = Object.fromEntries(Object.entries(PAGES).map(([k, p]) => [k, read(p)
 const moeN = Number((src.core.match(/const MOE_N = (\d+);/) || [])[1]);
 const litRaw = (src.core.match(/const MOE_BASE_LIT = \[([^\]]*)\];/) || [])[1];
 const lit = litRaw ? litRaw.split(',').map((n) => Number(n.trim())) : [];
-check('MOE_N === 384', moeN === 384, `found ${moeN}`);
-check('MOE_BASE_LIT has 6 slots', lit.length === 6, `found ${lit.length}`);
+check('MOE_N matches the model spec', moeN === modelSpec.get('experts.routed'), `found ${moeN}`);
+check('MOE_BASE_LIT length matches the spec active experts', lit.length === modelSpec.get('experts.active'), `found ${lit.length}`);
 check('MOE_BASE_LIT slots are distinct and < MOE_N', new Set(lit).size === lit.length && lit.every((n) => n >= 0 && n < moeN));
 
 // 2. No stale V3 top-8 or MLA-vs-GQA terminology across live surfaces.
@@ -103,6 +105,45 @@ check('Observatory MD-2h has no raw literal backticks',
 const gb200Facts = src.core.match(/GB200 (?:dense FP4|HBM3e)[^"<]*(?:<span[^>]*>[^<]*<\/span>[^"<]*)*/g) || [];
 check('GB200 facts in obs-core keep per-GPU scope',
   gb200Facts.length >= 2 && gb200Facts.every((f) => /per GPU/.test(f.replace(/<[^>]+>/g, ''))));
+
+// Model spec and studio finish: every page that loads the engines loads shared/model-spec.js before them,
+// and shared/stage-finish.js before the stage pool. index.html loads them through its route bundles.
+const ENGINES = ['stops-manifest.js', 'scene-diagram.js', 'scene-spatial.js'];
+const loadOrder = (html) => [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"|'(\.\/shared\/[^']+\.js)'/g)].map((m) => m[1] || m[2]);
+for (const page of ['index.html', 'everyday/index.html']) {
+  const order = loadOrder(read(page));
+  const specAt = order.findIndex((s) => s.endsWith('shared/model-spec.js'));
+  const firstEngine = order.findIndex((s) => ENGINES.some((e) => s.endsWith(e)));
+  check(`${page} loads model-spec.js before the engines`, specAt >= 0 && specAt < firstEngine, `spec at ${specAt}, first engine at ${firstEngine}`);
+  const finishAt = order.findIndex((s) => s.endsWith('shared/stage-finish.js'));
+  const poolAt = order.findIndex((s) => s.endsWith('shared/spine-stage-pool.js'));
+  check(`${page} loads stage-finish.js before the stage pool`, finishAt >= 0 && finishAt < poolAt, `finish at ${finishAt}, pool at ${poolAt}`);
+}
+// Narration that states spec facts still matches its recording; a non-empty list is the re-record queue.
+const staleNarration = staleClips();
+check('narration clips stating spec facts match the recordings', staleNarration.length === 0,
+  staleNarration.map((s) => `${s.clip} needs "${s.expected.join('" and "')}"`).join('; '));
+
+// 8. Accuracy guards carried over from the pages the unified entry retired (Reader, Swiss, Beamline, Story):
+//    their facts now live in Deep details and the Journey drawings, so the guards follow them.
+check('Deep details note the 4-stream mHC behind the one drawn stream',
+  /drawing keeps one stream for clarity; DeepSeek‑V4 widens it into four parallel streams/.test(deepDetailsSrc));
+check('Deep details KV claim names model, length, storage and baseline',
+  /V4-Pro stored KV at 1M/.test(deepDetailsSrc) && /10% of V3\.2/.test(deepDetailsSrc));
+for (const [label, text] of [['root', src.root], ['labs', src.labs], ['sources', src.sources], ['obs-core', src.core], ['drawings', drawingsSrc], ['deep-details', deepDetailsSrc], ['micro-labs', microLabsSrc], ['component-math', compMathSrc]]) {
+  check(`${label} has no invented 10x dense memory/bandwidth ratio`, !/10[×x][^'\n]*(?:memory|bandwidth)/i.test(text));
+}
+check('Deep details label server-side compaction as opt-in and configurable',
+  /opt-in server-side compaction/.test(deepDetailsSrc) && /150K tokens \(opt-in default\)/.test(deepDetailsSrc));
+check('Deep details GRPO step says the ratio is clipped PPO-style',
+  /GRPO also clips π_θ \/ π_old to 1 ± ε/.test(deepDetailsSrc));
+check('Eval drawing labels the reported Think Max mode', /V4-PRO[^'\n]*THINK MAX/.test(drawingsSrc));
+check('Eval drawing does not invent a red-team pass', !/\['Red-team safety',\s*'PASS'/.test(drawingsSrc));
+const deepData = createRequire(import.meta.url)('../shared/engine/deep-details.js');
+const specRows = Object.values(deepData.steps || {}).flatMap((step) => step.specs || []);
+const unflagged = specRows.filter((r) => typeof r.rep !== 'boolean' || typeof r.unk !== 'boolean' || typeof r.src !== 'string' || !r.src.trim());
+check('every Deep spec row carries representative/unknown flags and a source', specRows.length > 0 && unflagged.length === 0,
+  `${unflagged.length} of ${specRows.length} rows: ${unflagged.slice(0, 3).map((r) => r.dt).join(', ')}`);
 
 // 7. Social / OG metadata and shared social card.
 const OG_IMAGE = 'https://tafreeman.github.io/one-token-explainers/shared/og-one-token.png';

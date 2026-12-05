@@ -1128,6 +1128,7 @@ describe('3. 3D Engine Exhaustive Pose Determinism & Numerical Soundness', () =>
       ...(clock ? { performance: { now: () => clock.now } } : {}),
     });
     const files = [
+      'shared/model-spec.js',
       'shared/theme-tokens.js',
       ...(view === 'spatial' ? ['shared/engine/spatial-models.js', 'shared/engine/spatial-materials.js'] : []),
       'shared/engine/scene-' + view + '.js',

@@ -2,6 +2,8 @@
   'use strict';
 
   const tracks = root ? (root.ReaderNarration || (root.OneTokenNarration && root.OneTokenNarration.deep) || null) : null;
+  const spec = root ? root.OneTokenModelSpec : require('../model-spec.js');
+  if (!spec) throw new Error('model-spec.js must load before stops-manifest.js (window.OneTokenModelSpec is missing)');
   const links = root ? (root.ConceptRegistry || root.SuiteLinks) : require('../concept-registry.js');
 
   const stages = [
@@ -11,7 +13,7 @@
     { name: 'Post-train', tokenForm: 'part of a graded attempt', glyphAxes: [118, 700] },
     { name: 'Release', tokenForm: 'frozen into the weights', glyphAxes: [100, 620] },
     { name: 'Request', tokenForm: 'token in your prompt', glyphAxes: [132, 420] },
-    { name: 'Forward pass', tokenForm: 'vector · float[7,168]', glyphAxes: [46, 860] },
+    { name: 'Forward pass', tokenForm: spec.render('vector · float[{width|fmt}]'), glyphAxes: [46, 860] },
     { name: 'Prefill', tokenForm: 'entry in the KV cache', glyphAxes: [78, 880] },
     { name: 'Think', tokenForm: 'context for reasoning', glyphAxes: [100, 250] },
     { name: 'Decode', tokenForm: 'copied into a tool call', glyphAxes: [68, 800] },
@@ -44,8 +46,8 @@
     ['6.4', 'Check the prefix cache', '4c'],
     ['7.1', 'Look up a vector', '5a'],
     ['7.2', 'Attend, sparsely', '5c', 'csa-hca-kv'],
-    ['7.3', 'Route to 6 of 384 experts', '5e', 'moe-router'],
-    ['7.4', 'Add back, sixty-one times', '5b', 'mhc-residual'],
+    ['7.3', spec.render('Route to {experts.active} of {experts.routed} experts'), '5e', 'moe-router'],
+    ['7.4', spec.render('Add back, {layers|words} times'), '5b', 'mhc-residual'],
     ['7.5', 'Score the vocabulary', '5g'],
     ['8.1', 'Parallel, often compute-bound', '6a', 'prefill-decode'],
     ['8.2', 'Fill the KV cache', '6a'],
