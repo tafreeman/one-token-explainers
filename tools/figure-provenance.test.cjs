@@ -28,6 +28,14 @@ function loadNarration() {
   for (const k of ['quick', 'story', 'deep']) vm.runInNewContext(read(`shared/narration/manifests/${k}.js`), { window: win });
   return win.OneTokenNarration;
 }
+// The Studio maps live in index.html's inline script; read them from source so the test tracks the page.
+function studioMap(name) {
+  const m = new RegExp('const ' + name + String.raw` = Object\.freeze\((\{[^}]*\})\)`).exec(read('index.html'));
+  assert.ok(m, name + ' is declared in index.html');
+  return vm.runInNewContext('(' + m[1] + ')');
+}
+const STUDIO_STORY = studioMap('STUDIO_STORY');
+const STUDIO_DEEP = studioMap('STUDIO_DEEP');
 const JD = loadDrawings();
 const NAR = loadNarration();
 
@@ -48,9 +56,12 @@ function journeyVis(c, withBands) {
   if (n === 31) return { mode: 'bridge', bridge: 'b67' };
   const si = c.stop != null ? c.stop : n - 1;
   const step = withBands && si >= 12 ? stepForStop(si) : null;
-  return { mode: '2d', ch: JD.stops[si].ch, band: step ? { stepId: step } : null };
+  const sb = STUDIO_STORY[id];
+  return { mode: '2d', ch: JD.stops[si].ch, band: step ? { stepId: step, ...(sb ? { engine: 'studio', studioBeat: sb } : {}) } : null };
 }
-const deepVis = (c) => ({ mode: '3d', engine: c.engine || 'diagram', stepId: c.stepId, beat: c.beat || c.id });
+const deepVis = (c) => STUDIO_DEEP[c.id]
+  ? { mode: '3d', engine: 'studio', studioBeat: STUDIO_DEEP[c.id], stepId: c.stepId, beat: c.beat || c.id }
+  : { mode: '3d', engine: c.engine || 'diagram', stepId: c.stepId, beat: c.beat || c.id };
 
 const FIGURES = [
   ...NAR.quick.clips.map((c) => ['quick/' + c.id, journeyVis(c, false)]),
@@ -119,4 +130,18 @@ test('a Story band stop is never chipped Published when its drawing is not', () 
     const drawing = prov.FIGURES.drawings['ch' + (v.ch + 1)];
     if (drawing.kind !== 'published') assert.notEqual(prov.resolve(v, spec).kind, 'published', id);
   }
+});
+
+test('every Studio beat mapped in index.html has a provenance entry whose note fits', () => {
+  const beats = new Set([...Object.values(STUDIO_STORY), ...Object.values(STUDIO_DEEP)]);
+  assert.ok(beats.size >= 8, 'all eight Studio beats are mapped');
+  for (const b of beats) {
+    const e = prov.FIGURES.studio[b];
+    assert.ok(e, `studio.${b} has a provenance entry`);
+    const r = prov.resolve({ mode: '3d', engine: 'studio', studioBeat: b }, spec);
+    assert.ok(r && r.note.length <= NOTE_MAX, `studio.${b} note is ${r && r.note.length} chars`);
+    if (/Illustrative:/.test(e.note)) assert.ok(e.kind !== 'published', `studio.${b} marks invented parts but is chipped Published`);
+  }
+  const bandVis = { mode: '2d', ch: 3, band: { stepId: '7.3', engine: 'studio', studioBeat: 'route' } };
+  assert.equal(prov.entryFor(bandVis).kind, 'mixed');
 });

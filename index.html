@@ -558,7 +558,8 @@ html.rm .stage-focus { transition-duration: 0s; }
     './shared/three-loader.js',
     './shared/theme-tokens.js',
     './shared/engine/stops-manifest.js',
-    './shared/engine/scene-diagram.js'
+    './shared/engine/scene-diagram.js',
+    './shared/engine/scene-studio.js'
   ];
   const BUNDLE_3D_STAGE = [...BUNDLE_3D_BASE, './shared/stage-finish.js', './shared/spine-stage-pool.js'];
   const PREFETCH_3D_STOPS = 2;
@@ -633,6 +634,16 @@ html.rm .stage-focus { transition-duration: 0s; }
     return [lo, hi];
   }
 
+  // Story clip id -> Studio beat. Only these band stops render in the Studio engine; every other band stays Diagram.
+  const STUDIO_STORY = Object.freeze({
+    '13-embed': 'embed', '14-attention': 'attend', '15-compressed': 'compressed', '16-mhc': 'residual',
+    '17-router': 'route', '18-layers': 'stack', '19-vocab': 'predict', '20-training': 'frozen', '21-inference': 'frozen'
+  });
+  // Deep clip id -> Studio beat for the 5a-5g forward-pass stops; p5 keeps the Spatial engine.
+  const STUDIO_DEEP = Object.freeze({
+    '5a': 'embed', '5c': 'attend', '5d': 'compressed', '5e': 'route', '5b': 'residual', '5f': 'stack', '5g': 'predict'
+  });
+
   function journeyStop(c, withBands) {
     const D = getD();
     const id = c.from || c.id;
@@ -644,9 +655,11 @@ html.rm .stage-focus { transition-duration: 0s; }
     const si = c.stop != null ? c.stop : n - 1;
     const meta = D.stops[si];
     const step = withBands && si >= 12 ? stepForStop(si) : null;
+    const studioBeat = STUDIO_STORY[id];
+    const band = step ? { stepId: step, skin: POOL_SKIN[meta.skin], ...(studioBeat ? { engine: 'studio', studioBeat } : {}) } : null;
     return {
       ...base, pos: meta.ch, chapter: CHAPTERS[meta.ch], key: meta.ch,
-      vis: { mode: '2d', ch: meta.ch, si, skin: meta.skin, win: chapterWindow(si), band: step ? { stepId: step, skin: POOL_SKIN[meta.skin] } : null }
+      vis: { mode: '2d', ch: meta.ch, si, skin: meta.skin, win: chapterWindow(si), band }
     };
   }
 
@@ -686,6 +699,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     const stops = man.clips.map((c) => {
       const intro = c.stage === 0;
       const s = Math.max(0, (c.stage || 1) - 1);
+      const studioBeat = STUDIO_DEEP[c.id];
       return {
         id: c.id,
         title: c.title || null,
@@ -700,7 +714,8 @@ html.rm .stage-focus { transition-duration: 0s; }
         figTitle: intro ? 'Before stage 1' : `Stage ${s + 1} of 12 · ${c.title || ''}`,
         vis: {
           mode: '3d',
-          engine: c.engine || 'diagram',
+          engine: studioBeat ? 'studio' : (c.engine || 'diagram'),
+          ...(studioBeat ? { studioBeat } : {}),
           skin: 'light',
           stepId: c.stepId,
           beat: c.beat || c.id,
@@ -918,7 +933,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     bridgeEl.classList.toggle('is-on', !!fig.bridge);
     if (fig.bridge) sizeBridge(fig.bridge);
 
-    const three = v.mode === '3d' ? v : band ? { engine: 'diagram', skin: band.skin, stepId: band.stepId } : null;
+    const three = v.mode === '3d' ? v : band ? { engine: band.engine || 'diagram', studioBeat: band.studioBeat, skin: band.skin, stepId: band.stepId } : null;
     slot3d.hidden = !three;
     if (three) {
       ensurePool();
@@ -1048,6 +1063,7 @@ html.rm .stage-focus { transition-duration: 0s; }
           token: state.path.token
         };
         if (fig.three.engine === 'spatial') st.spatialBeat = fig.three.beat;
+        if (fig.three.engine === 'studio') st.studioBeat = fig.three.studioBeat;
         if (fig.three.overview) st.overview = true;
         pool.sync(st);
       }

@@ -206,6 +206,8 @@ async function verifyPathsAndInteractions(browser, base) {
     await page.waitForFunction(() => window.__oneToken.stageStats && !document.getElementById('stage').classList.contains('is-loading-3d'), null, { timeout: 60000 });
     assert.equal(await page.evaluate(() => window.__oneToken.stopIndex), 17);
     await chipOn('Story band stop 17');
+    await page.waitForFunction(() => window.__oneToken.stageStats.engine === 'studio', null, { timeout: 30000 });
+    assert.equal(await page.evaluate(() => window.__oneToken.stageStats.engine), 'studio', 'Story band stop 17 renders in the Studio engine');
     await focusOn('Story band stop 17', true);
 
     // 4. Switch to Deep -> verify "Paris" token, expandable Math/Specs/Lab details, augmented-math tooltip, and stage navigation
@@ -225,6 +227,15 @@ async function verifyPathsAndInteractions(browser, base) {
     assert.equal(await page.locator('#figRealm').getAttribute('data-realm'), 'inference');
     assert.equal(await page.locator('.sb.is-past').count(), 6, 'stages before the current one read as done');
     await focusOn('Deep start', false);
+    // Deep 5e (the router) renders in the Studio engine; found by id through the manifest, then return to where we were.
+    const deepBack = await page.evaluate(() => window.__oneToken.stopIndex);
+    const stop5e = await page.evaluate(() => window.OneTokenNarration.deep.clips.findIndex((c) => c.id === '5e'));
+    assert.ok(stop5e >= 0, 'the Deep manifest has a 5e stop');
+    await page.evaluate((i) => window.__oneToken.go(i), stop5e);
+    await page.waitForFunction(() => window.__oneToken.stageStats && window.__oneToken.stageStats.engine === 'studio', null, { timeout: 60000 });
+    assert.equal(await page.evaluate(() => window.__oneToken.stageStats.engine), 'studio', 'Deep 5e renders in the Studio engine');
+    await chipOn('Deep 5e Studio stop');
+    await page.evaluate((i) => window.__oneToken.go(i), deepBack);
     assert.ok(await page.locator('details.deep-more').count() >= 25, 'Deep has expandable Math/Specs disclosures');
 
     // Expand MoE step disclosure and click an interactive augmented-math term
@@ -317,10 +328,11 @@ async function verifySimpleWarp(browser, base, budgetMs = 160, trials = 5) {
     const errors = await attachErrorGate(page);
     await blockGoogleFonts(page);
 
-    // Measure Deep 3D (Diagram + Spatial) and Story Ch 4 (2D + 3D band) under WARP
+    // Measure Deep 3D (Studio, Diagram, Spatial) and Story Ch 4 (2D + Studio band) under WARP
     for (const [label, url, targetStop] of [
-      ['Story Ch4 3D band', base + '?rm=1&at=17#story', 17],
-      ['Deep Diagram', base + '?rm=1&at=27#deep', 27],
+      ['Story Ch4 3D band (Studio)', base + '?rm=1&at=17#story', 17],
+      ['Deep Studio', base + '?rm=1&at=27#deep', 27],
+      ['Deep Diagram', base + '?rm=1&at=32#deep', 32],
       ['Deep Spatial', base + '?rm=1&at=23#deep', 23],
     ]) {
       await page.goto(url, { waitUntil: 'load' });

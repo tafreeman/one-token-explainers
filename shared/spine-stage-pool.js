@@ -388,6 +388,8 @@
       hostEl.style.setProperty('--pin-border', spec.pinBorder);
 
       if (!scene || !THREE) return skin;
+      // Studio scenes own their background and materials; only the pin colours follow the skin.
+      if (engine === 'studio') return skin;
 
       if (scene.background?.isColor) scene.background.setHex(spec.bgHex);
       else scene.background = new THREE.Color(spec.bgHex);
@@ -639,9 +641,18 @@
       return best;
     }
 
+    function tierFor(engine) {
+      return finish && (engine === 'spatial' || engine === 'studio')
+        ? window.StageFinish.resolveTier({ quality: qualityTier, software, param: finishParam })
+        : 'off';
+    }
+
     function resolveSlotState(slot) {
       const ds = slot.dataset || {};
-      const engine = (externalState.engine || ds.engine) === 'spatial' ? 'spatial' : 'diagram';
+      const requested = externalState.engine || ds.engine;
+      // 'studio' falls back to the diagram engine when ReaderStudio did not load.
+      const engine = requested === 'spatial' ? 'spatial'
+        : (requested === 'studio' && window.ReaderStudio ? 'studio' : 'diagram');
       const skin = normalizeSkin(externalState.skin || inferSlotSkin(slot));
       const stepId = externalState.stepId ?? ds.step ?? '';
       const meta = resolveStepMeta(stepId);
@@ -664,6 +675,8 @@
       const present = Boolean(externalState.present);
       const narrated = Boolean(externalState.narrated);
       const camera = externalState.camera || ds.camera || 'director';
+      const studioBeat = externalState.studioBeat || ds.studioBeat || 'embed';
+      const activeToken = externalState.token !== undefined ? externalState.token : token;
 
       return {
         engine,
@@ -680,6 +693,10 @@
           present,
           narrated,
           camera,
+          studioBeat,
+          skin,
+          token: activeToken,
+          look: engine === 'studio' && tierFor(engine) === 'off' ? 'schematic' : 'studio',
           labels,
           settings: { ...settings }
         }
@@ -705,6 +722,8 @@
         s.recap ? 1 : 0,
         s.present ? 1 : 0,
         s.camera,
+        s.studioBeat,
+        s.look,
         s.settings.cache,
         s.settings.kv,
         s.settings.effort,
@@ -730,7 +749,8 @@
       }
 
       const { engine, skin, sceneState } = resolveSlotState(slot);
-      const api = engine === 'spatial' ? window.ReaderSpatial : window.ReaderDiagram;
+      const api = engine === 'spatial' ? window.ReaderSpatial
+        : (engine === 'studio' ? window.ReaderStudio : window.ReaderDiagram);
       if (!api || !window.ReaderTheme) {
         hideOverlay();
         return;
@@ -776,6 +796,13 @@
 
         applySkin(engine, current, skin);
 
+        const spatialToneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+        renderer.shadowMap.enabled = engine === 'spatial' && !software && !lowPower && qualityTier === 'high';
+        // The finish covers Spatial and Studio; Diagram keeps its direct render.
+        // Computed before update() because Studio picks its look from the tier.
+        finishTier = tierFor(engine);
+        if (engine === 'studio') sceneState.look = finishTier !== 'off' ? 'studio' : 'schematic';
+
         const started = performance.now();
         const snapCamera = slotChanged || engineChanged || resized || snapNext;
         const pinState = current.update(
@@ -786,23 +813,23 @@
         snapNext = false;
         moving = Boolean(pinState?.moving);
 
-        const spatialToneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
-        renderer.shadowMap.enabled = engine === 'spatial' && !software && !lowPower && qualityTier === 'high';
-        // The studio finish covers the Spatial hall for now; Diagram keeps its direct render.
-        finishTier = finish && engine === 'spatial'
-          ? window.StageFinish.resolveTier({ quality: qualityTier, software, param: finishParam })
-          : 'off';
+        const studio = engine === 'studio';
         if (finishTier !== 'off') {
           const drawn = finish.render(current.scene, current.camera, {
             tier: finishTier,
-            toneMapping: spatialToneMapping,
-            exposure: current.exposure ?? 1.04
+            toneMapping: studio ? THREE.ACESFilmicToneMapping : spatialToneMapping,
+            exposure: studio ? (current.exposure ?? 1) : (current.exposure ?? 1.04)
           });
           calls = drawn.calls;
           lastTriangles = drawn.triangles;
         } else {
-          renderer.toneMapping = engine === 'spatial' ? spatialToneMapping : THREE.NoToneMapping;
-          renderer.toneMappingExposure = engine === 'spatial' ? (current.exposure ?? 1.04) : 1;
+          if (studio) {
+            renderer.toneMapping = sceneState.look === 'studio' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+            renderer.toneMappingExposure = current.exposure ?? 1;
+          } else {
+            renderer.toneMapping = engine === 'spatial' ? spatialToneMapping : THREE.NoToneMapping;
+            renderer.toneMappingExposure = engine === 'spatial' ? (current.exposure ?? 1.04) : 1;
+          }
           renderer.render(current.scene, current.camera);
           calls = renderer.info.render.calls;
           lastTriangles = renderer.info.render.triangles;
@@ -846,6 +873,7 @@
       const found = Array.from(container.querySelectorAll('.spine-stage-slot'));
       for (const slot of found) {
         if (!slot.querySelector('.spine-slot-poster')) {
+          // Studio reuses the diagram poster.
           const engine = slot.dataset.engine === 'spatial' ? 'spatial' : 'diagram';
           slot.prepend(buildPosterSvg(engine));
         }

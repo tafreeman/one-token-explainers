@@ -21,7 +21,7 @@
   });
 
   // drawings: 2D chapter drawings (ch1–ch6), the release gate, and the bridges between chapters.
-  // steps: 3D Diagram views by lesson step id. spatial: 3D Spatial beats by beat id.
+  // steps: 3D Diagram views by lesson step id. spatial: 3D Spatial beats by beat id. studio: Studio beats by id.
   const FIGURES = {
     drawings: {
       ch1:    { kind: 'mixed', note: 'Published: 33T-token corpus, {vocab|fmt}-token vocabulary · Illustrative: IDs 4182, 287' },
@@ -95,6 +95,17 @@
       p6:   { kind: 'illustrative', note: 'Illustrative: concept picture, no numbers stated' },
       p7:   { kind: 'illustrative', note: 'Illustrative: concept picture, no numbers stated' },
       '7e': { kind: 'illustrative', note: 'Illustrative: the whole journey, drawn as a concept picture' }
+    },
+    // studio: 3D Studio engine beats by beat id (Story chapter 4 bands and Deep 5a-5g).
+    studio: {
+      embed:      { kind: 'mixed', note: 'Published: {vocab|fmt} × {width|fmt} embedding table · Illustrative: the vector values' },
+      attend:     { kind: 'mixed', note: 'Published: causal mask, {window}-token local window · Illustrative: attention weights' },
+      compressed: { kind: 'mixed', note: 'Published: compressed blocks + an exact {window}-token window · Illustrative: the blocks drawn' },
+      residual:   { kind: 'mixed', note: 'Published: {streams}-stream mHC residual across {layers} layers · Illustrative: stream values' },
+      route:      { kind: 'mixed', note: 'Published: top-{experts.active} of {experts.routed} + {experts.shared} shared expert · Illustrative: which experts fire' },
+      stack:      { kind: 'published', note: 'Published: the {layers}-layer tower, one layer after another' },
+      predict:    { kind: 'mixed', note: 'Published: {vocab|fmt} logits, then a softmax · Illustrative: the vocabulary scores' },
+      frozen:     { kind: 'mixed', note: 'Published: weights are fixed once training ends · Illustrative: the tower drawn at rest' }
     }
   };
 
@@ -116,10 +127,15 @@
     if (vis.mode === 'bridge') return FIGURES.drawings[vis.bridge] || null;
     if (vis.mode === '2d') {
       const drawing = FIGURES.drawings[vis.gate ? 'gate' : 'ch' + (vis.ch + 1)] || null;
-      const band = vis.band ? FIGURES.steps[vis.band.stepId] || null : null;
+      const band = vis.band
+        ? (vis.band.engine === 'studio' ? FIGURES.studio[vis.band.studioBeat] : FIGURES.steps[vis.band.stepId]) || null
+        : null;
       return vis.band && !band ? null : combine(drawing, band);
     }
-    if (vis.mode === '3d') return (vis.engine === 'spatial' ? FIGURES.spatial[vis.beat] : FIGURES.steps[vis.stepId]) || null;
+    if (vis.mode === '3d') {
+      if (vis.engine === 'studio') return FIGURES.studio[vis.studioBeat] || null;
+      return (vis.engine === 'spatial' ? FIGURES.spatial[vis.beat] : FIGURES.steps[vis.stepId]) || null;
+    }
     return null;
   }
 

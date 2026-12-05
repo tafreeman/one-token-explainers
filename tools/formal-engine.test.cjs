@@ -749,6 +749,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       advanceTime(ms) { now += ms; },
       rafCount: () => rafCallbacks.size,
       timerCount: () => timers.size,
+      poolCalls,
       realJD,
     };
   }
@@ -923,6 +924,66 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       vmEnv.audio.emit('ended');
     });
     assert.equal(vmEnv.api.stopIndex, vmEnv.api.stopCount);
+  });
+
+  const STUDIO_STORY_EXPECT = {
+    '13-embed': 'embed', '14-attention': 'attend', '15-compressed': 'compressed', '16-mhc': 'residual',
+    '17-router': 'route', '18-layers': 'stack', '19-vocab': 'predict', '20-training': 'frozen', '21-inference': 'frozen',
+  };
+  const STUDIO_DEEP_EXPECT = { '5a': 'embed', '5c': 'attend', '5d': 'compressed', '5e': 'route', '5b': 'residual', '5f': 'stack', '5g': 'predict' };
+
+  // Drives the real controller to a stop and returns the state frame() handed to pool.sync.
+  const syncAt = (vmEnv, index) => {
+    vmEnv.poolCalls.length = 0;
+    vmEnv.api.go(index);
+    vmEnv.flushRaf();
+    vmEnv.advanceTime(1000); // past the engine-change dip, which hides the stage for a moment
+    vmEnv.flushRaf();
+    vmEnv.flushRaf();
+    return vmEnv.poolCalls.filter((c) => c.engine).pop();
+  };
+
+  test('Deep 5a-5g render in the Studio engine with their mapped beats, and p5 stays Spatial', () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#deep');
+    const clips = MANIFESTS.deep.clips;
+    for (const [id, beat] of Object.entries(STUDIO_DEEP_EXPECT)) {
+      const st = syncAt(vmEnv, clips.findIndex((c) => c.id === id));
+      assert.ok(st, `Deep ${id} reached pool.sync`);
+      assert.equal(st.engine, 'studio', `Deep ${id} engine`);
+      assert.equal(st.studioBeat, beat, `Deep ${id} studio beat`);
+    }
+    const p5 = syncAt(vmEnv, clips.findIndex((c) => c.id === 'p5'));
+    assert.equal(p5.engine, 'spatial', 'p5 stays Spatial');
+    assert.equal(p5.spatialBeat, 'p5');
+    assert.equal(p5.studioBeat, undefined, 'a Spatial stop carries no Studio beat');
+  });
+
+  test('Story band stops 13-21 render in the Studio engine and every other band stays Diagram', () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#story');
+    const clips = MANIFESTS.story.clips;
+    let otherBands = 0;
+    clips.forEach((c, i) => {
+      const id = c.from || c.id;
+      const m = /^(?:key-)?(\d{2})-/.exec(id);
+      if (!m || id === 'release-gate' || +m[1] === 0 || +m[1] === 31) return;
+      if ((c.stop != null ? c.stop : +m[1] - 1) < 12) return;
+      const st = syncAt(vmEnv, i);
+      if (STUDIO_STORY_EXPECT[id]) {
+        assert.ok(st, `Story ${c.id} reached pool.sync`);
+        assert.equal(st.engine, 'studio', `Story ${c.id} engine`);
+        assert.equal(st.studioBeat, STUDIO_STORY_EXPECT[id], `Story ${c.id} studio beat`);
+      } else {
+        otherBands += 1;
+        if (st) {
+          assert.equal(st.engine, 'diagram', `Story ${c.id} stays Diagram`);
+          assert.equal(st.studioBeat, undefined);
+        }
+      }
+    });
+    assert.ok(Object.keys(STUDIO_STORY_EXPECT).every((id) => clips.some((c) => (c.from || c.id) === id)), 'all nine Studio Story clips exist');
+    assert.ok(otherBands >= 0);
   });
 });
 
@@ -1990,7 +2051,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     assert.equal(a.pendingScripts.length, 0, 'no 3D code three stops ahead of chapter 4');
     a.win.__oneToken.go(first - 2);
     const lazyBatch = a.pendingScripts.splice(0), lazy = short(lazyBatch);
-    assert.ok(lazy.includes('vendor/three-r160.min.js') && lazy.includes('spine-stage-pool.js') && lazy.includes('engine/scene-diagram.js'), `prefetch batch ${lazy}`);
+    assert.ok(lazy.includes('vendor/three-r160.min.js') && lazy.includes('spine-stage-pool.js') && lazy.includes('engine/scene-diagram.js') && lazy.includes('engine/scene-studio.js'), `prefetch batch ${lazy}`);
     a.win.__oneToken.go(first);
     const stage = a.nodesById.get('stage');
     assert.ok(stage.classList.contains('has-band') && stage.classList.contains('is-loading-3d'), 'band shows its loading state until the code arrives');
@@ -2110,6 +2171,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     let prevEngine = null;
     for (const clip of MANIFESTS.deep.clips) {
       const eng = clip.engine || 'diagram';
+      // Studio is chosen by index.html's STUDIO_* maps, never by the narration manifests.
       assert.ok(eng === 'diagram' || eng === 'spatial', `Deep clip ${clip.id} invalid engine ${eng}`);
       if (clip.stepId) {
         assert.ok(validStepIds.has(clip.stepId), `Deep clip ${clip.id} references unknown stepId ${clip.stepId}`);

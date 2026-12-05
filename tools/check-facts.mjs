@@ -230,6 +230,49 @@ check('pending re-record ids name real clips', pending.every((id) => lockIds.has
 const flatKL = [...recordedText()].filter(([, t]) => t.split(/(?<=[.!?])\s+/).some((s) => /K ?L penalty/.test(s) && !/\b(?:can|may|might)\b|V4|DeepSeek/.test(s))).map(([k]) => k);
 check('unhedged spoken KL-penalty lines are queued for re-record', flatKL.every((k) => pending.includes(k)), flatKL.filter((k) => !pending.includes(k)).join(', '));
 
+// 10b. Studio engine guards: beats named by index.html exist, tags are marked illustrative, pins are short and
+// number-free, no model count is hard-coded, and every beat has a provenance entry. A missing engine fails loudly.
+const STUDIO_PATH = 'shared/engine/scene-studio.js';
+const studioMap = (name) => {
+  const m = new RegExp(`const ${name} = Object[.]freeze[(]([{][^}]*[}])[)]`).exec(src.root);
+  return m ? Function(`return (${m[1]})`)() : null;
+};
+const studioStory = studioMap('STUDIO_STORY');
+const studioDeep = studioMap('STUDIO_DEEP');
+check('index.html declares STUDIO_STORY and STUDIO_DEEP', Boolean(studioStory && studioDeep));
+let studio = null;
+if (!existsSync(join(ROOT, STUDIO_PATH))) {
+  check(`${STUDIO_PATH} exists (Studio checks a-e cannot run without it)`, false, 'file is missing');
+} else {
+  try {
+    studio = createRequire(import.meta.url)(join(ROOT, STUDIO_PATH));
+  } catch (err) {
+    check(`${STUDIO_PATH} loads in node without THREE or a DOM`, false, String(err.message).split('\n')[0]);
+  }
+}
+if (studio) {
+  const beats = Array.isArray(studio.BEATS) ? studio.BEATS : [];
+  const ids = new Set(beats.map((b) => b.id));
+  check('Studio BEATS is a non-empty array', beats.length > 0);
+  const named = [...Object.values(studioStory || {}), ...Object.values(studioDeep || {})];
+  check('every Studio beat named in index.html exists in scene-studio BEATS', named.every((b) => ids.has(b)), named.filter((b) => !ids.has(b)).join(', '));
+  for (const id of ['embed', 'attend', 'route', 'predict']) {
+    const beat = beats.find((b) => b.id === id);
+    check(`Studio beat ${id} carries tags`, Boolean(beat && Array.isArray(beat.tags) && beat.tags.length > 0));
+  }
+  const badTags = beats.flatMap((b) => (b.tags || []).filter((t) => !/illustrative/i.test(t)).map((t) => `${b.id}: "${t}"`));
+  check('every Studio tag contains "illustrative"', badTags.length === 0, badTags.join('; '));
+  const badPins = beats.filter((b) => typeof b.pin !== 'string' || b.pin.length > 28 || /\d/.test(b.pin)).map((b) => `${b.id}: "${b.pin}"`);
+  check('Studio pins are at most 28 characters with no digits', badPins.length === 0, badPins.join('; '));
+  const code = read(STUDIO_PATH).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  // Whole numbers only: skip hex literals (0x...), identifiers/decimals that merely contain the digits.
+  const literal = code.replace(/\b0[xX][0-9a-fA-F]+\b/g, '').match(/(?<![\w.])(?:7,168|7168|129280|384|61)(?![\w.])/g);
+  check('scene-studio.js hard-codes no model counts (61, 384, 7168, 129280, 7,168)', !literal, literal && literal.join(', '));
+  const prov = createRequire(import.meta.url)(join(ROOT, 'shared/figure-provenance.js'));
+  const noEntry = beats.map((b) => b.id).filter((id) => !prov.FIGURES.studio || !prov.FIGURES.studio[id]);
+  check('every Studio beat has a provenance entry', noEntry.length === 0, noEntry.join(', '));
+}
+
 // 11. Every inline script in live pages parses cleanly.
 const tmp = mkdtempSync(join(tmpdir(), 'check-facts-'));
 try {
