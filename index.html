@@ -167,6 +167,8 @@ h1, h2, h3, p { margin: 0; }
 .stage-3d { position: relative; min-height: 0; border-top: 1.25px solid transparent; transition: border-color .6s; }
 .stage.has-band .stage-3d { border-top-color: var(--c-line, rgba(125, 135, 155, .32)); }
 .stage-3d .spine-stage-slot { position: absolute; inset: 0; }
+/* Story fetches its 3D code a few stops before chapter 4; a direct jump there shows this until it arrives. */
+.stage.is-loading-3d .stage-3d::after { content: 'Loading the 3D view…'; position: absolute; inset: 0; display: grid; place-items: center; font: 500 14px/1.3 var(--sans); color: var(--sv-ink2, var(--muted)); }
 .spine-pool-host { z-index: 4; }
 html.rm .stage, html.rm .stage-2d, html.rm .stage-2d > svg.sv, html.rm .stage-bridge { transition-duration: 0s; }
 /* One focal callout per beat: the box the narration is about stays lit, the rest of the drawing dims. */
@@ -558,14 +560,14 @@ html.rm .stage-focus { transition-duration: 0s; }
     './shared/engine/stops-manifest.js',
     './shared/engine/scene-diagram.js'
   ];
+  const BUNDLE_3D_STAGE = [...BUNDLE_3D_BASE, './shared/stage-finish.js', './shared/spine-stage-pool.js'];
+  const PREFETCH_3D_STOPS = 2;
   const ROUTE_BUNDLES = {
     quick: ['./shared/journey-drawings.js', './shared/narration/manifests/quick.js'],
+    // Story draws in 2D until chapter 4; its 3D band code (BUNDLE_3D_STAGE) loads a few stops ahead of it.
     story: [
       './shared/concept-map.js',
       './shared/journey-drawings.js',
-      ...BUNDLE_3D_BASE,
-      './shared/stage-finish.js',
-      './shared/spine-stage-pool.js',
       './shared/narration/manifests/story.js'
     ],
     deep: [
@@ -672,8 +674,9 @@ html.rm .stage-focus { transition-duration: 0s; }
   function buildStory(man) {
     const token = tokenFor(man.token);
     const stops = withEntryBridges(man.clips.map(c => journeyStop(c, true)));
+    const first3d = stops.findIndex(s => s.vis.band);
     return {
-      key: 'story', name: 'Story', token, stops, total: man.totalDuration,
+      key: 'story', name: 'Story', token, stops, total: man.totalDuration, first3d: first3d < 0 ? null : first3d,
       track: { stations: CH_SHORT, gate: 2.5, token }, next: 'deep'
     };
   }
@@ -732,7 +735,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     const nar = getNAR();
     if (!nar[key]) return false;
     if (key === 'quick') return Boolean(getD());
-    if (key === 'story') return Boolean(getD() && getCM() && window.SpineStagePool);
+    if (key === 'story') return Boolean(getD() && getCM());
     if (key === 'deep') return Boolean(getCM() && window.SpineStagePool && window.DeepDetails);
     return false;
   }
@@ -830,6 +833,32 @@ html.rm .stage-focus { transition-duration: 0s; }
   }
   const hide3d = () => { if (pool) pool.sync({ slot: OFFSTAGE }); };
 
+  // The pooled 3D stage's code. Deep's bundle includes it; Story asks for it a few stops before its first band,
+  // or at once when a reader jumps straight to one. If it fails to load, Story's bands fall back to the drawing.
+  const lazy3d = { promise: null, failed: false };
+  const has3d = () => Boolean(window.SpineStagePool);
+  function ensure3d() {
+    if (has3d()) return Promise.resolve(true);
+    if (lazy3d.failed) return Promise.resolve(false);
+    if (!lazy3d.promise) {
+      lazy3d.promise = Promise.all(BUNDLE_3D_STAGE.map(loadScript)).then(() => {
+        stageEl.classList.remove('is-loading-3d');
+        if (fig.three && state.path) { ensurePool(); kickFrame(); }
+        return true;
+      }, () => {
+        lazy3d.failed = true;
+        lazy3d.promise = null;
+        if (fig.stop && fig.stop.vis.band) applyFigure(fig.stop);
+        return false;
+      });
+    }
+    return lazy3d.promise;
+  }
+  function prefetch3d(i) {
+    const first = state.path && state.path.first3d;
+    if (first != null && i >= first - PREFETCH_3D_STOPS) ensure3d();
+  }
+
   const fig = { stop: null, d2: null, bridge: null, bridgeAt: 0, engine: null, dipUntil: 0, lastNow: 0, raf: 0, mob3d: false, focus: null };
 
   function cancelFigRaf() {
@@ -849,7 +878,7 @@ html.rm .stage-focus { transition-duration: 0s; }
 
   function syncMobFlip() {
     const v = fig.stop?.vis;
-    const canFlip = Boolean(v && v.mode === '2d' && v.band);
+    const canFlip = Boolean(v && v.mode === '2d' && v.band && !lazy3d.failed);
     $('mobFlip').hidden = !canFlip;
     if (!canFlip) fig.mob3d = false;
     $('mobFlip').setAttribute('aria-pressed', String(fig.mob3d));
@@ -865,12 +894,15 @@ html.rm .stage-focus { transition-duration: 0s; }
   function applyFigure(s) {
     const v = s.vis;
     const D = getD();
+    const band = v.mode === '2d' && v.band && !lazy3d.failed ? v.band : null;
     for (const c of Object.values(SKIN_CLASS)) stageEl.classList.remove(c);
     const bridgeInfo = D && (v.enter ? D.bridgeInfo[v.enter] : v.bridge ? D.bridgeInfo[v.bridge] : null);
     stageEl.classList.add(bridgeInfo && bridgeInfo.skin && v.mode === 'bridge' ? bridgeInfo.skin : SKIN_CLASS[v.skin] || 'skin-light');
     stageEl.classList.toggle('only-3d', v.mode === '3d');
-    stageEl.classList.toggle('has-band', v.mode === '2d' && !!v.band);
-    stageEl.classList.toggle('band-side', v.mode === '2d' && !!v.band && v.ch === 3);
+    stageEl.classList.toggle('has-band', !!band);
+    stageEl.classList.toggle('band-side', !!band && v.ch === 3);
+    stageEl.classList.toggle('is-loading-3d', !!band && !has3d());
+    if (band && !has3d()) ensure3d();
 
     const name = v.mode === '2d' ? (v.gate ? 'gate' : 'ch' + (v.ch + 1)) : null;
     Object.entries(drawings).forEach(([k, d]) => d.svg.classList.toggle('is-on', k === name));
@@ -886,7 +918,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     bridgeEl.classList.toggle('is-on', !!fig.bridge);
     if (fig.bridge) sizeBridge(fig.bridge);
 
-    const three = v.mode === '3d' ? v : v.band ? { engine: 'diagram', skin: v.band.skin, stepId: v.band.stepId } : null;
+    const three = v.mode === '3d' ? v : band ? { engine: 'diagram', skin: band.skin, stepId: band.stepId } : null;
     slot3d.hidden = !three;
     if (three) {
       ensurePool();
@@ -1448,6 +1480,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     audio.src = s.url;
     audio.muted = state.muted;
     markStop(i);
+    prefetch3d(i);
     if (!opts.skipScroll) scrollToStop(i);
     setCue(0);
     if (state.paused) return;

@@ -198,8 +198,12 @@ async function verifyPathsAndInteractions(browser, base) {
     await page.locator('#end .btn').click();
     await page.waitForFunction(() => window.__oneToken.route === 'story');
     assert.equal(await page.evaluate(() => window.__oneToken.token.word), 'sat');
+    // Story starts in 2D: three.js and the 3D stage load only as chapter 4 approaches (or on a jump there).
+    const loaded3d = () => page.evaluate(() => Boolean(window.SpineStagePool) || performance.getEntriesByType('resource').some((e) => /three-r160|spine-stage-pool\.js/.test(e.name)));
+    assert.equal(await loaded3d(), false, 'Story start loads no 3D code');
     await page.evaluate(() => window.__oneToken.go(17));
     await page.waitForFunction(() => document.getElementById('stage').classList.contains('has-band'));
+    await page.waitForFunction(() => window.__oneToken.stageStats && !document.getElementById('stage').classList.contains('is-loading-3d'), null, { timeout: 60000 });
     assert.equal(await page.evaluate(() => window.__oneToken.stopIndex), 17);
     await chipOn('Story band stop 17');
     await focusOn('Story band stop 17', true);
@@ -277,7 +281,16 @@ async function verifyOfflineFileMode(browser) {
     assert.equal(await page.locator('#loadError').isHidden(), true, 'file:// loads offline UMD narration manifests cleanly');
     assert.match(await page.locator('[data-meta="quick"]').textContent(), /20 stops/);
 
-    await page.locator('a[data-path="deep"]').click();
+    // Story's lazy 3D band loads over file:// too.
+    await page.locator('a[data-path="story"]').click();
+    await page.waitForFunction(() => window.__oneToken.route === 'story');
+    await page.evaluate(() => window.__oneToken.go(17));
+    await page.waitForFunction(() => window.__oneToken.stageStats && window.__oneToken.stageStats.frames > 0, null, { timeout: 60000 });
+    assert.equal(await page.locator('#stage').evaluate((n) => n.classList.contains('has-band') && !n.classList.contains('is-loading-3d')), true, 'file:// Story band shows 3D');
+
+    await page.locator('a.mark').click();
+    await page.waitForFunction(() => window.__oneToken.route === 'entry');
+    await page.locator('#entry a[data-path="deep"]').click();
     await page.waitForFunction(() => window.__oneToken.route === 'deep');
     assert.equal(await page.evaluate(() => window.__oneToken.token.word), 'Paris');
 
@@ -292,7 +305,7 @@ async function verifyOfflineFileMode(browser) {
     assert.equal(await page.locator('#srcList li').count(), require('../shared/engine/deep-details.js').sources.length);
 
     assert.deepEqual(errors, [], `Offline file:// console errors: ${errors.join('; ')}`);
-    console.log('Offline file:// verification passed for root, Deep, Labs, and Sources');
+    console.log('Offline file:// verification passed for root, Story 3D band, Deep, Labs, and Sources');
   } finally {
     await context.close();
   }

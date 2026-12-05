@@ -1783,7 +1783,8 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     assert.ok(transitions >= 500, `expected >= 500 transitions, explored ${transitions}`);
   });
 
-  test('real index.html controller resists out-of-order async bundle loads and resolves all deep-link hashes cleanly', async () => {
+  // A route-level VM of index.html whose <script> loads stay pending until a test resolves them.
+  function bootRouteVm() {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].filter((m) => !/\bsrc=/.test(m[0]));
     const inlineScript = scripts[scripts.length - 1][1];
@@ -1886,12 +1887,29 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     });
 
     vm.runInContext(inlineScript, ctx);
+    const fireHash = (h) => { location.hash = h; for (const fn of winListeners.get('hashchange') || []) fn(); };
+    const stubJourneyDrawings = () => {
+      const jdWin = {};
+      vm.runInContext(fs.readFileSync(path.join(ROOT, 'shared/journey-drawings.js'), 'utf8'),
+        vm.createContext({ window: jdWin, document: { documentElement: makeNode('html') }, location: { search: '' }, matchMedia: () => ({ matches: false }), URLSearchParams, console }));
+      const stubDraw = () => ({ anchor: null, aspect: 1, cw: 480, mobile: false, m: 1, mt: 1, render() {} });
+      win.JourneyDrawings = {
+        ...jdWin.JourneyDrawings, ensureDefs() {}, setReducedMotion() {},
+        releaseGate: stubDraw,
+        chapters: Object.fromEntries(Object.keys(jdWin.JourneyDrawings.chapters).map((k) => [k, stubDraw])),
+        bridges: Object.fromEntries(Object.keys(jdWin.JourneyDrawings.bridges).map((k) => [k, stubDraw])),
+      };
+    };
+    return { win, location, nodesById, pendingScripts, fireHash, stubJourneyDrawings };
+  }
+
+  test('real index.html controller resists out-of-order async bundle loads and resolves all deep-link hashes cleanly', async () => {
+    const { win, location, nodesById, pendingScripts, fireHash, stubJourneyDrawings } = bootRouteVm();
     assert.equal(win.__ready, true, 'Entry boots synchronously with only index manifest');
     assert.equal(win.__oneToken.route, 'entry');
     assert.equal(pendingScripts.length, 0, 'Entry loads zero lazy scripts');
 
     // Trigger #deep, then immediately switch to #quick before #deep finishes loading.
-    const fireHash = (h) => { location.hash = h; for (const fn of winListeners.get('hashchange') || []) fn(); };
     fireHash('#deep');
     const deepBatch = pendingScripts.splice(0);
     assert.ok(deepBatch.length >= 5, 'Deep requested its 3D+manifest bundle');
@@ -1901,16 +1919,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     assert.equal(quickBatch.length, 2, 'Quick only requests journey-drawings.js + quick.js (zero Three.js)');
 
     // Resolve Quick first (populate globals as the scripts would).
-    const jdWin = {};
-    vm.runInContext(fs.readFileSync(path.join(ROOT, 'shared/journey-drawings.js'), 'utf8'),
-      vm.createContext({ window: jdWin, document: { documentElement: makeNode('html') }, location: { search: '' }, matchMedia: () => ({ matches: false }), URLSearchParams, console }));
-    const stubDraw = () => ({ anchor: null, aspect: 1, cw: 480, mobile: false, m: 1, mt: 1, render() {} });
-    win.JourneyDrawings = {
-      ...jdWin.JourneyDrawings, ensureDefs() {}, setReducedMotion() {},
-      releaseGate: stubDraw,
-      chapters: Object.fromEntries(Object.keys(jdWin.JourneyDrawings.chapters).map((k) => [k, stubDraw])),
-      bridges: Object.fromEntries(Object.keys(jdWin.JourneyDrawings.bridges).map((k) => [k, stubDraw])),
-    };
+    stubJourneyDrawings();
     win.OneTokenNarration.quick = MANIFESTS.quick;
     quickBatch.forEach((s) => s.onload());
     await new Promise((r) => setImmediate(r));
@@ -1946,6 +1955,70 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
 
     fireHash('#concept=moe-router');
     assert.equal(location.replaced, './labs/index.html#concept=moe-router');
+  });
+
+  test('Story loads its 3D code lazily: none at start, two stops before the first band, at once on a jump; a failed load falls back to 2D', async () => {
+    const tick = () => new Promise((r) => setImmediate(r));
+    const short = (batch) => batch.map((sc) => sc.src.replace(/^\.\/shared\//, ''));
+    const CM = require('../shared/concept-map.js');
+    const resolveStory = async (env, hash) => {
+      env.fireHash(hash);
+      const batch = env.pendingScripts.splice(0);
+      assert.deepEqual(short(batch), ['concept-map.js', 'journey-drawings.js', 'narration/manifests/story.js'], 'Story starts with 2D code only');
+      env.stubJourneyDrawings();
+      env.win.ConceptMap = CM;
+      env.win.OneTokenNarration.story = MANIFESTS.story;
+      batch.forEach((sc) => sc.onload());
+      await tick();
+      assert.equal(env.win.__oneToken.route, 'story');
+    };
+    // Mirrors buildStory: clips from chapter 4 on (Journey stop 12+) carry a 3D band.
+    const hasBand = (c) => {
+      const id = c.from || c.id, m = /^(?:key-)?(\d{2})-/.exec(id);
+      if (!m || id === 'release-gate' || +m[1] === 0 || +m[1] === 31) return false;
+      const si = c.stop != null ? c.stop : +m[1] - 1;
+      return si >= 12;
+    };
+    const first = MANIFESTS.story.clips.findIndex(hasBand);
+    assert.ok(first > 4, `first band stop ${first}`);
+
+    // 1. Reading in order: no 3D code until two stops before the first band.
+    const a = bootRouteVm();
+    await resolveStory(a, '#story');
+    assert.equal(a.win.__oneToken.stopIndex, 0);
+    a.win.__oneToken.go(first - 3);
+    assert.equal(a.pendingScripts.length, 0, 'no 3D code three stops ahead of chapter 4');
+    a.win.__oneToken.go(first - 2);
+    const lazyBatch = a.pendingScripts.splice(0), lazy = short(lazyBatch);
+    assert.ok(lazy.includes('vendor/three-r160.min.js') && lazy.includes('spine-stage-pool.js') && lazy.includes('engine/scene-diagram.js'), `prefetch batch ${lazy}`);
+    a.win.__oneToken.go(first);
+    const stage = a.nodesById.get('stage');
+    assert.ok(stage.classList.contains('has-band') && stage.classList.contains('is-loading-3d'), 'band shows its loading state until the code arrives');
+    assert.equal(a.pendingScripts.length, 0, 'the band stop reuses the in-flight load');
+    let created = 0;
+    a.win.SpineStagePool = { create: () => { created++; return { sync() {}, setToken() {}, stats: () => ({ calls: 0 }) }; } };
+    lazyBatch.forEach((sc) => sc.onload());
+    await tick();
+    assert.equal(stage.classList.contains('is-loading-3d'), false, 'loading state clears once the code arrives');
+    assert.equal(stage.classList.contains('has-band'), true);
+    assert.equal(created, 1, 'the 3D pool is created for the band stop');
+
+    // 2. A deep link straight into chapter 4 asks for the 3D code at once; if it fails, the band falls back to 2D.
+    const b = bootRouteVm();
+    await resolveStory(b, '#ch4');
+    assert.equal(b.win.__oneToken.stopIndex, first, '#ch4 opens the first band stop');
+    const bStage = b.nodesById.get('stage');
+    assert.ok(bStage.classList.contains('is-loading-3d'), 'loading state while the jump fetches 3D');
+    const failBatch = b.pendingScripts.splice(0);
+    assert.ok(short(failBatch).includes('vendor/three-r160.min.js'), 'a jump fetches the 3D code at once');
+    failBatch[0].onerror();
+    await tick();
+    assert.equal(bStage.classList.contains('has-band'), false, 'a failed 3D load falls back to the 2D drawing');
+    assert.equal(bStage.classList.contains('is-loading-3d'), false);
+    assert.equal(b.nodesById.get('mobFlip').hidden, true, 'no 3D flip without 3D');
+    assert.equal(b.win.__oneToken.route, 'story', 'the path stays open');
+    b.win.__oneToken.go(first + 1);
+    assert.equal(b.pendingScripts.length, 0, 'no retry storm after a failed load');
   });
 
   test('display copy invariant: manifests/index.js matches all 4 tracks and zero phonetic TTS strings leak to screen', () => {
