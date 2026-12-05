@@ -330,11 +330,7 @@
           // WebGL's default drawing buffer may have been discarded between frames.
           // Repaint the outgoing canonical pose before taking the transition snapshot.
           const previous = scenes[renderedView];
-          if (previous) {
-            renderer.toneMapping = renderedView === 'spatial' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-            renderer.toneMappingExposure = renderedView === 'spatial' ? (previous.exposure ?? 1) : 1;
-            renderer.render(previous.scene, previous.camera);
-          }
+          if (previous) renderView(renderedView, previous);
           fadeCanvas.width = canvas.width;
           fadeCanvas.height = canvas.height;
           fadeCtx.clearRect(0, 0, fadeCanvas.width, fadeCanvas.height);
@@ -355,12 +351,9 @@
         const pinState = current.update({...state, reducedMotion: reduced.matches, snapCamera}, width / height, width);
         snapNext = false;
         moving = Boolean(pinState.moving);
-        renderer.toneMapping = view === 'spatial' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-        renderer.toneMappingExposure = view === 'spatial' ? (current.exposure ?? 1) : 1;
-        renderer.render(current.scene, current.camera);
+        renderView(view, current);
         if (view === 'spatial') noteSpatialCost(performance.now() - started);
         frames++;
-        calls = renderer.info.render.calls;
         viewport.dataset.render = 'ready';
         lastFrame = pinState.frame || null;
         current.camera.updateMatrixWorld();
@@ -394,6 +387,29 @@
     // Spatial is the heavy view. Several slow draws in a row (a much lower bar on devices
     // that report little memory or few cores) tell the reader to fall back to the Diagram.
     const qualityParam = new URLSearchParams(location.search).get('quality');
+    // Studio finish (shared/stage-finish.js) for the Spatial view; ?finish=off keeps the direct render.
+    const finishParam = new URLSearchParams(location.search).get('finish');
+    let finish = null, finishTier = 'off', lastTriangles = 0;
+    function createFinish() {
+      finish?.dispose(); finish = null;
+      if (window.StageFinish && finishParam !== 'off') {
+        try { finish = window.StageFinish.create(THREE, renderer); } catch (err) { console.warn('StageFinish unavailable:', err); }
+      }
+    }
+    function renderView(view, sc) {
+      finishTier = finish && view === 'spatial'
+        ? window.StageFinish.resolveTier({ quality: qualityTier, software, param: finishParam }) : 'off';
+      if (finishTier !== 'off') {
+        const drawn = finish.render(sc.scene, sc.camera, { tier: finishTier, toneMapping: THREE.ACESFilmicToneMapping,
+          exposure: sc.exposure ?? 1 });
+        calls = drawn.calls; lastTriangles = drawn.triangles;
+        return;
+      }
+      renderer.toneMapping = view === 'spatial' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+      renderer.toneMappingExposure = view === 'spatial' ? (sc.exposure ?? 1) : 1;
+      renderer.render(sc.scene, sc.camera);
+      calls = renderer.info.render.calls; lastTriangles = renderer.info.render.triangles;
+    }
     const lowPower = navigator.connection?.saveData || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2;
     let software = false, cpuDriver = false;
     qualityTier = qualityParam === 'high' ? 'high' : (qualityParam === 'low' || lowPower) ? 'low' : 'high';
@@ -445,7 +461,7 @@
         // step/view/camera name what the last frame actually drew, which can trail the page's state.
         return { frames, calls, revision, lost, suspended, moving, step: renderedStep ?? null, view: renderedView ?? null,
           camera: renderedCamera ?? null, frame: lastFrame,
-          qualityTier, pixelRatio, p95FrameMs, cameraPose: lastCameraPose, triangles: renderer?.info.render.triangles ?? 0,
+          qualityTier, finish: finishTier, pixelRatio, p95FrameMs, cameraPose: lastCameraPose, triangles: lastTriangles,
           buffer: renderer ? [canvas.width, canvas.height] : [0, 0] };
       }
     };
@@ -472,6 +488,7 @@
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1;
+      createFinish();
       canvas.addEventListener('webglcontextlost', event => {
         event.preventDefault();
         lost = true;
@@ -485,6 +502,7 @@
         snapNext = true;
         width = 0; height = 0; pixelRatio = 0;
         scenes.spatial?.contextRestored?.(); appliedSpatialQuality = null;
+        createFinish();
         if (fallbackStatus) fallbackStatus.textContent = 'Lifecycle diagram';
         schedule();
       });
