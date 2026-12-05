@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # npm dependencies (package-lock.json).
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # Playwright majors change the browser build that verify:browser and
+      # the WARP timing budget were measured against; take them deliberately.
+      - dependency-name: "playwright"
+        update-types: ["version-update:semver-major"]
+
+  # Keeps the SHA-pinned actions in .github/workflows/ current.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
