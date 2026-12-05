@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { drift, readLock, pendingStale } from './narration-lock.mjs';
+import { modelSpec, staleClips } from './narration-templates.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -31,8 +32,8 @@ const src = Object.fromEntries(Object.entries(PAGES).map(([k, p]) => [k, read(p)
 const moeN = Number((src.core.match(/const MOE_N = (\d+);/) || [])[1]);
 const litRaw = (src.core.match(/const MOE_BASE_LIT = \[([^\]]*)\];/) || [])[1];
 const lit = litRaw ? litRaw.split(',').map((n) => Number(n.trim())) : [];
-check('MOE_N === 384', moeN === 384, `found ${moeN}`);
-check('MOE_BASE_LIT has 6 slots', lit.length === 6, `found ${lit.length}`);
+check('MOE_N matches the model spec', moeN === modelSpec.get('experts.routed'), `found ${moeN}`);
+check('MOE_BASE_LIT length matches the spec active experts', lit.length === modelSpec.get('experts.active'), `found ${lit.length}`);
 check('MOE_BASE_LIT slots are distinct and < MOE_N', new Set(lit).size === lit.length && lit.every((n) => n >= 0 && n < moeN));
 
 // Tasks 1-2 / gate 03: no stale V3 or MLA-vs-GQA terminology in reader, obs-core, Story, Tour or shared/README.md.
@@ -210,6 +211,20 @@ const lockIds = new Set(readLock().clips.map((c) => `${c.track}/${c.id}`));
 const pending = Object.entries(readLock().pendingRerecord || {}).flatMap(([track, ids]) => ids.map((id) => `${track}/${id}`));
 check('pending re-record ids are not already re-recorded', pendingStale().length === 0, pendingStale().slice(0, 6).join('; '));
 check('pending re-record ids name real clips', pending.every((id) => lockIds.has(id)), pending.filter((id) => !lockIds.has(id)).join(', '));
+
+// Model spec: every page that loads an engine or the stops manifest loads shared/model-spec.js first.
+const ENGINES = ['stops-manifest.js', 'scene-diagram.js', 'scene-spatial.js'];
+const scriptSrcs = (html) => [...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]);
+for (const page of ['index.html', 'everyday/index.html', 'one-token/index.html']) {
+  const srcs = scriptSrcs(read(page));
+  const specAt = srcs.findIndex((s) => s.endsWith('shared/model-spec.js'));
+  const firstEngine = srcs.findIndex((s) => ENGINES.some((e) => s.endsWith(e)));
+  check(`${page} loads model-spec.js before the engines`, specAt >= 0 && specAt < firstEngine, `spec at ${specAt}, first engine at ${firstEngine}`);
+}
+// Narration that states spec facts still matches its recording; a non-empty list is the re-record queue.
+const staleNarration = staleClips();
+check('narration clips stating spec facts match the recordings', staleNarration.length === 0,
+  staleNarration.map((s) => `${s.clip} needs "${s.expected.join('" and "')}"`).join('; '));
 
 // Every inline script parses.
 const tmp = mkdtempSync(join(tmpdir(), 'check-facts-'));

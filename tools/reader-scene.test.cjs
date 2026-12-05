@@ -7,19 +7,20 @@ const {createHash} = require('node:crypto');
 const THREE = require('../shared/vendor/three-r160.min.js');
 const {stops} = require('../one-token/stops-manifest.js');
 
-function representation(view = 'spatial', width = 390, clock) {
+function representation(view = 'spatial', width = 390, clock, specPatch, windowExtras = {}) {
   const drawing = new Proxy({}, {get: (_, key) => key === 'measureText'
     ? text => ({width: text.length * 8})
     : /Gradient$/.test(key) ? () => ({addColorStop() {}}) : () => {}});
-  const window = {innerWidth: width};
+  const window = {innerWidth: width, ...windowExtras};
   const document = {documentElement: {style: {setProperty() {}}},
     createElement: () => ({width: 1, height: 1, getContext: () => drawing})};
-  const context = vm.createContext({window, document, console, innerWidth: width,
+  const context = vm.createContext({window, document, console, innerWidth: width, ...windowExtras,
     ...(clock ? {performance: {now: () => clock.now}} : {})});
-  const files = ['shared/theme-tokens.js', ...(view === 'spatial'
+  const files = ['shared/model-spec.js', 'shared/theme-tokens.js', ...(view === 'spatial'
     ? ['one-token/spatial-models.js', 'one-token/spatial-materials.js'] : []), 'one-token/scene-' + view + '.js'];
   for (const file of files) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);
+    if (specPatch && file === 'shared/model-spec.js') window.OneTokenModelSpec = window.OneTokenModelSpec.with(specPatch);
   }
   return window[view === 'spatial' ? 'ReaderSpatial' : 'ReaderDiagram'].create(THREE, window.ReaderTheme);
 }
@@ -197,4 +198,71 @@ test('Spatial token contact shadow and halo follow the token and hide with it', 
     assert.equal(sprite.visible, token.visible, id + ': halo visibility tracks the token');
     if (token.visible) assert.ok(sprite.position.distanceTo(token.position) < 1e-9, id + ': halo sits on the token');
   }
+});
+
+test('a spec with more active experts and streams draws that many distinct parts', () => {
+  const patch = {'experts.active': 8, streams: 6};
+  // The Spatial tower merges its static rods, so only check that it builds; its rod angles step by 2π/streams.
+  assert.ok(representation('spatial', 1440, undefined, patch).scene);
+
+  const diagram8 = representation('diagram', 1440, undefined, patch);
+  const housings = [];
+  diagram8.scene.traverse(o => {
+    if (o.isGroup && o.children.length === 2 && Math.abs(Math.hypot(o.position.x, o.position.z) - 4.95) < 1e-6) housings.push(o.position.x.toFixed(3) + ',' + o.position.z.toFixed(3));
+  });
+  assert.equal(housings.length, 8);
+  assert.equal(new Set(housings).size, 8, 'every active expert housing sits on its own dial position');
+});
+
+test('live routing stays inside a smaller spec-sized expert bank', () => {
+  // The lab's pool is fixed at 384; two of these six picks lie beyond a 256-expert bank.
+  const picks = [279, 348, 41, 98, 171, 214].map(id => ({id, weight: 1 / 6, hot: false}));
+  const api = representation('spatial', 1440, undefined, {'experts.routed': 256},
+    {MicroLabs: {routeExperts: () => picks.map(p => ({...p}))}});
+  const bank = api.scene.getObjectByName('256-expert-bank');
+  assert.ok(bank, 'the bank is sized and named from the spec');
+  api.setRouting(6, 1);
+  const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+  let top = -Infinity, smallest = Infinity;
+  for (let i = 0; i < bank.count; i++) {
+    bank.getMatrixAt(i, m); m.decompose(p, q, sc);
+    top = Math.max(top, p.y); smallest = Math.min(smallest, sc.x);
+  }
+  let lit = 0;
+  for (let i = 0; i < bank.count; i++) { bank.getMatrixAt(i, m); m.decompose(p, q, sc); if (sc.x > smallest + 1e-6) lit++; }
+  assert.equal(lit, 6, 'six picks light six distinct cells');
+  const heroes = [];
+  api.scene.traverse(o => { if (/^chosen-expert-\d+$/.test(o.name) && o.visible) heroes.push(o); });
+  assert.equal(heroes.length, 6);
+  for (const hero of heroes) assert.ok(hero.position.y <= top + 1e-6, hero.name + ' sits on the bank, not above it');
+});
+
+test('routing signals fit a spec with many active experts', () => {
+  const api = representation('spatial', 1440, undefined, {'experts.active': 16});
+  const signal = [];
+  api.scene.traverse(o => { if (o.userData.connectionSignal) signal.push(o); });
+  assert.equal(signal.length, 1);
+  api.update(position('7.3', {present: true}), 1.5, 1440);
+  const mesh = signal[0];
+  assert.ok(mesh.count >= 17, 'all sixteen routed experts and the shared one get a signal');
+  assert.ok(mesh.count <= mesh.instanceMatrix.count, 'draw count stays inside the instance buffer');
+  assert.ok(!mesh.instanceColor || mesh.count <= mesh.instanceColor.count, 'and inside the colour buffer');
+});
+
+test('the Diagram draws one mHC conduit per configured residual stream', () => {
+  const conduits = streams => {
+    const api = representation('diagram', 1440, undefined, {streams});
+    let lines = 0;
+    api.scene.traverse(o => {
+      if (!o.isLineSegments) return;
+      const pos = o.geometry.attributes.position;
+      if (!pos || pos.count !== streams * 2) return;
+      let vertical = true;
+      for (let i = 0; i < pos.count; i += 2) if (Math.abs(pos.getX(i) - pos.getX(i + 1)) > 1e-6 || Math.abs(pos.getZ(i) - pos.getZ(i + 1)) > 1e-6 || Math.abs(pos.getY(i) - 0.8) > 1e-6) vertical = false;
+      if (vertical) lines = Math.max(lines, pos.count / 2);
+    });
+    return lines;
+  };
+  assert.equal(conduits(4), 4);
+  assert.equal(conduits(6), 6);
 });
