@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { drift, readLock, pendingStale } from './narration-lock.mjs';
-import { modelSpec, staleClips } from './narration-templates.mjs';
+import { modelSpec, staleClips, recordedText } from './narration-templates.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -149,7 +149,7 @@ for (const [label, text] of [['root', src.root], ['labs', src.labs], ['sources',
   check(`${label} has no invented 10x dense memory/bandwidth ratio`, !/10[×x][^'\n]*(?:memory|bandwidth)/i.test(text));
 }
 check('Deep details label server-side compaction as opt-in and configurable',
-  /opt-in server-side compaction/.test(deepDetailsSrc) && /150K tokens \(opt-in default\)/.test(deepDetailsSrc));
+  /opt-in server-side compaction/.test(deepDetailsSrc) && /150K tokens \(beta, opt-in default\)/.test(deepDetailsSrc));
 check('Deep details GRPO step says the ratio is clipped PPO-style',
   /GRPO also clips π_θ \/ π_old to 1 ± ε/.test(deepDetailsSrc));
 check('Eval drawing labels the reported Think Max mode', /V4-PRO[^'\n]*THINK MAX/.test(drawingsSrc));
@@ -159,6 +159,22 @@ const specRows = Object.values(deepData.steps || {}).flatMap((step) => step.spec
 const unflagged = specRows.filter((r) => typeof r.rep !== 'boolean' || typeof r.unk !== 'boolean' || typeof r.src !== 'string' || !r.src.trim());
 check('every Deep spec row carries representative/unknown flags and a source', specRows.length > 0 && unflagged.length === 0,
   `${unflagged.length} of ${specRows.length} rows: ${unflagged.slice(0, 3).map((r) => r.dt).join(', ')}`);
+
+// Suspects settled 2026-12-05: dated 3D cache prices, cited gate scores, opt-in compaction, hedged GRPO KL.
+const specRow = (id, dt) => ((deepData.steps[id] || {}).specs || []).find((r) => r.dt === dt) || {};
+const priceAsOf = /as of \d+ (\w+) (\d{4})/.exec((deepData.steps['6.4'] || {}).asof || '');
+const cachePrice = /const CACHE_PRICE = \{ read: '([^']+)', write: '([^']+)', asOf: '([^']+)'/.exec(diagramSrc) || [];
+check('3D cache price labels match the dated Deep 6.4 rows',
+  cachePrice[1] === specRow('6.4', 'Cache read').dd && cachePrice[2] === specRow('6.4', '5-minute cache write').dd
+  && !!priceAsOf && cachePrice[3] === `${priceAsOf[1].slice(0, 3)} ${priceAsOf[2]}`, `diagram: ${cachePrice.slice(1).join(' / ')}`);
+check('3D cache labels quote prices only through the dated constant',
+  !/\$0\.20 \/ MTok|\$10 \/ MTok/.test(diagramSrc.replace(/const CACHE_PRICE = [^\n]*/, '')));
+check('3D compaction label says opt-in', /'150K opt-in compaction/.test(diagramSrc) && !/'150K compaction/.test(diagramSrc));
+const gateScores = [...drawingsSrc.matchAll(/\['([^']+)', '(\d+(?:\.\d+)?)%', \d+\]/g)].map((m) => `${m[1]} ${m[2]}%`);
+check('every release-gate score is cited on the sources page', gateScores.length === 2 && gateScores.every((s) => src.sources.includes(s)),
+  gateScores.filter((s) => !src.sources.includes(s)).join(', ') || `found ${gateScores.length} scores`);
+check('no surface says V4 states no KL for GRPO (the report is silent on it)',
+  ![drawingsSrc, diagramSrc, deepDetailsSrc, read('shared/figure-provenance.js')].some((t) => /states (?:none|no such penalty)/.test(t)));
 
 // 7. Social / OG metadata and shared social card.
 const OG_IMAGE = 'https://tafreeman.github.io/one-token-explainers/shared/og-one-token.png';
@@ -210,6 +226,9 @@ const lockIds = new Set(readLock().clips.map((c) => `${c.track}/${c.id}`));
 const pending = Object.entries(readLock().pendingRerecord || {}).flatMap(([track, ids]) => (ids || []).map((id) => `${track}/${id}`));
 check('pending re-record ids are not already re-recorded', pendingStale().length === 0, pendingStale().slice(0, 6).join('; '));
 check('pending re-record ids name real clips', pending.every((id) => lockIds.has(id)), pending.filter((id) => !lockIds.has(id)).join(', '));
+// A spoken KL-penalty sentence with no hedge (can, may, V4) states a recipe V4 never gives; it stays queued until re-recorded.
+const flatKL = [...recordedText()].filter(([, t]) => t.split(/(?<=[.!?])\s+/).some((s) => /K ?L penalty/.test(s) && !/\b(?:can|may|might)\b|V4|DeepSeek/.test(s))).map(([k]) => k);
+check('unhedged spoken KL-penalty lines are queued for re-record', flatKL.every((k) => pending.includes(k)), flatKL.filter((k) => !pending.includes(k)).join(', '));
 
 // 11. Every inline script in live pages parses cleanly.
 const tmp = mkdtempSync(join(tmpdir(), 'check-facts-'));

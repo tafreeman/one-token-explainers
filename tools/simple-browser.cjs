@@ -164,7 +164,8 @@ async function verifyPathsAndInteractions(browser, base) {
     await page.waitForFunction(() => window.__ready && window.__oneToken.route === 'appendix');
     await page.locator('#appendix a[href="./sources/index.html"]').click();
     await page.waitForFunction(() => window.__ready && location.pathname.endsWith('/sources/index.html'));
-    assert.equal(await page.locator('#srcList li').count(), 18, 'All 18 primary sources rendered');
+    const sourceCount = require('../shared/engine/deep-details.js').sources.length;
+    assert.equal(await page.locator('#srcList li').count(), sourceCount, `All ${sourceCount} primary sources rendered`);
     await page.locator('#glossFilter').fill('RoPE');
     assert.equal(await page.locator('#glossList .gloss-row').count(), 1, 'Glossary search filters live');
 
@@ -206,7 +207,7 @@ async function verifyOfflineFileMode(browser) {
     const sourcesUrl = pathToFileURL(path.join(ROOT, 'sources/index.html')).href;
     await page.goto(sourcesUrl, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__ready);
-    assert.equal(await page.locator('#srcList li').count(), 18);
+    assert.equal(await page.locator('#srcList li').count(), require('../shared/engine/deep-details.js').sources.length);
 
     assert.deepEqual(errors, [], `Offline file:// console errors: ${errors.join('; ')}`);
     console.log('Offline file:// verification passed for root, Deep, Labs, and Sources');

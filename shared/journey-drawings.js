@@ -719,8 +719,8 @@ function buildTR6(svg) {
   T(r, 66, 170, 'CANDIDATE', 'mono-i', { 'text-anchor': 'middle', 'font-size': 11 });
   T(r, 66, 197, 'θ (OPD)', 'tiny', { 'text-anchor': 'middle' });
   const EVALS = [
-    ['SWE-bench Ver.', '80.6%', 72],
-    ['MRCR 1M MMR', '83.5%', 156],
+    ['SWE-bench Verified', '80.6%', 72],
+    ['MRCR 1M (MMR)', '83.5%', 156],
     ['Red-team safety', 'No cited result', 240]
   ];
   EVALS.forEach(([nm, sc, y]) => {

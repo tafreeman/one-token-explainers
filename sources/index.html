@@ -85,12 +85,12 @@ p { margin: 0; }
       <article class="card">
         <span class="tag">Public API</span>
         <h3>Serving &amp; Tool Contracts</h3>
-        <p>Messages API request structure, adaptive thinking effort, prompt caching rules, SSE streaming, tool use, refusal stop reasons, and opt-in compaction reflect Anthropic’s published API docs (as of 23 November 2026). Anthropic does not publish Claude’s internal architecture.</p>
+        <p>Messages API request structure, adaptive thinking effort, prompt caching rules, SSE streaming, tool use, refusal stop reasons, opt-in compaction (beta, 150K default trigger), and Fable 5.2 cache prices ($0.20 / MTok read, $10 / MTok 5-minute write) reflect Anthropic’s published API docs (as of 23 November 2026). Anthropic does not publish Claude’s internal architecture.</p>
       </article>
       <article class="card">
         <span class="tag">Representative *</span>
         <h3>DeepSeek-V4-Pro Internals</h3>
-        <p>Items marked <strong>*</strong> use DeepSeek-V4-Pro’s published paper (arXiv 2606.19348) and Hugging Face config: 61 layers, 7,168 hidden size, 4-stream mHC, hybrid CSA+HCA, 384 routed FP4 experts (top-6 + 1 shared), 49B / 1.6T parameters, and real BPE IDs (<code>“ sat” = 3825</code>, <code>“ Paris” = 11111</code>).</p>
+        <p>Items marked <strong>*</strong> use DeepSeek-V4-Pro’s published paper (arXiv 2606.19348) and Hugging Face config: 61 layers, 7,168 hidden size, 4-stream mHC, hybrid CSA+HCA, 384 routed FP4 experts (top-6 + 1 shared), 49B / 1.6T parameters, and real BPE IDs (<code>“ sat” = 3825</code>, <code>“ Paris” = 11111</code>). The release gate’s SWE-bench Verified 80.6% and MRCR 1M (MMR) 83.5% are V4-Pro’s reported Max-mode (“Think Max”) scores from its model card and the paper’s Table 7.</p>
       </article>
       <article class="card">
         <span class="tag">Measured + Teaching</span>

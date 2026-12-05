@@ -9,6 +9,12 @@ function create(THREE, theme) {
   const { colors, scene } = theme.makeScene(THREE, 'diagram');
   const EFF = { low: 6, medium: 11, high: 16, xhigh: 21, max: 28 };
   let KV_MODE = 'sparse', CACHE_MODE = 'hit', EFFORT = 'high';
+  // Fable 5.2 list prices as of the deep-details 6.4 rows; check-facts keeps the two in step.
+  const CACHE_PRICE = { read: '$0.20 / MTok', write: '$10 / MTok', asOf: 'Nov 2026', model: 'Fable 5.2' };
+  const cacheLabel = () => {
+    const when = innerWidth < 520 ? CACHE_PRICE.asOf : `${CACHE_PRICE.model}, ${CACHE_PRICE.asOf}`;
+    return CACHE_MODE === 'hit' ? `eligible prefix read · ${CACHE_PRICE.read} (${when})` : `eligible prefix write · ${CACHE_PRICE.write}, 5 min (${when})`;
+  };
   let reducedMotion = false;
   let settingsKey = '';
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -286,7 +292,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
         ['verifiers: tests pass · answer matches',V(6.4,8.0,-5.25),0.43,0.52],
         ['constitution → AI feedback',V(6.4,3.7,-8.2),0.52,0.76],
         ['frozen reference (RLHF-style)',V(-10.5,R.top*0.6+0.7,-5.5),0.76,1],
-        ['KL penalty · V4 states none for GRPO',V(-7.2,T.top*0.82,-2.8),0.76,1]
+        ['KL penalty · unstated for V4’s GRPO',V(-7.2,T.top*0.82,-2.8),0.76,1]
       ]
     };
   });
@@ -391,7 +397,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       labels:[
         ['render order = cache order',V(R0+2,2.2,0),0.28,0.48],
         ['each model uses its own fixed tokenizer',V(BX,3.7,0),0.48,0.74],
-        [()=>CACHE_MODE==='hit'?'eligible prefix read · $0.20 / MTok (doubled)':'eligible prefix write · $10 / MTok (5m)',V(px/2,2.7,0),0.74,1],
+        [cacheLabel,V(px/2,2.7,0),0.74,1],
         ['prefix: tools + system',V(px/2,2.1,0),0.74,1],
         ['matched against that model’s vocabulary',slotP.clone().add(V(0.4,1.6,0)),0.64,0.74],
         ...slabs.map(s=>[s.name,t=>slabAt(s,t).p.add(V(0,0.75,0)),0,0.28])
@@ -739,8 +745,8 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       labels:[
         ['your code runs get_weather',V(-3.6,2.9,0),0.04,0.2],
         [()=>innerWidth<520?'tool_result · {"temp_c": 18, "conditions": "clear"}':'tool_result · {"temp_c": 18, "conditions": "clear"} (illustrative)',V(-1.6,2.3,0),0.2,0.29],
-        [()=>CACHE_MODE==='hit'?'eligible prefix read · $0.20 / MTok':'eligible prefix write · $10 / MTok (5m)',V(2.0,1.4,1.2),0.29,0.53],
-        ['150K compaction → summary',V(CX0,1.55,CZ),0.76,1],
+        [cacheLabel,V(2.0,1.4,1.2),0.29,0.53],
+        ['150K opt-in compaction → summary',V(CX0,1.55,CZ),0.76,1],
         [t=>ANS.filter((_,k)=>t>ta(k)+0.02).join('')||'…',V(slot[0]-W[0]/2,2.7,0),0.53,0.76],
         [()=>CACHE_MODE==='hit'?'prefill only the new tokens':'prefill entire prompt stack',V(MX+1.5,mtop+0.6,0),0.42,0.53],
         ['stop_reason "end_turn"',V(9.5,-0.9,0),0.68,0.76],

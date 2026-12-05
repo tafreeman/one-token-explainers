@@ -273,7 +273,7 @@
     "4.4": {
       "id": "4.4",
       "title": "Stay near the anchor",
-      "prose": "A KL penalty discourages divergence from the frozen starting model; it does not guarantee that reward hacking is prevented. This is the RLHF-style leash of the Constitutional AI approach above. DeepSeek‑V4’s report states no such penalty for its specialist GRPO runs: its only stated KL is the reverse KL used to distill those specialists into one model on-policy.",
+      "prose": "A KL penalty discourages divergence from the frozen starting model; it does not guarantee that reward hacking is prevented. This is the RLHF-style leash of the Constitutional AI approach above. DeepSeek‑V4’s report does not say whether its specialist GRPO runs use one: it keeps GRPO settings “closely aligned” with DeepSeek’s earlier work, whose GRPO did include a KL term. The report’s only explicit KL is the reverse KL used to distill those specialists into one model on-policy.",
       "specs": [
         {
           "dt": "Recipe, representative",
@@ -710,11 +710,11 @@
     "12.4": {
       "id": "12.4",
       "title": "Long sessions",
-      "prose": "When a long agent session nears the context limit, opt-in server-side compaction (beta, configurable threshold) summarizes earlier turns so the loop can keep going.",
+      "prose": "When a long agent session passes a set threshold (150K tokens by default, well below the 1M window), opt-in server-side compaction (beta) summarizes earlier turns so the loop can keep going.",
       "specs": [
         {
           "dt": "Compaction trigger",
-          "dd": "150K tokens (opt-in default)",
+          "dd": "150K tokens (beta, opt-in default)",
           "rep": false,
           "unk": false,
           "src": "Anthropic docs"
@@ -860,13 +860,19 @@
       "category": "Representative design",
       "url": "https://arxiv.org/abs/2606.19348",
       "title": "DeepSeek‑V4: Towards Highly Efficient Million-Token Context Intelligence",
-      "note": ""
+      "note": "context schedule 4K → 16K → 64K → 1M (Sec. 4.2.2); GRPO, then reverse-KL on-policy distillation (Sec. 5.1); Table 7 scores."
+    },
+    {
+      "category": "Representative design",
+      "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro",
+      "title": "DeepSeek‑V4‑Pro model card",
+      "note": "Max mode reports SWE-bench Verified (Resolved) 80.6 and MRCR 1M (MMR) 83.5; FP4 experts + FP8 elsewhere."
     },
     {
       "category": "Representative design",
       "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro/blob/main/config.json",
       "title": "DeepSeek‑V4‑Pro config.json",
-      "note": ""
+      "note": "YaRN factor 16 over 65,536 positions = 1,048,576."
     },
     {
       "category": "Safety",

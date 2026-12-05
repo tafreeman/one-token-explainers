@@ -647,8 +647,12 @@
  "pendingRerecord": {
   "quick": [],
   "story": [],
-  "deep": [],
+  "deep": [
+   "3c"
+  ],
   "everyday": []
  },
- "pendingAudioSha256": {}
+ "pendingAudioSha256": {
+  "deep/3c": "20c5bcca37d382c76a2ccbecc5389fb8089614d7543650a26aef89ba025c41de"
+ }
 }

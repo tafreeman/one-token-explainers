@@ -65,9 +65,9 @@ test('all four unified UMD manifests are monotonic, forward-only, and every MP3 
   }
 });
 
-test('DeepDetails provides all 43 engineering steps, 18 primary citations, 25 augmented-math tooltips, and 26 glossary terms', () => {
+test('DeepDetails provides all 43 engineering steps, 19 primary citations, 25 augmented-math tooltips, and 26 glossary terms', () => {
   assert.equal(Object.keys(DeepDetails.steps).length, 43);
-  assert.equal(DeepDetails.sources.length, 18);
+  assert.equal(DeepDetails.sources.length, 19);
   assert.equal(DeepDetails.eqSpecs.length, 25);
   assert.ok(DeepDetails.glossary.length >= 25);
   assert.ok(DeepDetails.steps['7.3'].specs.some((s) => s.rep));
