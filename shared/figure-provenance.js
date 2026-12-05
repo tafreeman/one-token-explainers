@@ -98,7 +98,7 @@
     },
     // studio: 3D Studio engine beats by beat id (Story chapter 4 bands and Deep 5a-5g).
     studio: {
-      embed:      { kind: 'mixed', note: 'Published: {vocab|fmt} × {width|fmt} embedding table · Illustrative: the vector values' },
+      embed:      { kind: 'mixed', note: 'Published: {vocab|fmt} × {width|fmt} embedding table, real token ID · Illustrative: vector values' },
       attend:     { kind: 'mixed', note: 'Published: causal mask, {window}-token local window · Illustrative: attention weights' },
       compressed: { kind: 'mixed', note: 'Published: compressed blocks + an exact {window}-token window · Illustrative: the blocks drawn' },
       residual:   { kind: 'mixed', note: 'Published: {streams}-stream mHC residual across {layers} layers · Illustrative: stream values' },

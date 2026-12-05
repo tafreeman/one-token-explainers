@@ -436,7 +436,7 @@ void main(){
 
     /* ---- labels: canvas chips as screen-sized sprites ---- */
     const labelOn = typeof document !== 'undefined';
-    function chip(text, look, tag) {
+    function chip(text, look, tag, hot) {
       const F = LABEL_FONT, font = `${tag ? 'italic 600' : '600'} ${F}px ${FONT}`;
       const c = document.createElement('canvas');
       const g = c.getContext('2d');
@@ -448,8 +448,8 @@ void main(){
       g.beginPath();
       g.moveTo(x0 + r, y0); g.arcTo(x1, y0, x1, y1, r); g.arcTo(x1, y1, x0, y1, r); g.arcTo(x0, y1, x0, y0, r); g.arcTo(x0, y0, x1, y0, r); g.closePath();
       g.fillStyle = s ? 'rgba(8,10,14,0.94)' : 'rgba(251,250,246,0.97)'; g.fill();
-      g.lineWidth = 3;
-      g.strokeStyle = tag ? (s ? '#FFB35C' : '#855D14') : (s ? 'rgba(255,255,255,0.42)' : 'rgba(22,24,26,0.7)');
+      g.lineWidth = hot ? 5 : 3;
+      g.strokeStyle = hot ? '#FF4A1C' : tag ? (s ? '#FFB35C' : '#855D14') : (s ? 'rgba(255,255,255,0.42)' : 'rgba(22,24,26,0.7)');
       if (tag) g.setLineDash([10, 7]);
       g.stroke();
       g.fillStyle = tag ? (s ? '#FFC987' : '#6b4a10') : (s ? '#F6F8FB' : '#101214');
@@ -458,7 +458,7 @@ void main(){
       return c;
     }
     function addLabel(z, text, pos, o = {}) {
-      const L = { z, text: '', pos: V3(pos[0], pos[1], pos[2]), pri: o.pri ?? 0, tag: Boolean(o.tag), cx: o.cx ?? 0.5, cy: o.cy ?? 0.5, on: true, ar: 4, ch: 1, spr: null, mats: {}, entries: [] };
+      const L = { z, text: '', pos: V3(pos[0], pos[1], pos[2]), pri: o.pri ?? 0, tag: Boolean(o.tag), hot: Boolean(o.hot), cx: o.cx ?? 0.5, cy: o.cy ?? 0.5, on: true, ar: 4, ch: 1, spr: null, mats: {}, entries: [] };
       if (!labelOn) return L;
       L.spr = new T.Sprite(PLACE);
       L.spr.renderOrder = 50; L.spr.position.copy(L.pos); L.spr.center.set(L.cx, L.cy);
@@ -478,7 +478,7 @@ void main(){
       if (!L.spr || text === L.text) return;
       L.text = text;
       for (const look of LOOKS) {
-        const canvas = chip(text, look, L.tag);
+        const canvas = chip(text, look, L.tag, L.hot);
         const m = L.mats[look];
         m.map?.dispose();
         m.map = new T.CanvasTexture(canvas);
@@ -520,7 +520,7 @@ void main(){
       for (let i = 0; i < N; i++) strip.set(i, TX - TW / 2 + (i + 0.5) * TW / N, SY + hv[i] / 2, 0.1, TW / N * 0.78, Math.abs(hv[i]), 0.2);
       strip.commit(N);
       const lblChip = addLabel(z, '', [-4.35, TY - 0.7, 0.1], { cy: 1 });
-      addLabel(z, `embedding table · ${fmt(spec.vocab)} × ${fmt(spec.width)}`, [TX - TW / 2, TY - TH / 2 - 0.12, 0], { cx: 0, cy: 1 });
+      addLabel(z, `embedding table · ${fmt(spec.vocab)} × ${fmt(spec.width)}`, [TX - TW / 2, TY - TH / 2 - 0.55, 0], { cx: 0, cy: 1 });
       addLabel(z, `a vector of ${fmt(spec.width)} numbers`, [TX - TW / 2, SY - 1.62, 0], { cx: 0, cy: 1 });
       addLabel(z, tagText('embed'), [TX + TW / 2, TY + TH / 2 + 0.12, 0], { cx: 1, cy: 0, tag: true });
       let yRow = TY;
@@ -573,13 +573,13 @@ void main(){
         me.position.set(xs[f], ROW, 0.05);
         words.forEach((L, i) => {
           if (i >= n) { showLabel(L, false); return; }
-          showLabel(L, true, i > f ? 0.8 : 1); setText(L, all[i]); moveLabel(L, xs[i], ROW - 0.5 - (i % 2) * 1.0, 0.3);   // odd words drop a row so neighbours never overlap
+          showLabel(L, true, i > f ? 0.8 : 1); setText(L, all[i]); moveLabel(L, xs[i], ROW - 0.5 - (i % 2) * 1.45, 0.3);   // odd words drop a row so neighbours never overlap
         });
         const lx0 = xs[Math.min(n - 1, f + 1)] - P / 2, lx1 = xs[n - 1] + P / 2, mw = lx1 - lx0;
         mask.scale.set(mw, 1.15, 1); mask.position.set((lx0 + lx1) / 2, ROW, 0.45);
         for (const m of Object.values(hatch)) m.repeat.set(mw, 1.15);
         moveLabel(maskLabel, (lx0 + lx1) / 2, ROW + 1.25, 0.3);
-        moveLabel(tagLabel, lx1, ROW - 2.85, 0.3);
+        moveLabel(tagLabel, lx1, ROW - 3.5, 0.3);
         const wts = attnWeights(f, t.id), wmax = Math.max(...wts);
         const paths = [];
         for (let j = f; j >= 0; j--) {
@@ -598,7 +598,7 @@ void main(){
         z.bounds = { x0: xs[0] - 1.0, x1: xs[n - 1] + 1.0, y1: peak + 3.9 };
       };
       z.pose = (tm) => { z.pulse.value = tm; };
-      z.view = () => ({ min: [z.bounds.x0, ROW - 4.1, -0.5], max: [z.bounds.x1, Math.max(z.bounds.y1, ROW + 3.4), 0.9], az: -8, el: 10, margin: 1.07 });
+      z.view = () => ({ min: [z.bounds.x0, ROW - 4.9, -0.5], max: [z.bounds.x1, Math.max(z.bounds.y1, ROW + 3.4), 0.9], az: -8, el: 10, margin: 1.07 });
       return z;
     }
 
@@ -629,7 +629,7 @@ void main(){
       };
       z.layout = (t) => {
         const nw = t.words.length;
-        const xws = XR - (nw - 1) * WP - WP / 2 - 0.15, x0 = -6.1, x1 = xws - 0.55, pitch = (x1 - x0) / OLD;
+        const xws = XR - (nw - 1) * WP - WP / 2 - 0.15, x0 = -8.4, x1 = xws - 0.55, pitch = (x1 - x0) / OLD;
         for (let i = 0; i < nw; i++) win.set(i, XR - (nw - 1 - i) * WP, ROW, 0, 0.82, 0.82, 0.82);
         win.commit(nw);
         me.scale.setScalar(0.82); me.position.set(XR, ROW, 0.05);
@@ -658,10 +658,10 @@ void main(){
         }
         setPaths(z, paths);
         z.tok.set(XR, ROW, 0.05);
-        z.anchor.set(x1 + 0.8, LH + 1.9, -0.6);   // clear of the lane's own label
+        z.anchor.set(x1 + 0.8, LH + 0.6, -0.6);   // right of the lane's own label, with headroom above for the pin
       };
       z.pose = (tm) => { z.pulse.value = tm; };
-      z.view = () => ({ min: [geom.x0 - 0.4, -4.0, -1.0], max: [XR + 1.0, 7.3, 0.8], az: -8, el: 11, margin: 1.06 });
+      z.view = () => ({ min: [geom.x0 - 0.4, -5.0, -1.0], max: [XR + 1.0, 7.3, 0.8], az: -8, el: 11, margin: 1.06 });
       return z;
     }
 
@@ -689,7 +689,7 @@ void main(){
       }
       z.layout = () => { setPaths(z, paths); z.anchor.set(XC, YT + 0.5, 0.1); };
       addLabel(z, `${S} streams × ${fmt(spec.width)} numbers`, [lx(0) - 0.3, YB - 0.1, 0.3], { cx: 0, cy: 1 });
-      addLabel(z, 'learned mixing', [lx(S - 1) + 0.6, -1.5, 0.3], { cx: 0, cy: 0.5 });
+      addLabel(z, 'learned mixing', [lx(S - 1) + 0.6, -2.3, 0.3], { cx: 0, cy: 0.5 });
       addLabel(z, 'attention or experts', [BX, BY - 1.35, 0.3], { cx: 0.5, cy: 1, role: 'c' });
       addLabel(z, 'adds back', [BX - 1.0, BY + 1.25, 0.3], { cx: 0, cy: 0 });
       z.pose = (tm) => {
@@ -717,12 +717,12 @@ void main(){
       const router = new T.Mesh(BOX, PLACE); router.scale.set(1.1, 1.6, 0.5); router.position.set(-2.7, 0.3, 0.3);
       put(z, router, 'solid', 'f', { s: 0x4a5464, p: 0xFBFAF6 });
       const re = new T.LineSegments(new T.EdgesGeometry(BOX), PLACE_LINE); re.scale.copy(router.scale); re.position.copy(router.position); put(z, re, 'edge', 'f');
-      const sh = new T.Mesh(BOX, PLACE); sh.scale.set(1.0, 1.0, 0.4); sh.position.set(-2.7, -3.5, 0.3); put(z, sh, 'glow', 'f');
+      const sh = new T.Mesh(BOX, PLACE); sh.scale.set(1.0, 1.0, 0.4); sh.position.set(-2.7, -4.0, 0.3); put(z, sh, 'glow', 'f');
       const she = new T.LineSegments(new T.EdgesGeometry(BOX), PLACE_LINE); she.scale.copy(sh.scale); she.position.copy(sh.position); put(z, she, 'edge', 'f');
       const bead = new T.Mesh(SPHERE, PLACE); bead.scale.setScalar(0.5); bead.position.set(-5.4, 0.3, 0.3); put(z, bead, 'glow', 'f');
       addLabel(z, `${A} of ${E} routed experts`, [WX + (C * PITCH) / 2, WY - (R * PITCH) / 2 - 0.15, 0], { cx: 1, cy: 1 });
-      addLabel(z, `${spec.shared} shared expert, always runs`, [-2.0, -3.5, 0.3], { cx: 0, cy: 0.5 });
-      addLabel(z, tagText('route'), [-2.0, -4.15, 0.3], { cx: 0, cy: 1, tag: true });
+      addLabel(z, `${spec.shared} shared expert, always runs`, [-2.0, -4.0, 0.3], { cx: 0, cy: 0.5 });
+      addLabel(z, tagText('route'), [-2.0, -4.65, 0.3], { cx: 0, cy: 1, tag: true });
       addLabel(z, 'router', [-2.7, -0.62, 0.3], { cy: 1 });
       let picks = [], score = [];
       const lo = { studio: new T.Color(0x2a303c), lite: new T.Color(0xc2c9d6), schematic: new T.Color(0xFBFAF6) }, hi = { studio: new T.Color(0x6f95ff), lite: new T.Color(0x5d84e6), schematic: new T.Color(0x9db8f0) };
@@ -745,14 +745,14 @@ void main(){
           const e = V3(cellPos[k][0], cellPos[k][1], 0.2).applyMatrix4(wall.matrix);
           paths.push({ pts: curve(start, V3((start.x + e.x) / 2, (start.y + e.y) / 2 + 0.9 + 0.12 * i, 1.1), e), kind: 1, w: 0.8 });
         });
-        paths.push({ pts: curve(V3(-2.7, -0.55, 0.3), V3(-2.7, -1.7, 0.3), V3(-2.7, -2.95, 0.3)), kind: 1, w: 1 });
+        paths.push({ pts: curve(V3(-2.7, -0.55, 0.3), V3(-2.7, -1.9, 0.3), V3(-2.7, -3.45, 0.3)), kind: 1, w: 1 });
         paths.push({ pts: curve(V3(-5.0, 0.3, 0.3), V3(-4.0, 0.3, 0.3), V3(-3.3, 0.3, 0.3)), kind: 1, w: 1 });
         setPaths(z, paths);
         z.tok.copy(bead.position);
         z.anchor.set(-3.4, 1.6, 0.3);
       };
       z.pose = (tm) => { z.pulse.value = tm; };
-      z.view = () => ({ min: [-6.2, -5.4, -0.6], max: [6.5, 4.4, 1.0], az: -6, el: 7, margin: 1.05 });
+      z.view = () => ({ min: [-6.2, -6.0, -0.6], max: [6.5, 4.4, 1.0], az: -6, el: 7, margin: 1.05 });
       return z;
     }
 
@@ -834,17 +834,17 @@ void main(){
       const vec = makeSet(z, BOX, 'box', 18, 'hot', 'f');
       const halo = new T.Mesh(BOX, PLACE); put(z, halo, 'glow', 'f');
       // the small extra head behind the main one: a faint plate and a short row of bars
-      const DY2 = BASE + 1.2, DZ = -2.4, DN = 14;
+      const DY2 = BASE + 1.45, DZ = -2.4, DN = 14;
       const dhead = new T.Mesh(BOX, PLACE); dhead.scale.set(DN * 0.26 + 0.5, 0.14, 1.2); dhead.position.set(XE - 1.9, DY2 - 0.1, DZ);
       put(z, dhead, 'solid', 'c', { s: 0x4a5464, p: 0xECEAE3 });
       const dbars = makeSet(z, BOX, 'box', DN, 'solid', 'c', { s: 0xffffff, p: 0xffffff, colors: true });
-      const lblWin = addLabel(z, '', [0, 0, 0.3], { cx: 0, cy: 0.5 });
+      const lblWin = addLabel(z, '', [0, 0, 0.3], { cx: 1, cy: 0.5, hot: true });   // orange-ringed: it names the bar that wins
       addLabel(z, `${fmt(spec.vocab)} scores, one per token`, [XE, BASE - 0.55, 0.3], { cx: 1, cy: 1 });
       addLabel(z, tagText('predict'), [XE, BASE - 1.6, 0.3], { cx: 1, cy: 1, tag: true });
       // the cluster at lower left is the one vector the last layer hands the head; the head turns it into the scores
       addLabel(z, 'final vector into the head', [-5.1, -3.3, 0.3], { cx: 0, cy: 1 });
       addLabel(z, 'illustrative values', [-5.1, -4.25, 0.3], { cx: 0, cy: 1, tag: true });
-      addLabel(z, 'draft head: token after next', [XE - 1.9, DY2 + 1.55, DZ], { cx: 0.5, cy: 0, role: 'c' });
+      addLabel(z, 'draft head: token after next', [XE - 1.9, DY2 - 0.3, DZ], { cx: 0.5, cy: 1, role: 'c' });   // under its plate, clear of the pin
       let scores = [], wx = X0, wh = MAXH, dsc = [];
       z.recolor = () => {
         if (!scores.length) return;
@@ -855,7 +855,7 @@ void main(){
         }
         bars.commit(NB);
         for (let i = 0; i < DN; i++) {
-          const h = 0.25 + 1.2 * dsc[i];
+          const h = 0.25 + 0.9 * dsc[i];
           dbars.set(i, XE - 1.9 + (i - (DN - 1) / 2) * 0.26, DY2 + h / 2, DZ, 0.18, h, 0.2, TMPC.setHex(i === 0 ? (s ? 0xffa27d : 0xE2421A) : (s ? 0x7d8fb8 : lt ? 0x6b7fb0 : 0x8a8f96)));
         }
         dbars.commit(DN);
@@ -865,7 +865,7 @@ void main(){
         dsc = vocabScores(DN, t.id + 5);
         wh = scores[0] * MAXH;
         setText(lblWin, `“${t.next || '…'}”`);
-        moveLabel(lblWin, wx + 0.28, BASE + wh * 0.55, 0.3);
+        moveLabel(lblWin, wx - 0.22, BASE + wh * 0.6, 0.3);   // left of the winner: nothing else lives there
         halo.position.set(wx, BASE + wh / 2, 0); halo.scale.set(BW * 1.3 + 0.1, wh + 0.1, 0.12);
         setPaths(z, [{ pts: curve(V3(-3.9, -2.4, 0.1), V3(-3.9, -1.5, 0.2), V3(-3.3, BASE - 0.1, 0.2)), kind: 1, w: 1 }]);
         for (let i = 0; i < 18; i++) vec.set(i, -5.1 + i * 0.16, -2.7 + (hash(i * 2.9 + 1) - 0.4) * 0.45, 0.1, 0.11, 0.2 + 0.9 * hash(i * 2.9 + 1), 0.15);
@@ -875,7 +875,7 @@ void main(){
         z.anchor.set(wx, BASE + wh + 0.05, 0.2);
       };
       z.pose = (tm) => { z.pulse.value = tm; };
-      z.view = () => ({ min: [-5.6, -5.3, -0.8], max: [5.2, MAXH + BASE + 2.5, 0.8], az: -7, el: 9, margin: 1.05 });
+      z.view = () => ({ min: [-7.2, -5.3, -0.8], max: [5.2, MAXH + BASE + 2.5, 0.8], az: -7, el: 9, margin: 1.05 });
       return z;
     }
 
