@@ -22,8 +22,10 @@
     { id: 'frozen', pin: 'weights fixed, signal flows', tags: [] }
   ].map((b) => Object.freeze({ id: b.id, pin: b.pin, tags: Object.freeze(b.tags.slice()) })));
 
-  /* the studio floor takes its tint from the skin the page is wearing, so it does not seam against the drawing beside it */
-  const SKIN_BG = { light: 0x12151A, key: 0x0F1620, bp: 0x0B1D33 };
+  /* the studio floor is the page's own background (state.bgHex); these are only the fallback when the host does not pass it */
+  const SKIN_BG = { light: 0xf6f5ef, key: 0x141d28, bp: 0x0f3358 };
+  const DARK_BG = 0x12151A;
+  const bgLuma = (hex) => (((hex >> 16) & 255) * 0.2126 + ((hex >> 8) & 255) * 0.7152 + (hex & 255) * 0.0722) / 255;
 
   const BEAT_BY_ID = Object.freeze(Object.fromEntries(BEATS.map((b) => [b.id, b])));
   const ZONE_OF = Object.freeze({
@@ -37,8 +39,8 @@
   const TAN = Math.tan(FOV * D2R / 2);
   const LABEL_FONT = 44;      // canvas px the label chips are rasterised at
   const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-  const DIM = Object.freeze({ studio: 0.3, schematic: 0.26 });
-  const LOOKS = Object.freeze(['studio', 'schematic']);
+  const DIM = Object.freeze({ studio: 0.3, lite: 0.55, schematic: 0.26 });
+  const LOOKS = Object.freeze(['studio', 'lite', 'schematic']);   // lite = the lit studio on a light page
 
   /* ---------------- pure helpers (unit tested) ---------------- */
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -186,8 +188,8 @@ void main(){
 
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(FOV, 1.4, 0.5, 600);
-    const BG = { studio: new T.Color(SKIN_BG.light), schematic: new T.Color(0xF4F2EC) };
-    scene.background = BG.studio;
+    const BG = { studio: new T.Color(DARK_BG), lite: new T.Color(SKIN_BG.light), schematic: new T.Color(0xF4F2EC) };
+    scene.background = BG.studio;   // set again per look in setLook
     const keyLight = new T.DirectionalLight(0xfff0de, 2.1), rimLight = new T.DirectionalLight(0x9db8ff, 1.0);
     keyLight.position.set(-6, 12, 9); rimLight.position.set(7, 5, -10);
     const lights = [keyLight, rimLight, new T.HemisphereLight(0x8fa0c0, 0x20242b, 0.8)];
@@ -251,26 +253,24 @@ void main(){
       });
     }
     function makeMat(kind, look, o) {
-      const s = look === 'studio';
-      const c = s ? (o.s ?? 0x434c5a) : (o.p ?? 0xFBFAF6);
+      const s = look === 'studio', lite = look === 'lite', lit = look !== 'schematic';
+      const c = s ? (o.s ?? 0x434c5a) : lite ? (o.l ?? o.s ?? 0x434c5a) : (o.p ?? 0xFBFAF6);
+      const glassC = lite && o.l === undefined ? col(c, 0.8) : new T.Color(c);   // pale glass needs to sit deeper on a cream page
       switch (kind) {
-        case 'solid': return s
-          ? new T.MeshPhysicalMaterial({ color: c, metalness: 0.1, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.16, envMapIntensity: 1.3 })
+        case 'solid': return lit
+          ? new T.MeshPhysicalMaterial({ color: c, metalness: 0.1, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.16, envMapIntensity: lite ? 1.0 : 1.3 })
           : basicFill(c);
-        case 'glass': return s
-          ? Object.assign(new T.MeshPhysicalMaterial({ color: c, metalness: 0, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.5 }), { depthWrite: false })
+        case 'glass': return lit
+          ? Object.assign(new T.MeshPhysicalMaterial({ color: glassC, metalness: 0, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: lite ? 1.1 : 1.5 }), { depthWrite: false })
           : Object.assign(basicFill(c), { depthWrite: false });
-        case 'hot': return s
-          ? new T.MeshPhysicalMaterial({ color: 0xff6a3a, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, emissive: new T.Color(0xFF4A1C), emissiveIntensity: 1.0, envMapIntensity: 1 })
+        case 'hot': return lit
+          ? new T.MeshPhysicalMaterial({ color: 0xff6a3a, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08, emissive: new T.Color(0xFF4A1C), emissiveIntensity: lite ? 0.6 : 1.0, envMapIntensity: 1 })
           : basicFill(0xFF4A1C);
-        case 'glow': return new T.MeshBasicMaterial({ color: s ? col(0xFF4A1C, 2.4) : new T.Color(0xFF4A1C) });
-        case 'tex': return new T.MeshBasicMaterial({ map: s ? o.map.studio : o.map.schematic });
-        case 'edge': return s
+        case 'glow': return new T.MeshBasicMaterial({ color: s ? col(0xFF4A1C, 2.4) : lite ? col(0xFF4A1C, 1.1) : new T.Color(0xFF4A1C) });
+        case 'tex': return new T.MeshBasicMaterial({ map: o.map[look] || o.map.schematic });
+        case 'edge': case 'rim': return s
           ? new T.LineBasicMaterial({ color: col(0x9fb6ff, 0.5), blending: T.AdditiveBlending, depthWrite: false })
-          : new T.LineBasicMaterial({ color: 0x16181A });
-        case 'rim': return s
-          ? new T.LineBasicMaterial({ color: col(0x9fb6ff, 0.5), blending: T.AdditiveBlending, depthWrite: false })
-          : new T.LineBasicMaterial({ color: 0x16181A });
+          : new T.LineBasicMaterial({ color: lite ? 0x1a2233 : 0x16181A });
         case 'ribbon': return ribbonMat(look, o);
         default: throw new Error('scene-studio: unknown material kind ' + kind);
       }
@@ -304,7 +304,7 @@ void main(){
         const m = makeMat(kind, look, o);
         if (!m) { looks[look] = null; continue; }
         m.transparent = true;   // fixed up front: flipping it later would rebuild the shader program
-        const base = o.a ?? (kind === 'rim' ? (look === 'studio' ? 0.35 : 0.45) : (kind === 'edge' && look === 'studio' ? 0.4 : 1));
+        const base = o.a ?? (kind === 'rim' ? (look === 'studio' ? 0.35 : 0.45) : (kind === 'edge' ? (look === 'studio' ? 0.4 : look === 'lite' ? 0.7 : 1) : 1));
         z.entries.push({ mat: m, base, dw: m.depthWrite, role, k: 1, uni: Boolean(m.isShaderMaterial) });
         looks[look] = m;
       }
@@ -373,7 +373,7 @@ void main(){
     }
     function textured(z, w, h, role, map, rep) {
       const m = new T.Mesh(new T.PlaneGeometry(w, h), PLACE);
-      if (rep) { map.studio.repeat.set(w * rep, h * rep); map.schematic.repeat.set(w * rep, h * rep); }
+      if (rep) for (const m of Object.values(map)) m.repeat.set(w * rep, h * rep);
       return put(z, m, 'tex', role, { map });
     }
     function dataTex(w, h, fn, repeat, smooth) {
@@ -501,9 +501,10 @@ void main(){
        pulse on the links, a bead that climbs, a copy that slides); nothing appears because of it. */
     function buildEmbed() {
       const z = newZone('embed');
-      const TW = 8.6, TH = 3.6, TX = 1.2, TY = 2.2, SY = -3.1, N = 32;
+      const TW = 8.6, TH = 3.6, TX = 1.2, TY = 2.2, SY = -3.2, N = 32;
       const cells = {
         studio: dataTex(64, 28, (x, y) => { const v = 118 + 70 * hash(x * 1.7 + y * 9.3) + 12 * Math.sin(y * 1.1); return [v * 0.8, v * 0.95, Math.min(255, v * 1.3), 255]; }),
+        lite: dataTex(64, 28, (x, y) => { const v = 150 + 70 * hash(x * 1.7 + y * 9.3) + 12 * Math.sin(y * 1.1); return [v * 0.52, v * 0.68, Math.min(255, v * 1.02), 255]; }),
         schematic: dataTex(64, 28, (x, y) => { const v = 196 + 38 * hash(x * 1.7 + y * 9.3); return [v, v, v - 4, 255]; })
       };
       textured(z, TW, TH, 'f', cells).position.set(TX, TY, -0.08);
@@ -520,8 +521,8 @@ void main(){
       strip.commit(N);
       const lblChip = addLabel(z, '', [-4.35, TY - 0.7, 0.1], { cy: 1 });
       addLabel(z, `embedding table · ${fmt(spec.vocab)} × ${fmt(spec.width)}`, [TX - TW / 2, TY - TH / 2 - 0.12, 0], { cx: 0, cy: 1 });
-      addLabel(z, `a vector of ${fmt(spec.width)} numbers`, [TX - TW / 2, SY + 1.62, 0], { cx: 0, cy: 0 });
-      addLabel(z, tagText('embed'), [TX + TW / 2, SY - 1.62, 0], { cx: 1, cy: 1, tag: true });
+      addLabel(z, `a vector of ${fmt(spec.width)} numbers`, [TX - TW / 2, SY - 1.62, 0], { cx: 0, cy: 1 });
+      addLabel(z, tagText('embed'), [TX + TW / 2, TY + TH / 2 + 0.12, 0], { cx: 1, cy: 0, tag: true });
       let yRow = TY;
       z.layout = (t) => {
         yRow = clamp(TY + TH / 2 - (t.id / spec.vocab) * TH - 0.06, TY - TH / 2 + 0.06, TY + TH / 2 - 0.06);
@@ -529,7 +530,7 @@ void main(){
         setPaths(z, [{ pts: curve(V3(-3.55, TY, 0.1), V3(-3.3, (TY + yRow) / 2, 0.2), V3(TX - TW / 2, yRow, 0.1)), kind: 1, w: 1 }]);
         mark.position.set(TX, yRow, 0);
         z.tok.set(-4.35, TY, 0.1);
-        z.anchor.set(TX - TW / 2 + 0.8, yRow + 0.05, 0.1);
+        z.anchor.set(TX - TW / 2 + 0.3, TY + TH / 2 + 0.45, 0.1);   // just above the table so the pin never sits on its edge
       };
       z.pose = (tm) => {
         const slide = ease(span(tm, 0.1, 0.9));
@@ -538,7 +539,7 @@ void main(){
         setVis(row, slide > 0.02 && slide < 0.98);
         z.pulse.value = tm;
       };
-      z.view = () => ({ min: [-5.7, -4.3, -0.5], max: [5.9, TY + TH / 2 + 1.5, 0.7], az: -7, el: 9, margin: 1.06 });
+      z.view = () => ({ min: [-5.7, -5.9, -0.5], max: [5.9, TY + TH / 2 + 3.4, 0.7], az: -7, el: 9, margin: 1.06 });
       return z;
     }
 
@@ -593,8 +594,8 @@ void main(){
         setPaths(z, paths);
         const peak = TOP + 0.72 + 0.8 * f;
         z.tok.set(xs[f], ROW, 0.05);
-        z.anchor.set((xs[0] + xs[f]) / 2, peak, 0.2);
-        z.bounds = { x0: xs[0] - 1.0, x1: xs[n - 1] + 1.0, y1: peak + 2.6 };
+        z.anchor.set((xs[0] + xs[f] - 0.22) / 2, peak + 0.4, 0.2);
+        z.bounds = { x0: xs[0] - 1.0, x1: xs[n - 1] + 1.0, y1: peak + 3.9 };
       };
       z.pose = (tm) => { z.pulse.value = tm; };
       z.view = () => ({ min: [z.bounds.x0, ROW - 4.1, -0.5], max: [z.bounds.x1, Math.max(z.bounds.y1, ROW + 3.4), 0.9], az: -8, el: 10, margin: 1.07 });
@@ -607,16 +608,16 @@ void main(){
       const old = makeSet(z, BOX, 'box', OLD, 'glass', 'f', { s: 0x8fa0c0, p: 0xE9E6DD, a: 0.75 });
       const win = makeSet(z, TILE, 'tile', 9, 'glass', 'f', { s: 0xdfe5ee, p: 0xFBFAF6 });
       const me = tile(z, true);
-      const csa = makeSet(z, BOX, 'box', NC, 'glass', 'f', { s: 0xffffff, p: 0xffffff, colors: true });
+      const csa = makeSet(z, BOX, 'box', NC, 'glass', 'f', { s: 0xffffff, l: 0xffffff, p: 0xffffff, colors: true });
       const hca = makeSet(z, BOX, 'box', NH, 'glass', 'f', { s: 0x7a62d6, p: 0xE6DFF7 });
       const bracket = new T.Mesh(BOX, PLACE); put(z, bracket, 'glow', 'f');
-      const lblWin = addLabel(z, `last ${spec.window} tokens, exact`, [0, 0, 0], { cx: 0.5, cy: 1 });
+      const lblWin = addLabel(z, `last ${spec.window} tokens, exact`, [0, 0, 0], { cx: 1, cy: 1 });
       const lblOld = addLabel(z, 'older context', [0, 0, 0], { cx: 0, cy: 0 });
       const lblC = addLabel(z, 'indexer-selected blocks', [0, 0, 0], { cx: 0, cy: 0 });
       const lblH = addLabel(z, 'tighter summaries', [0, 0, 0], { cx: 0, cy: 0 });
       const tag = addLabel(z, tagText('compressed'), [0, 0, 0], { cx: 0, cy: 1, tag: true });
       const chosen = new Set();
-      const blue = { studio: 0x5d84e6, schematic: 0xDCE6FA }, warm = { studio: 0xff7a4d, schematic: 0xFFC9B3 };
+      const blue = { studio: 0x5d84e6, lite: 0x3f63c8, schematic: 0xDCE6FA }, warm = { studio: 0xff7a4d, lite: 0xff6a3a, schematic: 0xFFC9B3 };
       const tmp = new T.Color();
       let geom = null;
       z.recolor = () => {
@@ -642,7 +643,7 @@ void main(){
         z.recolor();
         const w0 = xws, w1 = XR + WP / 2 + 0.1;
         bracket.position.set((w0 + w1) / 2, ROW - 0.62, 0.05); bracket.scale.set(w1 - w0, 0.06, 0.06);
-        moveLabel(lblWin, (w0 + w1) / 2, ROW - 0.74, 0.3);
+        moveLabel(lblWin, w1, ROW - 0.74, 0.3);
         moveLabel(lblOld, x0, ROW + 0.75, 0.3);
         moveLabel(lblC, x0, LC + 0.75, 0.3); moveLabel(lblH, x0, LH + 0.75, 0.3);
         moveLabel(tag, x0, ROW - 0.55, 0.3);
@@ -657,10 +658,10 @@ void main(){
         }
         setPaths(z, paths);
         z.tok.set(XR, ROW, 0.05);
-        z.anchor.set((x0 + x1) / 2 + 1.6, LH + 0.5, -0.6);
+        z.anchor.set(x1 + 0.8, LH + 1.9, -0.6);   // clear of the lane's own label
       };
       z.pose = (tm) => { z.pulse.value = tm; };
-      z.view = () => ({ min: [geom.x0 - 0.4, -4.0, -1.0], max: [XR + 1.0, 6.0, 0.8], az: -8, el: 11, margin: 1.06 });
+      z.view = () => ({ min: [geom.x0 - 0.4, -4.0, -1.0], max: [XR + 1.0, 7.3, 0.8], az: -8, el: 11, margin: 1.06 });
       return z;
     }
 
@@ -698,7 +699,7 @@ void main(){
         z.pulse.value = tm;
         z.tok.set(XC, y, 0.12);
       };
-      z.view = () => ({ min: [lx(0) - 0.9, YB - 0.9, -0.6], max: [BX + 2.0, YT + 2.8, 0.8], az: -8, el: 8, margin: 1.05 });
+      z.view = () => ({ min: [lx(0) - 0.9, YB - 0.9, -0.6], max: [BX + 2.0, YT + 4.2, 0.8], az: -8, el: 8, margin: 1.05 });
       return z;
     }
 
@@ -724,7 +725,7 @@ void main(){
       addLabel(z, tagText('route'), [-2.0, -4.15, 0.3], { cx: 0, cy: 1, tag: true });
       addLabel(z, 'router', [-2.7, -0.62, 0.3], { cy: 1 });
       let picks = [], score = [];
-      const lo = { studio: new T.Color(0x2a303c), schematic: new T.Color(0xFBFAF6) }, hi = { studio: new T.Color(0x6f95ff), schematic: new T.Color(0x9db8f0) };
+      const lo = { studio: new T.Color(0x2a303c), lite: new T.Color(0xc2c9d6), schematic: new T.Color(0xFBFAF6) }, hi = { studio: new T.Color(0x6f95ff), lite: new T.Color(0x5d84e6), schematic: new T.Color(0x9db8f0) };
       z.recolor = () => {
         if (!score.length) return;
         for (let k = 0; k < E; k++) {
@@ -748,7 +749,7 @@ void main(){
         paths.push({ pts: curve(V3(-5.0, 0.3, 0.3), V3(-4.0, 0.3, 0.3), V3(-3.3, 0.3, 0.3)), kind: 1, w: 1 });
         setPaths(z, paths);
         z.tok.copy(bead.position);
-        z.anchor.set(-2.7, 1.15, 0.3);
+        z.anchor.set(-3.4, 1.6, 0.3);
       };
       z.pose = (tm) => { z.pulse.value = tm; };
       z.view = () => ({ min: [-6.2, -5.4, -0.6], max: [6.5, 4.4, 1.0], az: -6, el: 7, margin: 1.05 });
@@ -771,18 +772,18 @@ void main(){
       const lockBody = new T.Mesh(BOX, PLACE); lockBody.scale.set(1.5, 1.2, 0.5); lockBody.position.y = -0.3;
       const lockArc = new T.Mesh(new T.TorusGeometry(0.46, 0.11, 8, 20, Math.PI), PLACE); lockArc.position.y = 0.3;
       const lbe = new T.LineSegments(new T.EdgesGeometry(BOX), PLACE_LINE); lbe.scale.copy(lockBody.scale); lbe.position.copy(lockBody.position);
-      put(z, lockBody, 'solid', 'f', { s: 0xcfe3ff, p: 0xE4E2DA }); lock.add(lockBody);
-      put(z, lockArc, 'solid', 'f', { s: 0xcfe3ff, p: 0x5E6268 }); lock.add(lockArc);
+      put(z, lockBody, 'solid', 'f', { s: 0xcfe3ff, l: 0x7f95b8, p: 0xE4E2DA }); lock.add(lockBody);
+      put(z, lockArc, 'solid', 'f', { s: 0xcfe3ff, l: 0x7f95b8, p: 0x5E6268 }); lock.add(lockArc);
       put(z, lbe, 'edge', 'f'); lock.add(lbe);
       const lblA = addLabel(z, `${L} distinct layers`, [-3.3, H * 0.62, 1.1], { cx: 1, cy: 0.5 });
       const lblB = addLabel(z, 'added back after every layer', [RX + 0.2, H * 0.22, 1.0], { cx: 1, cy: 0.5 });
       const lblC = addLabel(z, 'weights fixed', [-5.2, H / 2 + 1.25, 0.3], { cx: 0.5, cy: 0 });
       z.frost = 0; z.frostGoal = 0;
-      const ice = { studio: new T.Color(0x9bb8d8), schematic: new T.Color(0xdde8f5) };
-      const pal = { studio: [0x4f7cff, 0x2fbfa3, 0xe0a83e, 0x9b7bff], schematic: [0x1E4EC8, 0x1C6B4C, 0x855D14, 0x6a4cc4] };
+      const ice = { studio: new T.Color(0x9bb8d8), lite: new T.Color(0x9bb8d8), schematic: new T.Color(0xdde8f5) };
+      const pal = { studio: [0x4f7cff, 0x2fbfa3, 0xe0a83e, 0x9b7bff], lite: [0x4f7cff, 0x2fbfa3, 0xe0a83e, 0x9b7bff], schematic: [0x1E4EC8, 0x1C6B4C, 0x855D14, 0x6a4cc4] };
       const c1 = new T.Color(), c2 = new T.Color();
       z.recolor = () => {
-        const fr = z.frost, s = curLook === 'studio';
+        const fr = z.frost, s = curLook !== 'schematic';
         for (let l = 0; l < L; l++) {
           const v = 0.7 + 0.3 * hash(l * 2.3);
           c1.setHex(s ? 0x2b3039 : 0xFBFAF6).offsetHSL(0.012 * Math.sin(l * 0.9), 0, (s ? 0.05 : -0.02) * (hash(l * 7.7) - 0.4)).multiplyScalar(v + 0.3);
@@ -830,29 +831,32 @@ void main(){
       put(z, head, 'solid', 'c', { s: 0x4a5464, p: 0xECEAE3 });
       const he = new T.LineSegments(new T.EdgesGeometry(BOX), PLACE_LINE); he.scale.copy(head.scale); he.position.copy(head.position); put(z, he, 'edge', 'c');
       const bars = makeSet(z, BOX, 'box', NB, 'solid', 'f', { s: 0xffffff, p: 0xffffff, colors: true });
-      const vec = makeSet(z, BOX, 'box', 18, 'hot', 'c');
+      const vec = makeSet(z, BOX, 'box', 18, 'hot', 'f');
       const halo = new T.Mesh(BOX, PLACE); put(z, halo, 'glow', 'f');
       // the small extra head behind the main one: a faint plate and a short row of bars
-      const DY2 = BASE + 1.7, DZ = -2.4, DN = 14;
+      const DY2 = BASE + 1.2, DZ = -2.4, DN = 14;
       const dhead = new T.Mesh(BOX, PLACE); dhead.scale.set(DN * 0.26 + 0.5, 0.14, 1.2); dhead.position.set(XE - 1.9, DY2 - 0.1, DZ);
       put(z, dhead, 'solid', 'c', { s: 0x4a5464, p: 0xECEAE3 });
       const dbars = makeSet(z, BOX, 'box', DN, 'solid', 'c', { s: 0xffffff, p: 0xffffff, colors: true });
       const lblWin = addLabel(z, '', [0, 0, 0.3], { cx: 0, cy: 0.5 });
       addLabel(z, `${fmt(spec.vocab)} scores, one per token`, [XE, BASE - 0.55, 0.3], { cx: 1, cy: 1 });
-      addLabel(z, tagText('predict'), [XE, BASE - 1.25, 0.3], { cx: 1, cy: 1, tag: true });
+      addLabel(z, tagText('predict'), [XE, BASE - 1.6, 0.3], { cx: 1, cy: 1, tag: true });
+      // the cluster at lower left is the one vector the last layer hands the head; the head turns it into the scores
+      addLabel(z, 'final vector into the head', [-5.1, -3.3, 0.3], { cx: 0, cy: 1 });
+      addLabel(z, 'illustrative values', [-5.1, -4.25, 0.3], { cx: 0, cy: 1, tag: true });
       addLabel(z, 'draft head: token after next', [XE - 1.9, DY2 + 1.55, DZ], { cx: 0.5, cy: 0, role: 'c' });
       let scores = [], wx = X0, wh = MAXH, dsc = [];
       z.recolor = () => {
         if (!scores.length) return;
-        const s = curLook === 'studio';
+        const s = curLook === 'studio', lt = curLook === 'lite';
         for (let r = 0; r < NB; r++) {
           const h = Math.max(1e-3, scores[r] * MAXH), x = X0 + r * PITCH, w = r === 0;
-          bars.set(r, x, BASE + h / 2, 0, w ? BW * 1.3 : BW, h, w ? 0.3 : 0.2, TMPC.setHex(w ? 0xFF4A1C : (s ? 0x9db8ff : 0x5E6268)));
+          bars.set(r, x, BASE + h / 2, 0, w ? BW * 1.3 : BW, h, w ? 0.3 : 0.2, TMPC.setHex(w ? 0xFF4A1C : (s ? 0x9db8ff : lt ? 0x3f63c8 : 0x5E6268)));
         }
         bars.commit(NB);
         for (let i = 0; i < DN; i++) {
           const h = 0.25 + 1.2 * dsc[i];
-          dbars.set(i, XE - 1.9 + (i - (DN - 1) / 2) * 0.26, DY2 + h / 2, DZ, 0.18, h, 0.2, TMPC.setHex(i === 0 ? (s ? 0xffa27d : 0xE2421A) : (s ? 0x7d8fb8 : 0x8a8f96)));
+          dbars.set(i, XE - 1.9 + (i - (DN - 1) / 2) * 0.26, DY2 + h / 2, DZ, 0.18, h, 0.2, TMPC.setHex(i === 0 ? (s ? 0xffa27d : 0xE2421A) : (s ? 0x7d8fb8 : lt ? 0x6b7fb0 : 0x8a8f96)));
         }
         dbars.commit(DN);
       };
@@ -861,7 +865,7 @@ void main(){
         dsc = vocabScores(DN, t.id + 5);
         wh = scores[0] * MAXH;
         setText(lblWin, `“${t.next || '…'}”`);
-        moveLabel(lblWin, wx + 0.28, BASE + wh * 0.8, 0.3);
+        moveLabel(lblWin, wx + 0.28, BASE + wh * 0.55, 0.3);
         halo.position.set(wx, BASE + wh / 2, 0); halo.scale.set(BW * 1.3 + 0.1, wh + 0.1, 0.12);
         setPaths(z, [{ pts: curve(V3(-3.9, -2.4, 0.1), V3(-3.9, -1.5, 0.2), V3(-3.3, BASE - 0.1, 0.2)), kind: 1, w: 1 }]);
         for (let i = 0; i < 18; i++) vec.set(i, -5.1 + i * 0.16, -2.7 + (hash(i * 2.9 + 1) - 0.4) * 0.45, 0.1, 0.11, 0.2 + 0.9 * hash(i * 2.9 + 1), 0.15);
@@ -871,7 +875,7 @@ void main(){
         z.anchor.set(wx, BASE + wh + 0.05, 0.2);
       };
       z.pose = (tm) => { z.pulse.value = tm; };
-      z.view = () => ({ min: [-5.6, -3.3, -0.8], max: [5.2, MAXH + BASE + 2.0, 0.8], az: -7, el: 9, margin: 1.05 });
+      z.view = () => ({ min: [-5.6, -5.3, -0.8], max: [5.2, MAXH + BASE + 2.5, 0.8], az: -7, el: 9, margin: 1.05 });
       return z;
     }
 
@@ -881,8 +885,8 @@ void main(){
     function setLook(look) {
       curLook = look; lookApplied = true;
       scene.background = BG[look];
-      scene.environment = look === 'studio' ? studioEnv() : null;
-      lights.forEach((l) => { l.visible = look === 'studio'; });
+      scene.environment = look !== 'schematic' ? studioEnv() : null;
+      lights.forEach((l) => { l.visible = look !== 'schematic'; });
       for (const z of zones) for (const o of z.objs) applyObj(o);
       for (const z of zones) if (z.recolor) z.recolor();
       lastScaleKey = '';
@@ -957,7 +961,9 @@ void main(){
     let lastAspect = 0;
     function update(state, aspect, viewportWidth) {
       state = state || {};
-      const look = state.look === 'schematic' ? 'schematic' : 'studio';
+      const schematic = state.look === 'schematic';
+      const bg = Number.isFinite(state.bgHex) ? state.bgHex : (SKIN_BG[state.skin] ?? DARK_BG);
+      const look = schematic ? 'schematic' : (Number.isFinite(state.bgHex) || SKIN_BG[state.skin] !== undefined) && bgLuma(bg) > 0.55 ? 'lite' : 'studio';
       const beat = BEAT_BY_ID[state.studioBeat] || BEAT_BY_ID.embed;
       const zone = ZBY[ZONE_OF[beat.id]];
       const tk = tokenInfo(state.token, tokenApi);
@@ -965,7 +971,7 @@ void main(){
       const vw = viewportWidth > 0 ? viewportWidth : 800, vh = vw / aspect;
       if (!curTok || curTok.key !== tk.key) relayoutAll(tk);
       if (!lookApplied || look !== curLook) setLook(look);
-      BG.studio.setHex(SKIN_BG[state.skin] ?? SKIN_BG.light);
+      if (!schematic) BG[look].setHex(bg);
       const tm = clamp(Number.isFinite(state.localT) ? state.localT : 0);
 
       const snap = Boolean(state.reducedMotion || state.snapCamera) || !cam.ready;
@@ -1033,7 +1039,7 @@ void main(){
         token: zone.tok.clone().add(V3(zone.ox, 0, 0)),
         anchor: zone.anchor.clone().add(V3(zone.ox, 0, 0)),
         label: beat.pin,
-        frame: { beat: beat.id, zone: zone.name, look, localT: Number(tm.toFixed(3)) }
+        frame: { beat: beat.id, zone: zone.name, look: schematic ? 'schematic' : 'studio', localT: Number(tm.toFixed(3)) }
       };
     }
 

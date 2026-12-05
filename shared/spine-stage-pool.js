@@ -695,6 +695,7 @@
           camera,
           studioBeat,
           skin,
+          bgHex: (SKINS[skin] || SKINS.light).bgHex,
           token: activeToken,
           look: engine === 'studio' && tierFor(engine) === 'off' ? 'schematic' : 'studio',
           labels,
