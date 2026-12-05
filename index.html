@@ -169,6 +169,18 @@ h1, h2, h3, p { margin: 0; }
 .stage-3d .spine-stage-slot { position: absolute; inset: 0; }
 .spine-pool-host { z-index: 4; }
 html.rm .stage, html.rm .stage-2d, html.rm .stage-2d > svg.sv, html.rm .stage-bridge { transition-duration: 0s; }
+/* One focal callout per beat: the box the narration is about stays lit, the rest of the drawing dims. */
+.stage-2d { overflow: hidden; }
+.stage-focus { position: absolute; left: 0; top: 0; z-index: 1; border-radius: 10px; pointer-events: none; opacity: 0;
+  outline: 2px solid var(--c-acc, #987237); box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--stage-bg) 62%, transparent);
+  transition: opacity .45s var(--ease); }
+.stage-focus.is-in { opacity: 1; }
+.stage-focus-lab { position: absolute; left: 0; bottom: calc(100% + 7px); max-width: none; white-space: nowrap; padding: 3px 9px;
+  border-radius: 999px; font: 600 12px/1.25 var(--sans); letter-spacing: .01em; background: #1b222d; color: #fff; box-shadow: 0 4px 12px -6px rgba(0, 0, 0, .45); }
+.stage-focus.lab-below .stage-focus-lab { bottom: auto; top: calc(100% + 7px); }
+.stage.skin-key .stage-focus-lab, .stage.skin-bp .stage-focus-lab { background: #f3f5fa; color: #141824; }
+@media (min-width: 900px) { .stage-focus-lab { font-size: 13px; } }
+html.rm .stage-focus { transition-duration: 0s; }
 
 .begin { margin: -9px 0 -9px auto; align-self: center; height: 44px; padding: 0 16px 0 13px; display: inline-flex; gap: 8px; align-items: center; white-space: nowrap; border: 1.5px solid var(--token-edge); border-radius: 999px; background: var(--token); color: var(--ink); font: 680 15px/1 var(--sans); cursor: pointer; box-shadow: 0 6px 16px -10px rgba(184, 50, 13, .6); transition: background-color .2s, transform .2s var(--ease); }
 .begin:hover { background: #FF6038; }
@@ -459,6 +471,7 @@ html.rm .stage, html.rm .stage-2d, html.rm .stage-2d > svg.sv, html.rm .stage-br
 <script src="./shared/token-spec.js"></script>
 <script src="./shared/model-spec.js"></script>
 <script src="./shared/figure-provenance.js"></script>
+<script src="./shared/figure-focus.js"></script>
 <script src="./shared/narration/manifests/index.js"></script>
 <script>
 (() => {
@@ -594,7 +607,7 @@ html.rm .stage, html.rm .stage-2d, html.rm .stage-2d > svg.sv, html.rm .stage-br
     const step = withBands && si >= 12 ? stepForStop(si) : null;
     return {
       ...base, pos: meta.ch, chapter: CHAPTERS[meta.ch], key: meta.ch,
-      vis: { mode: '2d', ch: meta.ch, skin: meta.skin, win: chapterWindow(si), band: step ? { stepId: step, skin: POOL_SKIN[meta.skin] } : null }
+      vis: { mode: '2d', ch: meta.ch, si, skin: meta.skin, win: chapterWindow(si), band: step ? { stepId: step, skin: POOL_SKIN[meta.skin] } : null }
     };
   }
 
@@ -780,7 +793,7 @@ html.rm .stage, html.rm .stage-2d, html.rm .stage-2d > svg.sv, html.rm .stage-br
   }
   const hide3d = () => { if (pool) pool.sync({ slot: OFFSTAGE }); };
 
-  const fig = { stop: null, d2: null, bridge: null, bridgeAt: 0, engine: null, dipUntil: 0, lastNow: 0, raf: 0, mob3d: false };
+  const fig = { stop: null, d2: null, bridge: null, bridgeAt: 0, engine: null, dipUntil: 0, lastNow: 0, raf: 0, mob3d: false, focus: null };
 
   function cancelFigRaf() {
     if (fig.raf) { cancelAnimationFrame(fig.raf); fig.raf = 0; }
@@ -848,6 +861,8 @@ html.rm .stage, html.rm .stage-2d, html.rm .stage-2d > svg.sv, html.rm .stage-br
     }
     fig.three = three;
     fig.stop = s;
+    const focus = window.OneTokenFocus ? window.OneTokenFocus.entryFor(v) : null;
+    if (focus !== fig.focus) { fig.focus = focus; focusLab.textContent = focus ? focus.label : ''; focusEl.classList.remove('is-in'); }
     syncMobFlip();
     $('figHead').classList.remove('swap'); void $('figHead').offsetWidth; $('figHead').classList.add('swap');
     kickFrame();
@@ -858,6 +873,42 @@ html.rm .stage, html.rm .stage-2d, html.rm .stage-2d > svg.sv, html.rm .stage-br
     if (!s) return 0;
     const t = state.silentStart != null ? (performance.now() - state.silentStart) / 1000 : audio.currentTime || 0;
     return clamp(t / (s.dur || 1));
+  }
+
+  // The focal callout sits under the token pill (z 1 vs 2) and over the drawing; boxes are in drawing user units.
+  const focusEl = el('div', 'stage-focus');
+  const focusLab = el('span', 'stage-focus-lab');
+  focusEl.setAttribute('aria-hidden', 'true');
+  focusEl.hidden = true;
+  focusEl.append(focusLab);
+  stage2d.append(focusEl);
+  const focusBox = { x: 0, y: 0, w: 0, h: 0, set: false };
+
+  function placeFocus(dt) {
+    const f = fig.focus, d = fig.d2;
+    const bridgeOn = fig.bridge && bridgeEl.classList.contains('is-on');
+    const ctm = f && d && d.svg.classList.contains('is-on') && !bridgeOn && !stageEl.classList.contains('only-3d')
+      && !stageEl.classList.contains('mob-3d') ? d.svg.getScreenCTM() : null;
+    if (!ctm) { focusEl.hidden = true; focusEl.classList.remove('is-in'); focusBox.set = false; return; }
+    const [x, y, w, h] = f.box;
+    const a = new DOMPoint(x, y).matrixTransform(ctm), b = new DOMPoint(x + w, y + h).matrixTransform(ctm);
+    const W = stageRect.width, H = stageRect.height, pad = 3;
+    const L = clamp(a.x - stageRect.left, pad, W - pad), T = clamp(a.y - stageRect.top, pad, H - pad);
+    const R = clamp(b.x - stageRect.left, pad, W - pad), B = clamp(b.y - stageRect.top, pad, H - pad);
+    if (R - L < 8 || B - T < 8) { focusEl.hidden = true; focusEl.classList.remove('is-in'); focusBox.set = false; return; }
+    // Glide between beats while playing; snap when paused or reduced, since no further frame will run.
+    const k = focusBox.set && shouldAnimate() ? 1 - Math.exp(-(dt || 0.016) * 9) : 1;
+    focusBox.x += (L - focusBox.x) * k; focusBox.y += (T - focusBox.y) * k;
+    focusBox.w += (R - L - focusBox.w) * k; focusBox.h += (B - T - focusBox.h) * k;
+    focusBox.set = true;
+    focusEl.hidden = false;
+    focusEl.style.transform = `translate(${focusBox.x.toFixed(1)}px, ${focusBox.y.toFixed(1)}px)`;
+    focusEl.style.width = focusBox.w.toFixed(1) + 'px';
+    focusEl.style.height = focusBox.h.toFixed(1) + 'px';
+    const lw = focusLab.offsetWidth, lh = focusLab.offsetHeight;
+    focusEl.classList.toggle('lab-below', focusBox.y < lh + 10 && H - (focusBox.y + focusBox.h) > lh + 10);
+    focusLab.style.transform = `translateX(${clamp(0, 4 - focusBox.x, W - 4 - focusBox.x - lw).toFixed(1)}px)`;
+    if (!focusEl.classList.contains('is-in')) requestAnimationFrame(() => focusEl.classList.add('is-in'));
   }
 
   const tokEl = el('span', 'stage-tok', 'sat');
@@ -933,6 +984,7 @@ html.rm .stage, html.rm .stage-2d, html.rm .stage-2d > svg.sv, html.rm .stage-br
       }
     }
     placeToken();
+    placeFocus(dt);
     // Zero-idle-RAF invariant: reschedule ONLY while actively animating (never when paused, finished, hidden, autoplay-blocked, or reduced-motion).
     if (shouldAnimate() || (fig.bridge && !fig.bridgeWhole && !rm && !state.paused && !state.finished && !document.hidden && $('begin').hidden)) {
       fig.raf = requestAnimationFrame(frame);

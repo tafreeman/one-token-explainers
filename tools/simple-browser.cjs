@@ -97,12 +97,25 @@ async function verifyPathsAndInteractions(browser, base) {
       assert.ok(['published', 'mixed', 'illustrative'].includes(kind), `${where}: chip kind ${kind}`);
       assert.ok(((await page.locator('#figProvNote').textContent()) || '').length > 8, `${where}: provenance note`);
     };
+    // One focal callout per beat: a drawing stop shows one lit box and one legible label inside the stage; 3D shows none.
+    const focusOn = async (where, expected) => {
+      const box = page.locator('#stage2d .stage-focus:not([hidden])');
+      if (!expected) { assert.equal(await box.count(), 0, `${where}: no focal callout on a 3D figure`); return; }
+      await page.waitForFunction(() => { const f = document.querySelector('#stage2d .stage-focus'); return f && !f.hidden; });
+      assert.equal(await box.count(), 1, `${where}: exactly one focal callout`);
+      const m = await box.evaluate((f) => {
+        const lab = f.querySelector('.stage-focus-lab'), s = f.parentElement.getBoundingClientRect(), r = lab.getBoundingClientRect();
+        return { text: lab.textContent, px: parseFloat(getComputedStyle(lab).fontSize), inside: r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1 };
+      });
+      assert.ok(m.text.length > 0 && m.px >= 12 && m.inside, `${where}: focal label ${JSON.stringify(m)}`);
+    };
 
     // 2. Click Quick -> verify Training -> Weights freeze -> Inference phase boundary, Pause, zero idle RAF, and clickable track
     await page.locator('a[data-path="quick"]').click();
     await page.waitForFunction(() => window.__oneToken.route === 'quick');
     assert.equal(await page.locator('#figRealm').getAttribute('data-realm'), 'training');
     await chipOn('Quick start');
+    await focusOn('Quick start', true);
     assert.equal(await page.locator('.phase-shift').count(), 1, 'Quick has Training-to-Inference phase shift card');
     assert.match(await page.locator('.phase-shift').textContent(), /Weights freeze \(θ\*\)/);
 
@@ -132,6 +145,7 @@ async function verifyPathsAndInteractions(browser, base) {
     await page.waitForFunction(() => document.getElementById('stage').classList.contains('has-band'));
     assert.equal(await page.evaluate(() => window.__oneToken.stopIndex), 17);
     await chipOn('Story band stop 17');
+    await focusOn('Story band stop 17', true);
 
     // 4. Switch to Deep -> verify "Paris" token, expandable Math/Specs/Lab details, augmented-math tooltip, and stage navigation
     await page.locator('#end .btn').click();
@@ -139,6 +153,7 @@ async function verifyPathsAndInteractions(browser, base) {
     assert.equal(await page.evaluate(() => window.__oneToken.token.word), 'Paris');
     assert.equal(await page.locator('#ride').textContent(), 'Paris');
     await chipOn('Deep start');
+    await focusOn('Deep start', false);
     assert.ok(await page.locator('details.deep-more').count() >= 25, 'Deep has expandable Math/Specs disclosures');
 
     // Expand MoE step disclosure and click an interactive augmented-math term
