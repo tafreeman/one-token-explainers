@@ -109,11 +109,13 @@
     const hitRate = matched / total;
     return {total, matched, prefilled: total - matched, hitRate, ttftMs: Math.round(180 + (1 - hitRate) * 1740), editIndex};
   }
-  function pdSchedule(disaggregated = true, chunkK = 64) {
-    const baseItlMs = 18, prefillChunkMs = Math.round(chunkK * 5), prefillStartMs = 36;
+  function pdSchedule(disaggregated = true, chunkK = 16) {
+    // ~20 ms per 1K tokens matches kvTiers() (2 * 49B / 5 PF/s ≈ 19.6 ms/1K tokens on 1 GB200 GPU): 16K ≈ 320 ms, 64K ≈ 1.28 s.
+    const baseItlMs = 18, prefillChunkMs = Math.round(chunkK * 20), prefillStartMs = 36;
     const stallMs = disaggregated ? 0 : prefillChunkMs;
-    const decodeTimesMs = Array.from({length: 26}, (_, i) => i * baseItlMs + (i >= 2 ? stallMs : 0)).filter(t => t <= 450);
-    return {disaggregated, chunkK, baseItlMs, prefillChunkMs, prefillStartMs, decodeTimesMs, peakItlMs: baseItlMs + stallMs, stallMs};
+    const horizonMs = Math.max(450, prefillStartMs + prefillChunkMs + 100);
+    const decodeTimesMs = Array.from({length: Math.ceil(horizonMs / baseItlMs) + 1}, (_, i) => i * baseItlMs + (i >= 2 ? stallMs : 0)).filter(t => t <= horizonMs);
+    return {disaggregated, chunkK, baseItlMs, prefillChunkMs, prefillStartMs, horizonMs, decodeTimesMs, peakItlMs: baseItlMs + stallMs, stallMs};
   }
   function roofline(prompt, batch, ep = 1) {
     const d = 7168, m = 3072, k = 6, bw = 8e12, nvUni = 900e9;
@@ -722,26 +724,26 @@
     const fig = graphic(box, '0 0 296 106', 'Prefill and decode inter-token latency timeline'), info = readout();
     const tx = ms => 68 + ms * 220 / 450;
     let first = true;
-    box.append(poe('pd', 'A ' + pdSchedule(true, 64).prefillChunkMs + ' ms prefill chunk lands on the GPU decoding your reply. What happens to the gap between your output tokens?',
+    box.append(poe('pd', 'A ' + pdSchedule(true, 16).prefillChunkMs + ' ms prefill chunk (16K tokens) lands on the GPU decoding your reply. What happens to the gap between your output tokens?',
       ['It stays steady', 'One gap stretches by the whole chunk', 'Every gap doubles'], 1,
-      () => { const s = pdSchedule(false, 64); return 'Decode waits behind prefill, so one gap grows from ' + s.baseItlMs + ' ms to ' + s.peakItlMs + ' ms; separate prefill and decode pools avoid the stall.'; },
+      () => { const s = pdSchedule(false, 16); return 'Decode waits behind prefill, so one gap grows from ' + s.baseItlMs + ' ms to ' + s.peakItlMs + ' ms; separate prefill and decode pools avoid the stall.'; },
       () => { disagg = false; paint(); }), toggle, fig, info);
-    note(box, 'Idealized schedule: 18 ms decode, a 320 ms prefill chunk, no queue or KV-transfer overhead. Dedicated pools avoid this modeled prefill stall; real ITL also depends on transfer and scheduling.');
+    note(box, 'Idealized GB200 schedule: 18 ms decode, a 16K-token (~320 ms) prefill chunk (64K takes ~1.28 s at 5 PF/s), no queue or KV-transfer overhead. Dedicated pools avoid this modeled prefill stall; real ITL also depends on transfer and scheduling.');
     function paint() {
-      const s = pdSchedule(disagg, 64);
+      const s = pdSchedule(disagg, 16);
       toggle.setAttribute('aria-pressed', String(!disagg));
-      toggle.textContent = disagg ? 'Break: PD-Disaggregation Off' : 'PD-Disagg OFF (64K stall active) · Restore';
+      toggle.textContent = disagg ? 'Break: PD-Disaggregation Off' : 'PD-Disagg OFF (16K stall active) · Restore';
       fig.replaceChildren();
       const changed = [];
       svg('line', {x1: 68, y1: 88, x2: 288, y2: 88, class: 'ml-outline'}, fig);
       svg('text', {x: 68, y: 101}, fig, '0 ms'); svg('text', {x: 162, y: 101}, fig, 'time →'); svg('text', {x: 252, y: 101}, fig, '450 ms');
       if (disagg) {
         svg('text', {x: 2, y: 26}, fig, 'Prefill'); svg('rect', {x: tx(s.prefillStartMs), y: 12, width: tx(s.prefillChunkMs) - tx(0), height: 18, rx: 2, class: 'ml-masked', opacity: '.35'}, fig);
-        svg('text', {x: tx(s.prefillStartMs + s.prefillChunkMs / 2), y: 24, 'text-anchor': 'middle'}, fig, '64K chunk (320 ms)');
+        svg('text', {x: tx(s.prefillStartMs + s.prefillChunkMs / 2), y: 24, 'text-anchor': 'middle'}, fig, '16K chunk (320 ms)');
         svg('text', {x: 2, y: 64}, fig, 'Decode');
       } else {
         svg('text', {x: 2, y: 45}, fig, 'Shared GPU');
-        svg('text', {x: 174, y: 20, 'text-anchor': 'middle'}, fig, '64K prefill chunk (320 ms)');
+        svg('text', {x: 174, y: 20, 'text-anchor': 'middle'}, fig, '16K prefill chunk (320 ms)');
         changed.push(svg('rect', {x: tx(s.prefillStartMs), y: 27, width: tx(s.prefillChunkMs) - tx(0), height: 26, rx: 2, class: 'ml-drop'}, fig));
         svg('path', {d: 'M' + tx(s.decodeTimesMs[1]) + ' 58 V63 H' + tx(s.decodeTimesMs[2]) + ' V58', class: 'ml-nvlink'}, fig);
         changed.push(svg('text', {x: 177, y: 78, 'text-anchor': 'middle'}, fig, 'ITL spike: ' + s.peakItlMs + ' ms'));
@@ -749,8 +751,8 @@
       for (const t of s.decodeTimesMs) changed.push(svg('rect', {x: tx(t), y: disagg ? 50 : 31, width: 4, height: 18, rx: 1.5, class: 'ml-active'}, fig));
       if (!first) flashAll(changed); // the redrawn timeline pulses on every toggle
       first = false;
-      info.textContent = disagg ? 'Isolated pools · decode ITL steady at ' + s.baseItlMs + ' ms while 64K prefill runs in parallel (illustrative)' :
-        'Colocated GPU · 64K prefill chunk stalls concurrent decode ITL from ' + s.baseItlMs + ' ms → ' + s.peakItlMs + ' ms (illustrative)';
+      info.textContent = disagg ? 'Isolated pools · decode ITL steady at ' + s.baseItlMs + ' ms while 16K prefill runs in parallel (illustrative)' :
+        'Colocated GPU · 16K prefill chunk stalls concurrent decode ITL from ' + s.baseItlMs + ' ms → ' + s.peakItlMs + ' ms (illustrative)';
       options.onPDDisagg?.(disagg);
     }
     toggle.onclick = () => { disagg = !disagg; paint(); }; paint();
@@ -778,7 +780,7 @@
     box.append(info);
     note(box, 'Sharding read-out: per decode step across 61 layers, TP adds two BF16 ring all-reduces per layer (attention output and shared expert, assumed) and EP the top-6 BF16 dispatch + combine, at 900 GB/s per direction. TP groups sit inside the EP group, so a layout uses max(TP, EP) GPUs, at most 64 of one NVL72’s 72. Bandwidth only: every collective also pays microseconds of launch latency, which dominates at small batch.');
     note(box, 'GB200: dense NVFP4 10 PFLOP/s, HBM3e 8 TB/s, NVLink 5 900 GB/s unidirectional (1.8 TB/s bidirectional) per GPU. EP All-to-All ceiling is an illustrative top-6 BF16 dispatch/combine model.');
-    note(box, '1 GPU models a 7,168² GEMM. EP models top-6 SwiGLU experts (width 3,072), balanced work per GPU and 384/EP resident experts; each active expert’s FP4 weights are read once. BF16 inputs/outputs cross HBM; NVLink bytes count one direction across dispatch and combine. Ideal bounds omit metadata, intermediate traffic, imbalance and overlap.');
+    note(box, '1 GPU models a 7,168² GEMM. EP models top-6 SwiGLU experts (width 3,072), balanced work per GPU and 384/EP resident experts; each active expert’s FP4 weights are read once. BF16 inputs/outputs cross HBM; NVLink bytes count one direction across dispatch and combine. Ideal bounds omit attention/KV-cache reads, metadata, intermediate traffic, imbalance and overlap.');
     const source = el('a', 'DeepSeek-V4 report'); source.href = 'https://arxiv.org/html/2606.19348v1#S1';
     const assumption = el('p', 'EP assumes a 5 PF/s FP4×FP8 compute ceiling from the report’s FP8-throughput equivalence; this is not measured performance. ', 'ml-note'); assumption.append(source); box.append(assumption);
     function update() {

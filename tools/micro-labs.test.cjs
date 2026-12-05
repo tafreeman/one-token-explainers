@@ -159,34 +159,16 @@ test('Guided Tour and Story offer the same component labs at all twelve lab stop
   assert.deepEqual(lab.storyStops, expected);
 });
 
-test('every Break lab sits on its concept card in Story, Tour, Observatory and Beamline Study', () => {
-  const links = require('../shared/concept-links.js');
+test('every Break lab is mapped in concept-registry, Observatory, and Labs Hub', () => {
+  const reg = require('../shared/concept-registry.js');
+  const labsHtml = readFileSync(path.join(root, 'labs/index.html'), 'utf8');
   const breaks = {'moe-router': 'moe', 'prefill-decode': 'pd', 'utf8-sse': 'stream', 'mcp-loop': 'cache'};
-  const beam = readFileSync(path.join(root, 'end-to-end-beamline/index.html'), 'utf8');
-  const literal = name => Function('return ' + beam.match(new RegExp('const ' + name + ' = (\\{[\\s\\S]*?\\});'))[1])();
-  const studyLabs = literal('studyLabs'), beamConcepts = literal('beamConcepts');
   for (const [slug, name] of Object.entries(breaks)) {
-    const c = links.CONCEPTS[slug];
+    const c = reg.CONCEPTS[slug];
     assert.equal(c.lab, name, slug + ' registry lab');
-    assert.ok(lab.storyStops[c.story.stop]?.includes(name), slug + ' Story stop ' + c.story.stop);
-    assert.ok(lab.tourStops[c.tour.stop]?.includes(name), slug + ' Tour stop ' + c.tour.stop);
-    for (const code of links.map.CONCEPTS[slug].obs) assert.ok(lab.components[code]?.includes(name), slug + ' Observatory ' + code);
-    assert.equal(beamConcepts[c.beamline.beat], slug, slug + ' Beamline beat');
-    assert.ok(studyLabs[c.beamline.beat]?.includes(name), slug + ' Beamline Study beat ' + c.beamline.beat);
-  }
-});
-
-test('Swiss concept bridges come from the registry and return to the same zero-based stage', () => {
-  const links = require('../shared/concept-links.js');
-  const swiss = readFileSync(path.join(root, 'end-to-end-swiss/index.html'), 'utf8');
-  const hrefs = [...swiss.matchAll(/class="concept-bridge" href="([^"]+)"/g)].map(m => m[1].replaceAll('&amp;', '&'));
-  assert.equal(hrefs.length, 7);
-  for (const href of hrefs) {
-    const slug = href.match(/#concept=([a-z0-9-]+)$/)[1], c = links.CONCEPTS[slug];
-    assert.equal(href, links.urlFor('tour', slug, {from: 'swiss', pos: c.swiss.g}));
-    const back = links.returnHref('swiss', new URL(href, 'https://example.test/x/').searchParams.get('pos'), false, 'tour');
-    const g = Number(new URL(back, 'https://example.test/x/').searchParams.get('g'));
-    assert.equal(Math.floor(g), c.swiss.stage - 1, slug + ' returns to Swiss stage ' + c.swiss.stage);
+    assert.ok(lab.storyStops[c.storyStop]?.includes(name), slug + ' Story stop ' + c.storyStop);
+    for (const code of reg.map.CONCEPTS[slug].obs) assert.ok(lab.components[code]?.includes(name), slug + ' Observatory ' + code);
+    assert.ok(labsHtml.includes(`id: '${name}'`), slug + ' wired in labs/index.html');
   }
 });
 
@@ -241,11 +223,12 @@ test('Prefix cache hit rate collapses on token 1 edit and is monotonic across ed
   assert.ok(bust.hitRate < mid.hitRate && mid.hitRate < warm.hitRate);
 });
 
-test('PD-disaggregation off models 64K prefill stall spiking decode ITL', () => {
-  const sep = lab.pdSchedule(true, 64);
-  const coloc = lab.pdSchedule(false, 64);
+test('PD-disaggregation off models GB200-consistent prefill stalls spiking decode ITL', () => {
+  const sep = lab.pdSchedule(true, 16);
+  const coloc = lab.pdSchedule(false, 16);
   assert.equal(sep.stallMs, 0);
   assert.equal(sep.peakItlMs, sep.baseItlMs);
+  assert.equal(coloc.prefillChunkMs, 320);
   assert.ok(coloc.stallMs > 200 && coloc.peakItlMs > coloc.baseItlMs * 10);
   for (const s of [sep, coloc]) {
     const gaps = s.decodeTimesMs.slice(1).map((t, i) => t - s.decodeTimesMs[i]);
@@ -253,6 +236,10 @@ test('PD-disaggregation off models 64K prefill stall spiking decode ITL', () => 
     assert.equal(s.prefillStartMs, 36);
     assert.ok(s.decodeTimesMs.every(t => t >= 0 && t <= 450));
   }
+  // 64K chunk agrees with kvTiers()'s GB200 recompute lower bound (~1.28 s).
+  const big = lab.pdSchedule(false, 64);
+  assert.equal(big.prefillChunkMs, 1280);
+  assert.ok(Math.abs(big.prefillChunkMs / 1000 - lab.kvTiers(65536).recomputeS) < 0.02);
 });
 
 test('3-bound roofline adds NVLink EP All-to-All ceiling without altering dense single-GPU ridge', () => {
@@ -284,7 +271,7 @@ test('EP roofline compares FLOPs and bytes for the same top-six SwiGLU workload 
 });
 
 test('Muon singular-value polynomial is scale-invariant and preserves zero updates', () => {
-  const {muonSpectrum} = require('../journey-story/component-math.js');
+  const {muonSpectrum} = require('../shared/component-math.js');
   const input = [1.45, .82, .48, .27, .14];
   const result = muonSpectrum(input);
   assert.ok(result.every(x => Math.abs(x - 1) < .001));
@@ -335,7 +322,7 @@ test('concept registry resolves all 7 concepts, aliases, and Swiss<->Beamline st
 });
 
 test('Ch. 4 causal feature steering preserves 100% probability sum and shifts predictions on clamp', () => {
-  const math = require('../journey-story/component-math.js');
+  const math = require('../shared/component-math.js');
   for (const mode of ['natural', 'ablate', 'swap', 'amplify']) {
     const res = math.steerCircuit(mode);
     const sum = res.probs.reduce((acc, p) => acc + p.pct, 0);
@@ -426,11 +413,11 @@ test('TP/EP sharding traffic is zero unsharded and grows with group size and bat
   close(lab.shardComm(16, 1, 32).epBytes, lab.GB200.layers * lab.roofline(4096, 16, 32).decode.nvBytes);
 });
 
-test('lab and bridge stay below 75 KB with workload, timing, and empirical attention explanations; Swiss stays independent', () => {
+test('lab and bridge stay below 75 KB; root entry stays independent of micro-labs', () => {
   const size = ['micro-labs.js', 'obs-file-bridge.js'].reduce((sum, f) =>
     sum + statSync(path.join(root, 'shared', f)).size, 0);
   assert.ok(size < 75000, size);
-  assert.doesNotMatch(readFileSync(path.join(root, 'end-to-end-swiss/index.html'), 'utf8'), /micro-labs/);
+  assert.doesNotMatch(readFileSync(path.join(root, 'index.html'), 'utf8'), /micro-labs/);
 });
 
 test('isolated local-file frames exchange component data and routing commands', async () => {
@@ -555,7 +542,7 @@ test('orange token marks selected and changed state; reduced motion removes the 
   assert.match(css, /\.is-changed \{ animation: ml-flash 650ms/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.is-changed,svg \.is-changed,svg text\.is-changed \{ animation: none \}/);
   assert.match(css, /html\.rm \.is-changed,html\.rm svg \.is-changed,html\.rm svg text\.is-changed \{ animation: none \}/);
-  for (const file of ['one-token/learning-panels.css', 'journey-story/component-math.css']) {
+  for (const file of ['shared/learning-panels.css', 'shared/component-math.css']) {
     const src = readFileSync(path.join(root, file), 'utf8');
     assert.match(src, /\[aria-pressed="true"\]\s*\{[^}]*background: var\(--ml-orange-hi/, file + ' selected chips use the orange token');
   }

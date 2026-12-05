@@ -1,0 +1,113 @@
+/* Calm return header for Appendix surfaces (Labs, Sources, Everyday, Observatory). */
+.ot-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 max(20px, env(safe-area-inset-left));
+  background: rgba(246, 245, 242, 0.94);
+  border-bottom: 1px solid #D6D3CB;
+  color: #16181A;
+  font-family: "Roboto Flex", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+}
+@supports (backdrop-filter: blur(8px)) {
+  .ot-nav {
+    background: rgba(246, 245, 242, 0.84);
+    backdrop-filter: saturate(1.4) blur(10px);
+  }
+}
+.ot-nav-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+  font-stretch: 92%;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  font-size: 16.5px;
+  color: inherit;
+  min-height: 44px;
+}
+.ot-nav-mark svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.ot-nav-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #52575D;
+  font-size: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ot-nav-here::before {
+  content: "";
+  width: 1px;
+  height: 14px;
+  background: #D6D3CB;
+  flex: none;
+}
+.ot-nav-back {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #D6D3CB;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #16181A;
+  font-size: 14px;
+  font-weight: 560;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.ot-nav-back:hover {
+  border-color: #52575D;
+}
+.ot-nav-mark:focus-visible,
+.ot-nav-back:focus-visible {
+  outline: 2px solid #16181A;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+html[data-theme="dark"] .ot-nav,
+body.dark-theme .ot-nav,
+.ot-nav.is-dark {
+  background: rgba(16, 23, 32, 0.92);
+  border-bottom-color: #2D3C4F;
+  color: #E9E7E1;
+}
+html[data-theme="dark"] .ot-nav-here,
+body.dark-theme .ot-nav-here,
+.ot-nav.is-dark .ot-nav-here {
+  color: #9AA4B0;
+}
+html[data-theme="dark"] .ot-nav-here::before,
+body.dark-theme .ot-nav-here::before,
+.ot-nav.is-dark .ot-nav-here::before {
+  background: #2D3C4F;
+}
+html[data-theme="dark"] .ot-nav-back,
+body.dark-theme .ot-nav-back,
+.ot-nav.is-dark .ot-nav-back {
+  background: #172230;
+  border-color: #2D3C4F;
+  color: #E9E7E1;
+}
+html[data-theme="dark"] .ot-nav-mark:focus-visible,
+html[data-theme="dark"] .ot-nav-back:focus-visible,
+body.dark-theme .ot-nav-mark:focus-visible,
+body.dark-theme .ot-nav-back:focus-visible,
+.ot-nav.is-dark .ot-nav-mark:focus-visible,
+.ot-nav.is-dark .ot-nav-back:focus-visible {
+  outline-color: #E9E7E1;
+}

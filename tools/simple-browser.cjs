@@ -1,0 +1,269 @@
+'use strict';
+// End-to-end Playwright verification for the simplified single-entry 3-path + Appendix architecture,
+// Labs Hub, Sources & Glossary, Everyday, 3D Observatory (+ flythrough), offline file://, and WARP.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { failsGate } = require('./console-gate.cjs');
+
+const ROOT = path.resolve(__dirname, '..');
+const axePath = require.resolve('axe-core/axe.min.js');
+
+async function blockGoogleFonts(page) {
+  await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
+}
+
+async function attachErrorGate(page) {
+  const errors = [];
+  page.on('console', (msg) => { if (failsGate(msg)) errors.push(msg.text()); });
+  page.on('pageerror', (err) => errors.push(err.message));
+  return errors;
+}
+
+async function runAxe(page, label) {
+  await page.addScriptTag({ path: axePath });
+  const issues = await page.evaluate(async () => (await axe.run(document, {
+    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+  })).violations.map((v) => ({ id: v.id, nodes: v.nodes.map((n) => ({ target: n.target, failure: n.failureSummary })) })));
+  assert.deepEqual(issues, [], `${label} accessibility violations: ${JSON.stringify(issues)}`);
+}
+
+async function verifyLayoutAndAxe(browser, base, artifacts) {
+  const routes = [
+    ['Entry', '', 'window.__ready'],
+    ['Quick', '?rm=1#quick', 'window.__ready && window.__oneToken.route === "quick"'],
+    ['Story', '?rm=1&at=16#story', 'window.__ready && window.__oneToken.route === "story"'],
+    ['Deep', '?rm=1&at=27#deep', 'window.__ready && window.__oneToken.route === "deep"'],
+    ['Appendix', '#appendix', 'window.__ready && window.__oneToken.route === "appendix"'],
+    ['Labs', 'labs/index.html#moe', 'window.__ready'],
+    ['Sources', 'sources/index.html', 'window.__ready'],
+    ['Everyday', 'everyday/index.html', 'document.querySelector(".ot-nav")'],
+    ['Observatory', 'shared/obs-core.html', 'window.__ready'],
+  ];
+
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    for (const [name, route, cond] of routes) {
+      const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+      try {
+        const errors = await attachErrorGate(page);
+        await blockGoogleFonts(page);
+        await page.goto(base + route, { waitUntil: 'load' });
+        await page.waitForFunction(cond, null, { timeout: 60000 });
+        await page.evaluate(() => document.fonts.ready);
+
+        // Pause any running path so layout & axe run on a settled view
+        if (['Quick', 'Story', 'Deep'].includes(name)) {
+          await page.evaluate(() => window.__oneToken?.setPaused(true));
+        }
+
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+        assert.equal(overflow, true, `${name} ${width}x${height} horizontal overflow`);
+
+        await runAxe(page, `${name} ${width}x${height}`);
+        if (artifacts) {
+          await page.screenshot({ path: path.join(artifacts, `${name}-${width}.png`) });
+        }
+        assert.deepEqual(errors, [], `${name} ${width}x${height} console errors: ${errors.join('; ')}`);
+        console.log(`${name} ${width}×${height}: layout, axe, and console passed`);
+      } finally {
+        await page.close();
+      }
+    }
+  }
+}
+
+async function verifyPathsAndInteractions(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    const errors = await attachErrorGate(page);
+    await blockGoogleFonts(page);
+    await page.goto(base, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready);
+
+    // 1. Entry metadata computed dynamically from offline UMD manifests (no #loadError)
+    assert.equal(await page.locator('#loadError').isHidden(), true);
+    const metaQuick = await page.locator('[data-meta="quick"]').textContent();
+    const metaStory = await page.locator('[data-meta="story"]').textContent();
+    const metaDeep = await page.locator('[data-meta="deep"]').textContent();
+    assert.match(metaQuick, /20 stops/, metaQuick);
+    assert.match(metaStory, /33 stops/, metaStory);
+    assert.match(metaDeep, /48 stops/, metaDeep);
+
+    // 2. Click Quick -> verify Training -> Weights freeze -> Inference phase boundary, Pause, zero idle RAF, and clickable track
+    await page.locator('a[data-path="quick"]').click();
+    await page.waitForFunction(() => window.__oneToken.route === 'quick');
+    assert.equal(await page.locator('#figRealm').getAttribute('data-realm'), 'training');
+    assert.equal(await page.locator('.phase-shift').count(), 1, 'Quick has Training-to-Inference phase shift card');
+    assert.match(await page.locator('.phase-shift').textContent(), /Weights freeze \(θ\*\)/);
+
+    // Jump to Inference via clickable track station button ("Inside" = station index 3)
+    await page.locator('.track button.st[data-station="3"]').click();
+    await page.waitForFunction(() => document.getElementById('figRealm').dataset.realm === 'inference');
+    assert.equal(await page.locator('#ride').evaluate((el) => el.classList.contains('is-inference')), true);
+
+    // Pause stops RAF completely (0 idle RAF callbacks)
+    await page.locator('#pauseBtn').click();
+    assert.equal(await page.evaluate(() => window.__oneToken.paused), true);
+    await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(() => window.__oneToken.rafActive), false, 'Paused path keeps 0 idle RAF');
+
+    // Mute toggles cleanly and persists across paths
+    await page.locator('#mute').click();
+    assert.equal(await page.evaluate(() => window.__oneToken.muted), true);
+
+    // End of Quick offers Continue to Story + Jump to Deep + Appendix
+    assert.match(await page.locator('#end .btn').textContent(), /Continue to Story/);
+
+    // 3. Switch to Story -> verify 3D band opens on Ch 4 (stop 17) with "sat" token
+    await page.locator('#end .btn').click();
+    await page.waitForFunction(() => window.__oneToken.route === 'story');
+    assert.equal(await page.evaluate(() => window.__oneToken.token.word), 'sat');
+    await page.evaluate(() => window.__oneToken.go(17));
+    await page.waitForFunction(() => document.getElementById('stage').classList.contains('has-band'));
+    assert.equal(await page.evaluate(() => window.__oneToken.stopIndex), 17);
+
+    // 4. Switch to Deep -> verify "Paris" token, expandable Math/Specs/Lab details, augmented-math tooltip, and stage navigation
+    await page.locator('#end .btn').click();
+    await page.waitForFunction(() => window.__oneToken.route === 'deep');
+    assert.equal(await page.evaluate(() => window.__oneToken.token.word), 'Paris');
+    assert.equal(await page.locator('#ride').textContent(), 'Paris');
+    assert.ok(await page.locator('details.deep-more').count() >= 25, 'Deep has expandable Math/Specs disclosures');
+
+    // Expand MoE step disclosure and click an interactive augmented-math term
+    const firstExp = page.locator('details.deep-more').first();
+    await firstExp.locator('summary').click();
+    assert.equal(await firstExp.evaluate((d) => d.open), true);
+    const eqTerm = firstExp.locator('button.eq-term').first();
+    if (await eqTerm.count()) {
+      await eqTerm.click();
+      assert.ok((await firstExp.locator('.eq-gloss').textContent()).length > 5);
+    }
+
+    // 5. Appendix navigation & Labs Hub + Sources Hub
+    await page.locator('#end .btn').click();
+    await page.waitForFunction(() => window.__oneToken.route === 'appendix');
+    await page.locator('#appendix a[href="./labs/index.html#moe"]').click();
+    await page.waitForFunction(() => window.__ready && location.pathname.endsWith('/labs/index.html'));
+    assert.equal(await page.locator('#lab-moe').evaluate((d) => d.open), true, 'Deep-linked MoE lab opens automatically');
+    assert.ok(await page.locator('.lab-item').count() >= 20, 'Labs Hub exposes all interactive labs & concept checks');
+
+    // Back to Appendix -> Sources & Glossary search
+    await page.locator('.ot-nav-back').click();
+    await page.waitForFunction(() => window.__ready && window.__oneToken.route === 'appendix');
+    await page.locator('#appendix a[href="./sources/index.html"]').click();
+    await page.waitForFunction(() => window.__ready && location.pathname.endsWith('/sources/index.html'));
+    assert.equal(await page.locator('#srcList li').count(), 18, 'All 18 primary sources rendered');
+    await page.locator('#glossFilter').fill('RoPE');
+    assert.equal(await page.locator('#glossList .gloss-row').count(), 1, 'Glossary search filters live');
+
+    // Legacy redirect check (?tour=key -> #quick, #concept=moe-router -> labs)
+    await page.goto(base + 'journey-story/index.html?tour=key', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready && window.__oneToken.route === 'quick');
+    await page.goto(base + 'one-token/index.html#concept=moe-router', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready && location.pathname.endsWith('/labs/index.html'));
+    assert.equal(await page.locator('#lab-moe').evaluate((d) => d.open), true);
+
+    assert.deepEqual(errors, [], `Interaction check console errors: ${errors.join('; ')}`);
+    console.log('Paths, Training->Inference shift, Pause/0-RAF, Deep expandable specs, Labs, Sources & redirects passed');
+  } finally {
+    await page.close();
+  }
+}
+
+async function verifyOfflineFileMode(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await context.setOffline(true);
+  const page = await context.newPage();
+  try {
+    const errors = await attachErrorGate(page);
+    const rootUrl = pathToFileURL(path.join(ROOT, 'index.html')).href;
+    await page.goto(rootUrl, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready);
+    assert.equal(await page.locator('#loadError').isHidden(), true, 'file:// loads offline UMD narration manifests cleanly');
+    assert.match(await page.locator('[data-meta="quick"]').textContent(), /20 stops/);
+
+    await page.locator('a[data-path="deep"]').click();
+    await page.waitForFunction(() => window.__oneToken.route === 'deep');
+    assert.equal(await page.evaluate(() => window.__oneToken.token.word), 'Paris');
+
+    const labsUrl = pathToFileURL(path.join(ROOT, 'labs/index.html')).href + '#bpe';
+    await page.goto(labsUrl, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready);
+    assert.equal(await page.locator('#lab-bpe').evaluate((d) => d.open), true);
+
+    const sourcesUrl = pathToFileURL(path.join(ROOT, 'sources/index.html')).href;
+    await page.goto(sourcesUrl, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready);
+    assert.equal(await page.locator('#srcList li').count(), 18);
+
+    assert.deepEqual(errors, [], `Offline file:// console errors: ${errors.join('; ')}`);
+    console.log('Offline file:// verification passed for root, Deep, Labs, and Sources');
+  } finally {
+    await context.close();
+  }
+}
+
+async function verifySimpleWarp(browser, base, budgetMs = 160, trials = 5) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    const errors = await attachErrorGate(page);
+    await blockGoogleFonts(page);
+
+    // Measure Deep 3D (Diagram + Spatial) and Story Ch 4 (2D + 3D band) under WARP
+    for (const [label, url, targetStop] of [
+      ['Story Ch4 3D band', base + '?rm=1&at=17#story', 17],
+      ['Deep Diagram', base + '?rm=1&at=27#deep', 27],
+      ['Deep Spatial', base + '?rm=1&at=23#deep', 23],
+    ]) {
+      await page.goto(url, { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__ready && window.__oneToken.stageStats && window.__oneToken.stageStats.frames > 0, null, { timeout: 60000 });
+      await page.evaluate(() => window.__oneToken.setPaused(true));
+      await page.waitForTimeout(250);
+
+      const statsBefore = await page.evaluate(() => window.__oneToken.stageStats);
+      assert.ok(statsBefore.calls < 150, `${label} draw calls ${statsBefore.calls} >= 150`);
+      assert.ok(statsBefore.triangles <= 320000, `${label} triangles ${statsBefore.triangles} > 320k`);
+
+      // Measure 0 idle frames & 0 idle RAF callbacks over 500ms while paused
+      await page.waitForTimeout(500);
+      const statsAfter = await page.evaluate(() => ({
+        stage: window.__oneToken.stageStats,
+        rafActive: window.__oneToken.rafActive
+      }));
+      assert.equal(statsAfter.stage.frames, statsBefore.frames, `${label} drew idle WebGL frames while paused`);
+      assert.equal(statsAfter.rafActive, false, `${label} kept RAF loop alive while paused`);
+
+      // Trial p95 step-switch latency
+      const p95s = [];
+      for (let t = 0; t < trials; t++) {
+        const samples = await page.evaluate(async (baseStop) => {
+          const out = [];
+          for (let k = 0; k < 4; k++) {
+            const t0 = performance.now();
+            window.__oneToken.go(baseStop + (k % 2));
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            out.push(performance.now() - t0);
+          }
+          out.sort((a, b) => a - b);
+          return out[Math.ceil(0.95 * out.length) - 1];
+        }, targetStop);
+        p95s.push(samples);
+      }
+      p95s.sort((a, b) => a - b);
+      const medianP95 = p95s[Math.floor(p95s.length / 2)];
+      assert.ok(medianP95 < budgetMs, `${label} WARP median p95 ${medianP95.toFixed(1)} ms >= ${budgetMs} ms`);
+      console.log(`WARP ${label}: calls=${statsBefore.calls}, tris=${statsBefore.triangles}, idleFrames=0, medianP95=${medianP95.toFixed(1)}ms (<${budgetMs}ms)`);
+    }
+
+    assert.deepEqual(errors, [], `WARP console errors: ${errors.join('; ')}`);
+  } finally {
+    await page.close();
+  }
+}
+
+module.exports = {
+  verifyLayoutAndAxe,
+  verifyPathsAndInteractions,
+  verifyOfflineFileMode,
+  verifySimpleWarp,
+};

@@ -2,14 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moved: The 3D engine</title>
-<meta name="robots" content="noindex">
-<link rel="canonical" href="https://tafreeman.github.io/one-token-explainers/shared/obs-core.html">
+<title>One Token Explainers · 3D Observatory — Redirecting</title>
 <meta http-equiv="refresh" content="0; url=../shared/obs-core.html">
-<script>location.replace(new URL('../shared/obs-core.html', location.href).href + location.search + location.hash);</script>
+<link rel="canonical" href="../shared/obs-core.html">
 </head>
 <body>
-<p>The 3D engine moved to <a href="../shared/obs-core.html">shared/obs-core.html</a>.</p>
+<p>Moved to <a href="../shared/obs-core.html">One Token Explainers · 3D Observatory</a>.</p>
+<script>
+(() => {
+  const qs = new URLSearchParams(location.search);
+  const hash = location.hash || '';
+  location.replace('../shared/obs-core.html' + location.search + hash);
+})();
+</script>
 </body>
 </html>

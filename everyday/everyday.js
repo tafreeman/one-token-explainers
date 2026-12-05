@@ -1,7 +1,14 @@
 (() => {
   'use strict';
   const byId = id => document.getElementById(id);
-  SuiteLinks.mountSuiteMenu(document.querySelector('.suite-home'), {currentPage: 'everyday'});
+  if (window.OneTokenNav) {
+    window.OneTokenNav.mountNav(document.querySelector('header.topbar'), {
+      title: 'Plain language',
+      rootHref: '../index.html',
+      backHref: '../index.html#appendix',
+      backLabel: '← Appendix'
+    });
+  }
 
   // Motion explains each change of state. Reduced motion keeps the same feedback as short
   // fades with no travel. Content is always in its final state without script or animation.
@@ -212,7 +219,7 @@
     const clamp01 = v => Math.max(0, Math.min(1, v));
     const phone = matchMedia('(max-width: 767px)');
     const quality = new URLSearchParams(location.search).get('quality') || undefined;
-    const pool = SpineStagePool.create({quality, labels: PLAIN_LABELS});
+    const pool = SpineStagePool.create({quality, labels: PLAIN_LABELS, token: window.OneTokenSpec?.PRESETS.paris || { word: 'Paris', spaced: ' Paris', id: 11111 }});
     const slots = pool.mountSlots(document);
     // Read-only hook for the browser gate, like the Journey's window.__journey.
     window.__everyday = Object.freeze({get stage() { return pool.stats(); }});
@@ -301,7 +308,7 @@
     function setCurrent(i) {
       if (i === current) return;
       current = i;
-      pos.textContent = i === 0 ? 'Start · 4 min' : 'Beat ' + i + ' of ' + (stops.length - 1);
+      pos.textContent = i === 0 ? 'Start · ~3 min' : 'Beat ' + i + ' of ' + (stops.length - 1);
       prev.disabled = i === 0;
       next.disabled = i === stops.length - 1;
       const bridge = stops[Math.max(i, 1)].querySelector('.bridge');

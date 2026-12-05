@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en" data-theme-host="custom">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hands-on Labs · One Token</title>
+<meta name="description" content="Interactive experiments for every stage of a language model: BPE tokenization, deduplication, loss, Muon vs AdamW, GRPO, attention, RoPE, KV cache, 384-expert MoE router, causal steering, PD disaggregation, GB200 roofline, UTF-8 streaming, and prefix caching.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316181A'/%3E%3Crect x='7' y='11' width='18' height='10' rx='5' fill='%23FF4A1C'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../shared/suite-nav.css">
+<link rel="stylesheet" href="../shared/micro-labs.css">
+<link rel="stylesheet" href="../shared/learning-panels.css">
+<link rel="stylesheet" href="../shared/component-math.css">
+<style>
+@font-face { font-family: "Roboto Flex"; src: url("../shared/fonts/roboto-flex.woff2") format("woff2"); font-weight: 100 1000; font-stretch: 25% 151%; font-display: swap; }
+@font-face { font-family: "Martian Mono"; src: url("../shared/fonts/martian-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
+:root {
+  --ground: #F6F5F2; --plate: #FFFFFF; --inset: #ECEAE3; --line: #D6D3CB;
+  --ink: #16181A; --muted: #52575D; --faint: #6E6A63;
+  --token: #FF4A1C; --token-edge: #B8320D; --c-acc: #B8320D;
+  --c-bg: #F6F5F2; --c-ink: #16181A; --c-ink2: #52575D; --c-line: #D6D3CB; --c-code: #ECEAE3;
+  --sans: "Roboto Flex", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "Martian Mono", ui-monospace, Consolas, monospace;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --gut: max(20px, env(safe-area-inset-left));
+  color-scheme: light;
+}
+@media (min-width: 900px) { :root { --gut: max(40px, env(safe-area-inset-left)); } }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.58 var(--sans); font-optical-sizing: auto; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+[tabindex="-1"]:focus-visible { outline: none; }
+
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 40; padding: 10px 14px; border-radius: 8px; background: var(--ink); color: var(--ground); font-weight: 600; text-decoration: none; }
+.visually-hidden:where(:not(:focus-within, :active)) { position: absolute !important; clip-path: inset(50%) !important; overflow: hidden !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; border: 0 !important; white-space: nowrap !important; }
+
+main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--gut) 96px; }
+.intro h1 { margin: 0; font-size: clamp(2.4rem, 5.6vw, 3.8rem); font-weight: 780; font-stretch: 76%; line-height: .96; letter-spacing: -.022em; }
+.intro p { margin: 14px 0 0; max-width: 56ch; color: var(--muted); }
+
+.phase-nav { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px; }
+.phase-nav a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--plate); font: 550 13.5px/1 var(--sans); text-decoration: none; transition: border-color .2s; }
+.phase-nav a:hover { border-color: var(--ink); }
+
+.group { margin-top: 48px; scroll-margin-top: 72px; }
+.group h2 { margin: 0 0 14px; font-size: 1.35rem; font-weight: 740; font-stretch: 86%; letter-spacing: -.015em; padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
+
+.lab-item { border-bottom: 1px solid var(--line); }
+.lab-item > summary {
+  list-style: none; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 15px 4px; cursor: pointer; min-height: 48px;
+}
+.lab-item > summary::-webkit-details-marker { display: none; }
+.lab-item > summary::before {
+  content: ""; width: 12px; height: 12px; flex: none; align-self: center;
+  background-color: currentColor; opacity: .55; rotate: -90deg;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.2 6 7.8l3.5-3.6'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.2 6 7.8l3.5-3.6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.lab-item[open] > summary::before { rotate: 0deg; opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .lab-item > summary::before { transition: rotate .2s var(--ease), opacity .2s; } }
+.lab-item > summary strong { font-weight: 640; font-size: 1.05rem; }
+.lab-item > summary .lab-sub { color: var(--muted); font-size: 15px; }
+.lab-item > summary:hover strong { text-decoration: underline; text-decoration-color: var(--token); text-decoration-thickness: 2px; }
+
+.lab-body { padding: 4px 0 22px 22px; display: grid; gap: 12px; }
+.lab-host { background: var(--plate); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; overflow-x: auto; }
+.lab-host > details.micro-lab,
+.lab-host > details.learning-plate,
+.lab-host > details.component-math { margin: 0; border: 0; padding: 0; background: transparent; }
+.lab-host > details > summary { font-weight: 600; margin-bottom: 10px; }
+.lab-links { display: flex; flex-wrap: wrap; gap: 14px; font: 500 13px/1.4 var(--mono); color: var(--muted); }
+.lab-links a { color: var(--ink); }
+
+.check-card { display: grid; gap: 12px; }
+.check-q { font-weight: 620; font-size: 1.02rem; }
+.check-opts { display: grid; gap: 8px; }
+.check-opts button {
+  text-align: left; padding: 10px 14px; min-height: 44px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--ground);
+  font: 500 15px/1.4 var(--sans); cursor: pointer; transition: border-color .15s, background-color .15s;
+}
+.check-opts button:hover { border-color: var(--ink); }
+.check-opts button[aria-pressed="true"] { border-color: var(--token-edge); background: #FFF1EC; font-weight: 620; }
+.check-ans { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--inset); font-size: 15px; color: var(--ink); }
+
+@media (max-width: 640px) { .lab-body { padding-left: 0; } }
+</style>
+</head>
+<body>
+<a class="skip-link visually-hidden" href="#labsTitle">Skip to labs</a>
+<header id="navHost"></header>
+
+<main>
+  <section class="intro">
+    <h1 id="labsTitle" tabindex="-1">Hands-on labs</h1>
+    <p>Every interactive experiment, mechanism probe, and concept check from across the explainer, organized in lifecycle order. Open any lab to test how the mechanism behaves—or break it to see why it exists.</p>
+    <nav class="phase-nav" aria-label="Jump to lifecycle phase">
+      <a href="#phase-data">Data &amp; Tokens</a>
+      <a href="#phase-pretrain">Pretraining</a>
+      <a href="#phase-posttrain">Post-training &amp; Release</a>
+      <a href="#phase-model">Inside the Model</a>
+      <a href="#phase-serving">Serving &amp; Tools</a>
+    </nav>
+  </section>
+
+  <div id="labsRoot"></div>
+</main>
+
+<script src="../shared/suite-nav.js"></script>
+<script src="../shared/concept-map.js"></script>
+<script src="../shared/concept-registry.js"></script>
+<script src="../shared/bpe-merges.js"></script>
+<script src="../shared/real-traces.js"></script>
+<script src="../shared/micro-labs.js"></script>
+<script src="../shared/component-math.js"></script>
+<script src="../shared/learning-panels.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  window.OneTokenNav.mountNav(document.getElementById('navHost'), {
+    title: 'Labs',
+    rootHref: '../index.html',
+    backHref: '../index.html#appendix',
+    backLabel: '← Appendix'
+  });
+
+  const CHECKS = {
+    'check-tokenization': {
+      q: 'Why does “ sat” (with its leading space) get a different token ID than “sat” inside JSON quotes?',
+      opts: [
+        'BPE learns merge rules over raw UTF-8 bytes including spaces, so leading-space words are separate entries.',
+        'JSON strings use a different tokenizer than English prose.',
+        'Token IDs change randomly on every request.'
+      ],
+      right: 0,
+      explain: 'Byte-level BPE merges common space+word pairs into one token (“ sat” = ID 3825, “ Paris” = ID 11111). Inside quotes there is no leading space, so the tokenizer emits a distinct ID.'
+    },
+    'check-loss': {
+      q: 'During pretraining, what actually survives into the released model after it reads “The cat sat on the mat”?',
+      opts: [
+        'A copy of the sentence stored inside a lookup database.',
+        'Tiny gradient updates (Δθ) nudging weights across the 61 layers; the training text itself is discarded.',
+        'Only the token IDs of the rarest words.'
+      ],
+      right: 1,
+      explain: 'Cross-entropy loss scores the guess and backpropagates weight updates. When training ends and weights freeze (θ*), only those learned weights ship to the serving floor.'
+    },
+    'check-tool': {
+      q: 'When the model stops with stop_reason: "tool_use", who executes the tool?',
+      opts: [
+        'The GPU running the model calls the external service directly.',
+        'Your application (or MCP client/server) runs the tool and sends the full conversation plus the tool result back in a new request.',
+        'The tokenizer executes the tool before sending tokens to the model.'
+      ],
+      right: 1,
+      explain: 'The model only emits structured tool-call tokens and stops. Your app runs the tool, treats the result as untrusted input, and sends the conversation back—where a warm prefix cache can skip recomputing earlier turns.'
+    },
+    'check-stream': {
+      q: 'Why does a streaming client need a UTF-8 byte buffer when receiving token deltas over SSE?',
+      opts: [
+        'Because multi-byte characters like emoji or accented letters can be split across adjacent BPE tokens.',
+        'Because SSE only allows ASCII characters.',
+        'Because the server sends tokens in reverse order.'
+      ],
+      right: 0,
+      explain: 'A single 4-byte emoji can span two byte-level BPE tokens. Decoding each token independently without buffering incomplete UTF-8 sequences corrupts it into U+FFFD ().'
+    }
+  };
+
+  function mountCheck(host, key) {
+    const c = CHECKS[key];
+    const card = document.createElement('div');
+    card.className = 'check-card';
+    const q = document.createElement('p'); q.className = 'check-q'; q.textContent = c.q;
+    const opts = document.createElement('div'); opts.className = 'check-opts';
+    const ans = document.createElement('p'); ans.className = 'check-ans'; ans.hidden = true; ans.setAttribute('role', 'status');
+    const btns = c.opts.map((label, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', () => {
+        btns.forEach((x, j) => x.setAttribute('aria-pressed', String(j === idx)));
+        ans.hidden = false;
+        ans.textContent = (idx === c.right ? 'Correct — ' : 'Not quite — ') + c.explain;
+      });
+      opts.appendChild(b);
+      return b;
+    });
+    card.append(q, opts, ans);
+    host.appendChild(card);
+  }
+
+  function mountMicro(host, id) {
+    window.MicroLabs.dock(host, [id], {});
+    const inner = host.querySelector('details.micro-lab');
+    if (inner) inner.open = true;
+  }
+
+  function mountNode(host, node) {
+    if (!node) return;
+    host.appendChild(node);
+    if (node.tagName === 'DETAILS') node.open = true;
+  }
+
+  const GROUPS = [
+    {
+      id: 'phase-data', title: 'Data & Tokens', items: [
+        { id: 'bpe', slug: 'tokenization', title: 'Tokenization (BPE)', sub: 'Cut your own text with real DeepSeek-V4-Pro merge rules.', obs: 'TR-2', deep: 4, mount: h => mountMicro(h, 'bpe') },
+        { id: 'dedupe', title: 'MinHash LSH Deduplication', sub: 'Adjust the similarity threshold to filter near-duplicate documents.', obs: 'TR-1', deep: 3, mount: h => mountNode(h, window.LearningPanels.dedupeLab('sat')) },
+        { id: 'check-tokenization', title: 'Concept Check · Token Boundaries', sub: 'Why leading spaces change token IDs.', mount: h => mountCheck(h, 'check-tokenization') }
+      ]
+    },
+    {
+      id: 'phase-pretrain', title: 'Pretraining', items: [
+        { id: 'loss', title: 'Cross-Entropy Loss & Gradients', sub: 'Move the model’s confidence to see −log p and the gradient push.', obs: 'TR-3', deep: 7, mount: h => mountNode(h, window.LearningPanels.lossLab('sat')) },
+        { id: 'optimizer', title: 'Muon vs AdamW', sub: 'Compare 10-step Newton–Schulz matrix orthogonalization against coordinate scaling.', obs: 'TR-3', deep: 8, mount: h => mountNode(h, window.JourneyMath.optimizer()) },
+        { id: 'yarn', title: 'YaRN Context Extension', sub: 'Rescale rotary frequencies from 64K to 1,048,576 positions.', obs: 'TR-4', deep: 10, mount: h => mountNode(h, window.LearningPanels.yarnLab()) },
+        { id: 'check-loss', title: 'Concept Check · What Survives Training', sub: 'How text becomes weights and nothing else.', mount: h => mountCheck(h, 'check-loss') }
+      ]
+    },
+    {
+      id: 'phase-posttrain', title: 'Post-training & Release', items: [
+        { id: 'grpo', title: 'GRPO Group Verifier', sub: 'Grade 8 attempts and watch group-relative advantages flip sign.', obs: 'TR-5', deep: 13, mount: h => mountNode(h, window.LearningPanels.grpoLab()) },
+        { id: 'kl', title: 'KL Divergence Reference / OPD Tether', sub: 'Measure KL(π ‖ π_ref) in nats as a policy shifts from its anchor.', obs: 'TR-5', deep: 15, mount: h => mountMicro(h, 'kl') },
+        { id: 'handover', title: 'Training → Freeze → Fresh Prompt Handover', sub: 'Step through the exact moment weights freeze and inference begins.', obs: 'TR-6', deep: 17, mount: h => {
+          const box = document.createElement('div');
+          h.appendChild(box);
+          window.LearningPanels.handover(box, { token: 'sat', promptText: '“The cat sat”', replyText: '“ on the mat”', nextHref: '../index.html#story' });
+        }}
+      ]
+    },
+    {
+      id: 'phase-model', title: 'Inside the Model', items: [
+        { id: 'attention', slug: 'csa-hca-kv', title: 'Causal Attention & Real Granite 3.1 Traces', sub: 'Inspect causal masking and measured multi-layer attention arcs.', obs: 'MD-2a', deep: 25, mount: h => mountMicro(h, 'attention') },
+        { id: 'rope', title: 'Rotary Position Encoding (RoPE)', sub: 'Rotate query and key vectors to see relative phase invariance.', obs: 'MD-2a', deep: 25, mount: h => mountMicro(h, 'rope') },
+        { id: 'kv', slug: 'csa-hca-kv', title: 'KV Cache Sizes & GB200 Residency', sub: 'Compare MHA, GQA, MLA, and V4 hybrid compression across 4K → 1M.', obs: 'MD-2b,MD-2c', deep: 26, mount: h => mountMicro(h, 'kv') },
+        { id: 'mix', slug: 'mhc-residual', title: '4-Stream mHC Residual Mixing', sub: 'Follow doubly-stochastic stream mixing through 61 layers.', obs: 'MD-2e,MD-2f', deep: 28, mount: h => mountMicro(h, 'mix') },
+        { id: 'moe', slug: 'moe-router', title: '384-Expert MoE Router & Real Granite Traces', sub: 'Turn off load bias to trigger expert collapse, or inspect measured routing.', obs: 'MD-2g,MD-2h', deep: 27, mount: h => mountMicro(h, 'moe') },
+        { id: 'steering', title: 'Inside 7,168-Dim Streams: Logit Lens & Causal Steering', sub: 'Explore superposition, induction heads, measured Granite 3.1 logit lens, and feature clamping.', obs: 'MD-1', deep: 24, mount: h => mountNode(h, window.JourneyMath.vectorDrawer()) }
+      ]
+    },
+    {
+      id: 'phase-serving', title: 'Serving & Tool Loop', items: [
+        { id: 'pd', slug: 'prefill-decode', title: 'Prefill / Decode Disaggregation', sub: 'Turn off separate pools to watch a 16K prefill chunk stall decode latency.', obs: 'IN-5,IN-6', deep: 32, mount: h => mountMicro(h, 'pd') },
+        { id: 'roof', title: '3-Bound GB200 NVL72 Roofline & TP × EP Sharding', sub: 'Explore compute, HBM3e, and NVLink 5 EP All-to-All bounds.', obs: 'IN-6,IN-7', deep: 32, mount: h => mountMicro(h, 'roof') },
+        { id: 'sampler', title: 'Temperature & Next-Token Sampling', sub: 'Reshape next-token probabilities and Shannon entropy.', obs: 'IN-8', deep: 38, mount: h => mountNode(h, window.LearningPanels.samplerLab('Paris')) },
+        { id: 'stream', slug: 'utf8-sse', title: 'UTF-8 Buffer & SSE Streaming', sub: 'Disable the byte buffer to watch multi-byte emoji split into U+FFFD.', obs: 'IN-9,IN-10', deep: 39, mount: h => mountMicro(h, 'stream') },
+        { id: 'cache', slug: 'mcp-loop', title: 'Prompt Prefix Cache Busting', sub: 'Edit any prefix block to see cache invalidation and TTFT impact.', obs: 'IN-11,IN-12', deep: 43, mount: h => mountMicro(h, 'cache') },
+        { id: 'check-tool', title: 'Concept Check · Stateless Tool Loop', sub: 'Who runs the tool and why the full history goes back.', mount: h => mountCheck(h, 'check-tool') },
+        { id: 'check-stream', title: 'Concept Check · UTF-8 Byte Streaming', sub: 'Why multi-byte characters require incremental buffering.', mount: h => mountCheck(h, 'check-stream') }
+      ]
+    }
+  ];
+
+  const rootEl = document.getElementById('labsRoot');
+  const byId = new Map();
+  const bySlug = new Map();
+
+  for (const g of GROUPS) {
+    const sec = document.createElement('section');
+    sec.className = 'group';
+    sec.id = g.id;
+    sec.setAttribute('aria-labelledby', g.id + '-h');
+    const h2 = document.createElement('h2');
+    h2.id = g.id + '-h';
+    h2.textContent = g.title;
+    sec.appendChild(h2);
+
+    for (const item of g.items) {
+      const det = document.createElement('details');
+      det.className = 'lab-item';
+      det.id = 'lab-' + item.id;
+      det.dataset.labId = item.id;
+
+      const sum = document.createElement('summary');
+      const strong = document.createElement('strong');
+      strong.textContent = item.title;
+      const sub = document.createElement('span');
+      sub.className = 'lab-sub';
+      sub.textContent = item.sub;
+      sum.append(strong, sub);
+      det.appendChild(sum);
+
+      const body = document.createElement('div');
+      body.className = 'lab-body';
+      const host = document.createElement('div');
+      host.className = 'lab-host';
+      body.appendChild(host);
+
+      const links = document.createElement('div');
+      links.className = 'lab-links';
+      if (item.obs) {
+        const obsA = document.createElement('a');
+        obsA.href = '../shared/obs-core.html?focus=' + encodeURIComponent(item.obs);
+        obsA.textContent = 'Inspect in 3D Observatory ↗';
+        links.appendChild(obsA);
+      }
+      if (item.deep != null) {
+        const deepA = document.createElement('a');
+        deepA.href = '../index.html?at=' + item.deep + '#deep';
+        deepA.textContent = 'See this beat in Deep →';
+        links.appendChild(deepA);
+      }
+      if (links.childElementCount) body.appendChild(links);
+      det.appendChild(body);
+
+      let mounted = false;
+      det.addEventListener('toggle', () => {
+        if (det.open && !mounted) {
+          mounted = true;
+          item.mount(host);
+        }
+      });
+
+      sec.appendChild(det);
+      byId.set(item.id, det);
+      if (item.slug && !bySlug.has(item.slug)) bySlug.set(item.slug, det);
+    }
+    rootEl.appendChild(sec);
+  }
+
+  function resolveTarget() {
+    const qs = new URLSearchParams(location.search);
+    const fromParam = (qs.get('lab') || '').trim().toLowerCase();
+    const rawHash = location.hash.replace(/^#/, '').trim().toLowerCase();
+    if (fromParam && byId.has(fromParam)) return byId.get(fromParam);
+    if (rawHash.startsWith('concept=')) {
+      const slug = rawHash.slice('concept='.length);
+      const resolved = window.ConceptRegistry && window.ConceptRegistry.resolve(slug);
+      if (resolved && byId.has(resolved.lab)) return byId.get(resolved.lab);
+      if (bySlug.has(slug)) return bySlug.get(slug);
+    }
+    const clean = rawHash.replace(/^lab-/, '');
+    if (byId.has(clean)) return byId.get(clean);
+    const aliased = window.ConceptRegistry && window.ConceptRegistry.resolve(clean);
+    if (aliased && byId.has(aliased.lab)) return byId.get(aliased.lab);
+    return null;
+  }
+
+  function openFromLocation() {
+    const target = resolveTarget();
+    if (!target) return;
+    target.open = true;
+    requestAnimationFrame(() => target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+  }
+
+  addEventListener('hashchange', openFromLocation);
+  openFromLocation();
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>
