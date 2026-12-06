@@ -630,7 +630,8 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     });
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'shared/journey-drawings.js'), 'utf8'), jdCtx);
     const realJD = jdWin.JourneyDrawings;
-    const stubDraw = () => ({ anchor: null, aspect: 1, cw: 480, mobile: false, m: 1, mt: 1, render() {} });
+    const drawRenders = [];
+    const stubDraw = () => ({ anchor: null, aspect: 1, cw: 480, mobile: false, m: 1, mt: 1, render(p) { drawRenders.push(p); } });
     const JourneyDrawings = {
       ...realJD,
       ensureDefs() {},
@@ -747,6 +748,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       setHidden,
       fireAllTimers,
       advanceTime(ms) { now += ms; },
+      drawRenders,
       fireWindow(type, ev = {}) { for (const fn of winListeners.get(type) || []) fn({ type, ...ev }); },
       rafCount: () => rafCallbacks.size,
       timerCount: () => timers.size,
@@ -1014,6 +1016,24 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     const st = vmEnv.poolCalls.filter((c) => c.engine).pop();
     assert.ok(st && st.localT > 0.2, `figure follows the captions (${st && st.localT})`);
     assert.equal(vmEnv.rafCount(), 0, 'no frame loop under reduced motion');
+  });
+
+  test('a paused jump within a drawn chapter lands the drawing on the destination, not part way', () => {
+    const landing = (search) => {
+      const vmEnv = bootIndexHtmlVm({ search });
+      vmEnv.navigate('#story');
+      vmEnv.api.go(1);
+      for (let k = 0; k < 6; k++) vmEnv.flushRaf();
+      vmEnv.api.setPaused(true);
+      vmEnv.flushRaf();
+      vmEnv.api.go(4);
+      vmEnv.flushRaf();
+      return { p: vmEnv.drawRenders.at(-1), raf: vmEnv.rafCount() };
+    };
+    const snapped = landing('?rm=1'); // reduced motion always snaps: the reference
+    const paused = landing('');
+    assert.ok(Math.abs(paused.p - snapped.p) < 1e-9, `paused jump drew p=${paused.p}, destination is ${snapped.p}`);
+    assert.equal(paused.raf, 0, 'no frames left running while paused');
   });
 
   test('Deep finale clips follow the token end to end (Spatial f1), not the compaction scene', () => {

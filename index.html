@@ -1032,7 +1032,8 @@ html.rm .stage-focus { transition-duration: 0s; }
     if (fig.d2 && v.win) {
       const target = lerp(v.win[0], v.win[1], easeInOut(prog));
       const d = fig.d2;
-      d.p = d.p < 0 || rm ? target : d.p + (target - d.p) * (1 - Math.exp(-dt * 6));
+      // Glide only while frames keep coming; a paused or blocked stage draws one frame, so it must land on the target.
+      d.p = d.p < 0 || rm || !shouldAnimate() ? target : d.p + (target - d.p) * (1 - Math.exp(-dt * 6));
       d.api.render(d.p, now / 1000, dt);
     } else if (fig.d2 && v.gate && fig.d2.p < 0) {
       fig.d2.api.render(1, 0, 0);

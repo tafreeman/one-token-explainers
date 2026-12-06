@@ -103,6 +103,12 @@ test('syncClipToManifests updates unified script JSON, UMD manifest JS, and narr
     assert.ok(res.updatedFiles.includes('shared/narration/scripts/quick.json'));
     assert.ok(res.updatedFiles.includes('shared/narration/manifests/quick.js'));
     assert.ok(res.updatedFiles.includes('tools/narration-lock.json'));
+    assert.ok(res.updatedFiles.includes('shared/narration/manifests/index.js'));
+    const win = {}; // evaluate the UMD file directly: require() of a temp-dir .js can load as ESM
+    require('node:vm').runInNewContext(fs.readFileSync(path.join(tmp, 'shared/narration/manifests/index.js'), 'utf8'), { window: win });
+    const index = win.OneTokenNarrationIndex;
+    const quick = JSON.parse(fs.readFileSync(path.join(tmp, 'shared/narration/scripts/quick.json'), 'utf8'));
+    assert.equal(index.quick.totalDuration, Math.round(quick.clips.reduce((s, c) => s + c.dur, 0) * 1000) / 1000, 'index total follows the new clip duration');
 
     const manifestSrc = fs.readFileSync(path.join(tmp, 'shared/narration/manifests/quick.js'), 'utf8');
     assert.ok(manifestSrc.includes('root.OneTokenNarration'));
