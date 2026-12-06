@@ -2014,6 +2014,25 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     assert.equal(win.__oneToken.route, 'story');
     assert.equal(win.__oneToken.stopIndex, MANIFESTS.story.clips.length - 1);
 
+    // Legacy Journey #step-N is the 1-based Journey stop, not a Story clip index: Story inserts the
+    // release gate at index 13, so #step-13 must still open 13-embed and later steps must not land a beat early.
+    for (const [hash, id] of [['#step-1', '01-sources'], ['#step-12', '12-distill'], ['#step-13', '13-embed'], ['#step-14', '14-attention'], ['#step-30', MANIFESTS.story.clips.find((c) => c.stop === 29).id]]) {
+      fireHash(hash);
+      await new Promise((r) => setImmediate(r));
+      assert.equal(win.__oneToken.route, 'story', hash);
+      assert.equal(MANIFESTS.story.clips[win.__oneToken.stopIndex].id, id, `${hash} opens ${id}`);
+    }
+
+    // Legacy Reader #step-S.T opens the first Deep clip whose stepIds cover that step; an unknown step falls back to its stage.
+    fireHash('#step-7.3');
+    await new Promise((r) => setImmediate(r));
+    assert.equal(win.__oneToken.route, 'deep');
+    assert.equal(MANIFESTS.deep.clips[win.__oneToken.stopIndex].id, '5e');
+    fireHash('#step-7.99');
+    await new Promise((r) => setImmediate(r));
+    assert.equal(win.__oneToken.route, 'deep');
+    assert.equal(MANIFESTS.deep.clips[win.__oneToken.stopIndex].stage, 7);
+
     fireHash('#concept=moe-router');
     assert.equal(location.replaced, './labs/index.html#concept=moe-router');
   });

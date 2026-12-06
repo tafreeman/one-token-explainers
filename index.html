@@ -1649,6 +1649,10 @@ html.rm .stage-focus { transition-duration: 0s; }
     if (h === 'quick' || h === 'story' || h === 'deep' || h === 'appendix') return { route: h };
     const chMatch = /^ch([1-6])$/i.exec(h);
     if (chMatch) return { route: 'story', ch: Number(chMatch[1]) - 1 };
+    // Legacy Reader links (#step-7.3) name a stage.step; Deep clips list the Reader steps they cover in stepIds.
+    const readerStep = /^step-(\d{1,2})\.(\d{1,2})$/i.exec(h);
+    if (readerStep) return { route: 'deep', stepId: `${Number(readerStep[1])}.${Number(readerStep[2])}`, stage: Number(readerStep[1]) - 1 };
+    // Legacy Journey links (#step-N) are 1-based Journey stops, not Story clip indices (Story inserts the release gate).
     const stepMatch = /^step-(\d+)$/i.exec(h);
     if (stepMatch) return { route: 'story', step: Number(stepMatch[1]) };
     const stageMatch = /^s-(\d{1,2})$/i.exec(h);
@@ -1661,7 +1665,15 @@ html.rm .stage-focus { transition-duration: 0s; }
       const idx = path.stops.findIndex(s => s.pos === resolved.ch);
       return idx >= 0 ? idx : 0;
     }
-    if (resolved.step != null) return clamp(resolved.step, 0, path.stops.length - 1);
+    if (resolved.stepId != null) {
+      const idx = path.stops.findIndex(s => (s.stepIds || []).includes(resolved.stepId));
+      if (idx >= 0) return idx; // otherwise fall back to the step's stage below
+    }
+    if (resolved.step != null) {
+      const idx = path.stops.findIndex(s => s.vis && s.vis.si === resolved.step - 1);
+      if (idx >= 0) return idx;
+      return resolved.step < 1 ? 0 : path.stops.length - 1; // out of range clamps to an end
+    }
     if (resolved.stage != null) {
       const idx = path.stops.findIndex(s => s.pos === resolved.stage);
       return idx >= 0 ? idx : 0;

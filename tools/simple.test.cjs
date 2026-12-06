@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
 const TokenSpec = require('../shared/token-spec.js');
@@ -125,4 +126,19 @@ test('all 11 legacy redirect stubs point in a single hop to valid file://-safe H
     // No double-hop to another stub
     assert.ok(!/journey-story|end-to-end-swiss|journey-tour/.test(targetFile), `${rel} avoids double hop (${m[1]})`);
   }
+});
+
+test('the Reader stub keeps #s-N and #step-S.T so legacy Reader links reach their Deep stage', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'one-token/index.html'), 'utf8');
+  const src = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const run = (search, hash) => {
+    let replaced = null;
+    vm.runInNewContext(src, { URLSearchParams, location: { search, hash, replace: (u) => { replaced = u; } } });
+    return replaced;
+  };
+  assert.equal(run('', '#step-7.3'), '../index.html#step-7.3');
+  assert.equal(run('?from=tour&pos=17', '#step-7.5'), '../index.html?from=tour&pos=17#step-7.5');
+  assert.equal(run('', '#s-7'), '../index.html#s-7');
+  assert.equal(run('', '#whatever'), '../index.html#deep');
+  assert.equal(run('', ''), '../index.html#deep');
 });

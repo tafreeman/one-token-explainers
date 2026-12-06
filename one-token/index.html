@@ -15,7 +15,7 @@
   
   if (qs.has('lab')) { location.replace('../labs/index.html?lab=' + encodeURIComponent(qs.get('lab'))); return; }
   if (hash.startsWith('#concept=')) { location.replace('../labs/index.html' + hash); return; }
-  location.replace('../index.html' + location.search + (hash && /^#s-\d+$/i.test(hash) ? hash : '#deep'));
+  location.replace('../index.html' + location.search + (hash && /^#(s-\d+|step-\d+\.\d+)$/i.test(hash) ? hash : '#deep'));
 })();
 </script>
 </body>
