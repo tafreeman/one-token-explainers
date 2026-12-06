@@ -968,6 +968,25 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     assert.equal(vmEnv.rafCount(), 0, 'zero idle frames afterwards');
   });
 
+  test('pausing silent (no-audio) playback freezes the figure where it was instead of rewinding it', async () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.setPlayMode('rejectError'); // the MP3 fails, so playback runs on the reading-pace timer
+    vmEnv.navigate('#deep');
+    await new Promise((r) => setImmediate(r));
+    const lastT = () => vmEnv.poolCalls.filter((c) => c.engine).pop().localT;
+    vmEnv.advanceTime(10000);
+    vmEnv.flushRaf();
+    const playing = lastT();
+    assert.ok(playing > 0.2, `silent playback advanced the figure (${playing})`);
+    vmEnv.api.setPaused(true);
+    vmEnv.flushRaf();
+    assert.ok(Math.abs(lastT() - playing) < 0.05, `paused figure stays at ${playing}, got ${lastT()}`);
+    vmEnv.api.setPaused(false);
+    vmEnv.advanceTime(2000);
+    vmEnv.flushRaf();
+    assert.ok(lastT() > playing, 'resuming continues from the saved offset');
+  });
+
   test('Deep finale clips follow the token end to end (Spatial f1), not the compaction scene', () => {
     const vmEnv = bootIndexHtmlVm();
     vmEnv.navigate('#deep');

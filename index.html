@@ -955,7 +955,10 @@ html.rm .stage-focus { transition-duration: 0s; }
   function clipProgress() {
     const s = state.path && state.path.stops[state.i];
     if (!s) return 0;
-    const t = state.silentStart != null ? (performance.now() - state.silentStart) / 1000 : audio.currentTime || 0;
+    // Silent fallback (audio failed): while running, time comes from silentStart; while paused, from the offset
+    // setPaused saved. The failed audio element's currentTime is ~0 and would rewind the figure.
+    const silent = state.silentGen === state.gen;
+    const t = state.silentStart != null ? (performance.now() - state.silentStart) / 1000 : silent ? state.silentOffset : audio.currentTime || 0;
     return clamp(t / (s.dur || 1));
   }
 
