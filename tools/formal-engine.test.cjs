@@ -643,11 +643,12 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
 
     const sessionStore = new Map();
     const location = { search: opts.search || '', hash: '', replace() {} };
+    const rmMedia = { matches: false, listeners: [], addEventListener(t, fn) { if (t === 'change') this.listeners.push(fn); } };
     const poolCalls = [];
     const windowObj = {
       location,
       history: { pushState(_s, _t, url) { location.hash = url; } },
-      matchMedia: (q) => ({ matches: q.includes('min-width: 900px'), addEventListener() {} }),
+      matchMedia: (q) => (q.includes('prefers-reduced-motion') ? rmMedia : { matches: q.includes('min-width: 900px'), addEventListener() {} }),
       JourneyDrawings,
       ConceptMap: require('../shared/concept-map.js'),
       OneTokenSpec: TokenSpec,
@@ -749,6 +750,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       fireAllTimers,
       advanceTime(ms) { now += ms; },
       drawRenders,
+      setReducedMotion(on) { rmMedia.matches = on; for (const fn of rmMedia.listeners) fn({ matches: on }); },
       fireWindow(type, ev = {}) { for (const fn of winListeners.get(type) || []) fn({ type, ...ev }); },
       rafCount: () => rafCallbacks.size,
       timerCount: () => timers.size,
@@ -1044,6 +1046,21 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     vmEnv.flushRaf();
     const paused = vmEnv.poolCalls.filter((c) => c.engine).pop();
     assert.equal(paused.narrated, true, 'paused: still narrated, so the scene holds still');
+  });
+
+  test('turning the OS reduced-motion preference off mid-play restarts the figure loop', () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#deep');
+    vmEnv.flushRaf();
+    assert.equal(vmEnv.api.rafActive, true, 'playing: the figure animates');
+    vmEnv.setReducedMotion(true);
+    vmEnv.flushRaf();
+    vmEnv.flushRaf();
+    assert.equal(vmEnv.api.rafActive, false, 'reduced motion drains the loop');
+    vmEnv.setReducedMotion(false);
+    assert.equal(vmEnv.api.rafActive, true, 'turning it off schedules a frame');
+    vmEnv.flushRaf();
+    assert.equal(vmEnv.api.rafActive, true, 'and the loop keeps running');
   });
 
   test('reduced motion still redraws the figure as silent (no-audio) playback advances', async () => {

@@ -528,7 +528,8 @@ html.rm .stage-focus { transition-duration: 0s; }
     window.JourneyDrawings?.setReducedMotion?.(rm);
   };
   syncRm();
-  reduceMedia.addEventListener?.('change', syncRm);
+  // Turning reduced motion off mid-play must restart the frame loop it drained; on, it draws one snapped frame.
+  reduceMedia.addEventListener?.('change', () => { syncRm(); kickFrame(); });
 
   const TS = window.OneTokenSpec;
   const getD = () => window.JourneyDrawings;
