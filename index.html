@@ -1126,7 +1126,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     trackEl.className = 'track is-stages';
     const bar = el('ol', 'stage-bar');
     STAGES.forEach((sentence, i) => {
-      const firstStop = path.stops.findIndex(s => Math.round(s.pos) === i);
+      const firstStop = path.stops.findIndex(s => s.pos === i);
       const item = el('li', i === Math.floor(t.gate) ? 'sb-freeze' : null);
       const b = el('button', 'sb');
       b.type = 'button';
@@ -1161,7 +1161,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     trackEl.append(el('span', 'track-half l', 'Training'), el('span', 'track-half r', 'Inference'), gate);
 
     t.stations.forEach((label, stationIdx) => {
-      const firstStop = path.stops.findIndex(s => Math.round(s.pos) === stationIdx);
+      const firstStop = path.stops.findIndex(s => s.pos === stationIdx); // exact: the release gate sits at 2.5 between stations
       const st = el('button', 'st');
       st.type = 'button';
       st.style.left = trackX(t, stationIdx) + '%';

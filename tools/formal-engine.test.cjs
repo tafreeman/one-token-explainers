@@ -983,6 +983,22 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     assert.equal(p5.studioBeat, undefined, 'a Spatial stop carries no Studio beat');
   });
 
+  test('chapter stations open their chapter, never the release gate that sits at 2.5 between them', () => {
+    for (const [route, insideId] of [['story', '13-embed'], ['quick', 'key-13-embed']]) {
+      const vmEnv = bootIndexHtmlVm();
+      vmEnv.navigate('#' + route);
+      const clips = MANIFESTS[route].clips;
+      const stations = vmEnv.byId.get('track').querySelectorAll('.st');
+      assert.equal(stations.length, 6, `${route} has six chapter stations`);
+      stations[3].click();
+      assert.equal(clips[vmEnv.api.stopIndex].id, insideId, `${route} "Inside" opens chapter 4, not the release gate`);
+      for (const b of stations) {
+        b.click();
+        assert.notEqual(clips[vmEnv.api.stopIndex].id, 'release-gate', `${route} station ${b.dataset.station} skips the gate`);
+      }
+    }
+  });
+
   test('Story band stops 13-21 render in the Studio engine and every other band stays Diagram', () => {
     const vmEnv = bootIndexHtmlVm();
     vmEnv.navigate('#story');
