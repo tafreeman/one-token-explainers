@@ -2,14 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moved: One Token, End to End</title>
-<meta name="robots" content="noindex">
-<link rel="canonical" href="https://tafreeman.github.io/one-token-explainers/end-to-end-swiss/">
-<meta http-equiv="refresh" content="0; url=../end-to-end-swiss/">
-<script>location.replace(new URL('../end-to-end-swiss/', location.href).href + location.search + location.hash);</script>
+<title>One Token Explainers · Deep — Redirecting</title>
+<meta http-equiv="refresh" content="0; url=../index.html#deep">
+<link rel="canonical" href="../index.html#deep">
 </head>
 <body>
-<p>One Token, End to End moved to <a href="../end-to-end-swiss/">end-to-end-swiss/</a>.</p>
+<p>Moved to <a href="../index.html#deep">One Token Explainers · Deep</a>.</p>
+<script>
+(() => {
+  const hash = location.hash || '';
+  const LEGACY_STAGES = 12;
+
+  if (hash.startsWith('#concept=')) { location.replace('../labs/index.html' + hash); return; }
+  // #s-N is a stage and #step-S.N a Reader step; the entry opens either in Deep. The query (rm, token) travels
+  // along; anything else starts Deep.
+  const stage = /^#s-(\d{1,2})$/i.exec(hash);
+  const step = /^#step-(\d{1,2})\.\d{1,2}$/i.exec(hash);
+  const n = Number((stage || step || [])[1]);
+  location.replace('../index.html' + location.search + (n >= 1 && n <= LEGACY_STAGES ? hash : '#deep'));
+})();
+</script>
 </body>
 </html>

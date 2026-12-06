@@ -8,13 +8,13 @@
   <style>
     @font-face {
       font-family: 'Roboto Flex';
-      src: url('../one-token/fonts/roboto-flex.woff2') format('woff2');
+      src: url('../shared/fonts/roboto-flex.woff2') format('woff2');
       font-weight: 100 900;
       font-display: swap;
     }
     @font-face {
       font-family: 'Martian Mono';
-      src: url('../one-token/fonts/martian-mono.woff2') format('woff2');
+      src: url('../shared/fonts/martian-mono.woff2') format('woff2');
       font-weight: 100 800;
       font-display: swap;
     }
@@ -568,8 +568,8 @@
         <h1>Narration &amp; Voice Studio</h1>
       </div>
       <div class="topbar-links">
-        <a href="../index.html">Journey</a>
-        <a href="../one-token/index.html">Reader</a>
+        <a href="../index.html">One Token</a>
+        <a href="../index.html#appendix">Appendix</a>
         <a href="../everyday/index.html">Everyday</a>
         <span id="server-status" class="status-chip"><span class="dot"></span>Checking TTS engine…</span>
       </div>
@@ -579,9 +579,9 @@
   <main>
     <section class="summary-strip" aria-label="Narration parity summary">
       <div class="metric-card">
-        <div class="metric-label">Planned Clips</div>
-        <div class="metric-value" id="m-total">60</div>
-        <div class="metric-sub">24 Detailed · 9 Simple · 18 Journey · 3 Reader · 6 Everyday</div>
+        <div class="metric-label">Unified Clips</div>
+        <div class="metric-value" id="m-total">107</div>
+        <div class="metric-sub">20 Quick · 33 Story · 48 Deep · 6 Everyday</div>
       </div>
       <div class="metric-card">
         <div class="metric-label">Pending PR #10 Re-records</div>
@@ -673,6 +673,17 @@
       'use strict';
 
       const VOICE_CHOICES = ['Zephyr', 'Kore', 'Charon', 'Fenrir', 'Puck', 'Aoede', 'Orus', 'Leda'];
+      const AUDITION_FILES = {
+        beamline: './auditions/beamline-french-female.mp3',
+        swiss: './auditions/swiss-british-female.mp3',
+        journey: './auditions/journey-warm-female.mp3',
+        everyday: './auditions/everyday-british-male.mp3',
+      };
+      const REF_FALLBACKS = {
+        beamline: '../shared/narration/audio/deep/hero.mp3',
+        journey: '../shared/narration/audio/story/00-intro.mp3',
+        everyday: '../shared/narration/audio/everyday/00-intro.mp3',
+      };
       const AUDITION_SAMPLES = {
         beamline: 'One token... end to end. <breath> A single token — "Paris" — enters on the left as raw text, and leaves on the right as a streamed reply from a modern frontier language model.',
         swiss: 'Follow one token through a modern frontier model. <breath> The token is "Paris", with its leading space... starting in the training data, and ending on your screen.',
@@ -681,11 +692,10 @@
       };
       const TRACK_LABELS = [
         { id: 'all', label: 'All' },
-        { id: 'beamline', label: 'Detailed / Beamline' },
-        { id: 'swiss', label: 'Simple / Swiss' },
-        { id: 'journey', label: 'Journey' },
-        { id: 'reader', label: 'Reader Supplements' },
-        { id: 'everyday', label: 'Everyday' },
+        { id: 'quick', label: 'Quick (sat)' },
+        { id: 'story', label: 'Story (sat)' },
+        { id: 'deep', label: 'Deep (Paris)' },
+        { id: 'everyday', label: 'Everyday (Paris)' },
       ];
 
       let planData = null;
@@ -790,15 +800,17 @@
             (name) => `<option value="${name}"${voiceOverrides[id].voiceName === name ? ' selected' : ''}>${name}</option>`
           ).join('');
 
-          const refHtml = v.originalReference
+          const refSrc = REF_FALLBACKS[id] || (v.originalReference ? `../${v.originalReference}` : '');
+          const refHtml = refSrc
             ? `<div class="audio-slot">
-                 <span class="field-label">${escapeHtml(v.originalLabel)}</span>
-                 <audio controls preload="none" src="../${escapeHtml(v.originalReference)}"></audio>
+                 <span class="field-label">${escapeHtml(v.originalLabel || 'Current Recording')}</span>
+                 <audio controls preload="none" src="${escapeHtml(refSrc)}"></audio>
                </div>`
             : `<div class="audio-slot">
-                 <span class="field-label">${escapeHtml(v.originalLabel)}</span>
-                 <div class="audio-slot-empty">New recorded track (replaces device speech)</div>
+                 <span class="field-label">${escapeHtml(v.originalLabel || 'Original Reference')}</span>
+                 <div class="audio-slot-empty">New recorded track</div>
                </div>`;
+          const preAudition = AUDITION_FILES[id] || '';
 
           card.innerHTML = `
             <div class="voice-card-head">
@@ -822,9 +834,9 @@
             <div class="audio-pair">
               ${refHtml}
               <div class="audio-slot">
-                <span class="field-label">New Gemini TTS Audition</span>
-                <audio controls data-voice-audio="${id}" hidden></audio>
-                <div class="audio-slot-empty" data-voice-empty="${id}">Click "Audition Voice" to preview</div>
+                <span class="field-label">Gemini 3.8 Flash TTS Sample</span>
+                <audio controls preload="none" data-voice-audio="${id}"${preAudition ? ` src="${escapeHtml(preAudition)}"` : ' hidden'}></audio>
+                <div class="audio-slot-empty" data-voice-empty="${id}"${preAudition ? ' hidden' : ''}>Click "Audition Voice" to preview</div>
               </div>
             </div>
             <div class="voice-actions">

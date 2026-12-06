@@ -111,6 +111,11 @@ test('static server serves all explainers, redirects bare dirs, and blocks priva
     assert.match(rootRes.body.toString('utf8'), /One Token Explainers/);
 
     for (const dir of [
+      '/labs',
+      '/sources',
+      '/everyday',
+      '/simple',
+      '/one-token',
       '/end-to-end-swiss',
       '/end-to-end-beamline',
       '/journey-story',
@@ -132,14 +137,14 @@ test('static server serves all explainers, redirects bare dirs, and blocks priva
     const labs = await request(port, '/shared/micro-labs.js');
     assert.equal(labs.status, 200);
 
-    const readerCss = await request(port, '/one-token/reader.css');
-    assert.equal(readerCss.status, 200);
+    const drawingsCss = await request(port, '/shared/journey-drawings.css');
+    assert.equal(drawingsCss.status, 200);
 
-    const readerFont = await request(port, '/one-token/fonts/roboto-flex.woff2');
-    assert.equal(readerFont.status, 200);
-    assert.ok(readerFont.body.length > 10000);
+    const sharedFont = await request(port, '/shared/fonts/roboto-flex.woff2');
+    assert.equal(sharedFont.status, 200);
+    assert.ok(sharedFont.body.length > 10000);
 
-    const audio = await request(port, '/end-to-end-swiss/assets/narration/00-intro.mp3');
+    const audio = await request(port, '/shared/narration/audio/quick/00-intro.mp3');
     assert.equal(audio.status, 200);
     assert.equal(audio.headers['accept-ranges'], 'bytes');
     assert.ok(audio.body.length > 1000);

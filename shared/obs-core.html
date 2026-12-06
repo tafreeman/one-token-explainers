@@ -1025,6 +1025,11 @@
       .brand-title { white-space: nowrap; font-size: 13px; }
       .brand-tag { display: block; margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .brand-group { min-width: 0; }
+      /* The return link and the flight control share a row of their own when the brand row runs out of width. */
+      .brand-group { flex-wrap: wrap; row-gap: 4px; }
+      .brand-tag { flex: 1 1 0; text-align: right; }
+      #obsReturnSlot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+      #obsReturnSlot .suite-return { min-height: 32px; margin-left: 0 !important; }
       .top-actions {
         display: flex; align-items: center; gap: 6px; width: 100%;
         overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; overscroll-behavior-x: contain;
@@ -1360,7 +1365,7 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         doing: "The model predicts the next token at each position and backpropagates the cross-entropy loss. Muon uses hybrid Newton–Schulz iterations to bring the singular values of a 2D hidden matrix’s momentum update near one. AdamW scales each coordinate of the embedding table, LM head, RMSNorm gains, and mHC static biases and gating factors using its own gradient history. DeepSeek-V4-Pro also trains a multi-token-prediction objective (`num_nextn_predict_layers: 1`) one token further ahead.",
         narrative: 'Think of pretraining as a gigantic self-grading autocomplete loop. Over trillions of tokens, the model guesses the next word, compares it to the real text, and tweaks billions of floats to reduce its error—compressing grammar, facts, and coding patterns into the Base Model box.',
         equation: "Muon direction ≈ U Vᵀ, for momentum input U Σ Vᵀ\nAdamW update Δθₖ = −η m̂ₖ / (√v̂ₖ + ε) − ηλθₖ",
-        subs: ["Next-Token Guessing (Cross-Entropy)", "Calls Center Core (Fwd + Backprop)", "MTP Extra-Token Objective", "Muon matrix updates", "AdamW coordinate updates", "FP8 Training, FP4 Experts"]
+        subs: ["Next-Token Guessing (Cross-Entropy)", "Calls Center Core (Fwd + Backprop)", "MTP Extra-Token Objective", "Muon matrix updates", "AdamW coordinate updates", "FP8 Training (FP4 QAT in Post-Training)"]
       },
       {
         id: 'TR-4', realm: 'TRAINING', role: 'PIPELINE', realmTitle: 'Training Pipeline',
@@ -1392,7 +1397,7 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         doing: "Stage 1 cultivates separate domain specialists (math, code, agentic, instruction) via SFT and RL with GRPO (using rule verifiers plus rubric-guided self-judging). Stage 2 merges all specialist teachers into one unified student via On-Policy Distillation (OPD).",
         narrative: "The policy samples several answers to one prompt. A verifier scores each attempt, then GRPO compares each score with the group mean. A KL penalty can constrain drift from a reference policy; V4’s documented OPD then aligns the student with specialist teachers using reverse KL.",
         equation: "advantage_i = (score_i - mean(scores)) / (std(scores) + ε_std);  student = on_policy_distill(specialist_teachers)",
-        subs: ["Stage 1: Domain Specialists (SFT + GRPO)", "Rule Verifiers + Rubric Self-Judging", "Group of Attempts (e.g., 8–64)", "Anti-Drift Tether (KL)", "Stage 2: On-Policy Distillation (OPD)"]
+        subs: ["Stage 1: Domain Specialists (SFT + GRPO)", "Rule Verifiers + Rubric Self-Judging", "Group of Attempts (e.g., 8–64)", "OPD Reverse-KL Teacher Tether", "Stage 2: On-Policy Distillation (OPD)"]
       },
       {
         id: 'TR-6', realm: 'TRAINING', role: 'PIPELINE', realmTitle: 'Training Pipeline',
@@ -1564,7 +1569,7 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         camOffset: [-5.4, 3.4, 8.6],
         labelY: 2.1,
         assembly: "One shared turbine and a 24 × 16 bank of 384 routed experts",
-        keyFact: "1 shared + 384 routed FP4 experts per MoE layer (`moe_intermediate_size: 3072`)",
+        keyFact: "1 shared + 384 routed FP4 experts per MoE layer (moe_intermediate_size: 3072)",
         keyFactSource: "DeepSeek-V4-Pro config",
         what: "Each cell is one routed FP4 expert. Six cells light together for this token. The separate turbine represents the always-on shared expert.",
         doing: "Processes each token through the always-on shared expert plus the 6 routed FP4 experts selected by the router (SwiGLU gated FFNs, intermediate size 3,072). In DeepSeek-V4-Pro, the first 3 layers use Hash-routed MoE instead of dense FFNs.",
@@ -8561,18 +8566,54 @@ let gantryShell=null;
         perf.settleUntil = performance.now() + 1500; // ignore shader-compile frames in the governor
         if(!EMBED)renderTOC();
         if(!EMBED)bindUIEvents();
-        if (!EMBED && window.SuiteLinks) {
-          const obsSuiteState = () => {
-            const comp = focusedCompIndex >= 0 ? COMPONENTS[focusedCompIndex] : null;
-            const code = comp ? comp.id : '';
-            const lesson = code && window.ConceptMap?.COMPONENTS[code]?.lesson;
-            if (lesson) return { stage: lesson.split('.')[0], step: lesson, pos: code, label: code };
-            if (currentRealm === 'TRAINING') return { stage: '3', step: '3', pos: 'TRAINING', label: 'Training' };
-            if (currentRealm === 'INFERENCE') return { stage: '8', step: '8', pos: 'INFERENCE', label: 'Inference' };
-            return { stage: '7', step: '7.2', pos: 'MODEL', label: 'Model Core' };
-          };
-          SuiteLinks.mountSuiteMenu(document.querySelector('.suite-home'), { currentPage: 'obs', getState: obsSuiteState });
-          SuiteLinks.mountReturnChip(document.getElementById('obsReturnSlot'), 'obs');
+        if (!EMBED) {
+          const returnSlot = document.getElementById('obsReturnSlot');
+          if (returnSlot) {
+            const back = document.createElement('a');
+            back.className = 'suite-return';
+            back.href = '../index.html#appendix';
+            back.textContent = '← Appendix';
+            returnSlot.appendChild(back);
+
+            const qsMode = new URLSearchParams(location.search).get('mode');
+            if (qsMode === 'flythrough') {
+              let flyActive = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+              let flyIdx = 0;
+              let flyTimer = 0;
+              const flyBtn = document.createElement('button');
+              flyBtn.type = 'button';
+              flyBtn.className = 'suite-return';
+              flyBtn.style.marginLeft = '6px';
+              flyBtn.style.cursor = 'pointer';
+              const syncFly = () => {
+                flyBtn.textContent = flyActive ? 'Pause flight' : 'Resume flight';
+                flyBtn.setAttribute('aria-pressed', String(flyActive));
+              };
+              const stepFly = () => {
+                clearTimeout(flyTimer);
+                if (!flyActive) return;
+                enterPopOutFocus(flyIdx % COMPONENTS.length);
+                flyIdx = (flyIdx + 1) % COMPONENTS.length;
+                flyTimer = setTimeout(stepFly, 4200);
+              };
+              flyBtn.addEventListener('click', () => {
+                flyActive = !flyActive;
+                syncFly();
+                if (flyActive) stepFly();
+                else clearTimeout(flyTimer);
+              });
+              canvas.addEventListener('pointerdown', () => {
+                if (!flyActive) return;
+                flyActive = false;
+                clearTimeout(flyTimer);
+                syncFly();
+              }, { passive: true });
+              returnSlot.appendChild(flyBtn);
+              syncFly();
+              if (flyActive) setTimeout(stepFly, 600);
+              else enterPopOutFocus(0);
+            }
+          }
         }
         bindChromeMeasure();
         if (isNarrowLayout()) {

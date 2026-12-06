@@ -1,0 +1,36 @@
+/* Canonical 2D chapter drawing skins and SVG typography tokens. */
+.sv {
+  --sv-display: "Bricolage Grotesque", "Inter Tight", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --sv-sans: "Inter Tight", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --sv-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (max-width: 700px){ .sv{ --mn: 12 } }
+.skin-light{ --c-bg:#f8f7f2; --c-ink:#212934; --c-ink2:#424e5c; --c-line:#c2c3b9; --c-code:#eae8df; --c-acc:#987237; --c-shadow:0 14px 34px -22px rgba(18,22,28,.28),0 1px 2px rgba(18,22,28,.05); --c-shadow-act:0 22px 46px -24px rgba(18,22,28,.34),0 2px 6px rgba(18,22,28,.12);
+  --sv-ink:#141824; --sv-ink2:#4A5163; --sv-line:#B9C1D0; --sv-strong:#3A4254; --sv-chip:#EEF1F7; --sv-faint:#DCE1EA; }
+.skin-key{ --c-bg:#1b222d; --c-ink:#F3F5FA; --c-ink2:#C4CCDC; --c-line:#333d4f; --c-code:#111821; --c-acc:#c9a15a; --c-shadow:none; --c-shadow-act:0 18px 40px -24px rgba(0,0,0,.55);
+  --sv-ink:#F3F5FA; --sv-ink2:#C4CCDC; --sv-line:rgba(255,255,255,.18); --sv-strong:rgba(255,255,255,.55); --sv-chip:#1A1F2C; --sv-faint:rgba(255,255,255,.08); }
+.skin-bp{ --c-bg:#123354; --c-ink:#FFFFFF; --c-ink2:#d3dbe3; --c-line:#567696; --c-code:#0c2540; --c-acc:#e6bf80; --c-shadow:0 18px 40px -26px rgba(0,0,0,.62); --c-shadow-act:0 22px 48px -26px rgba(0,0,0,.76);
+  --sv-ink:#FFFFFF; --sv-ink2:rgba(255,255,255,.84); --sv-line:rgba(255,255,255,.88); --sv-strong:#fff; --sv-chip:rgba(255,255,255,.06); --sv-faint:rgba(255,255,255,.3); }
+.sv text{ font-family:var(--sv-mono, var(--mono)); font-variant-numeric:tabular-nums }
+.sv .ln{ fill:none; stroke:var(--sv-line); stroke-width:var(--sw,1.25px) }
+.sv .ln.strong{ stroke:var(--sv-strong) }
+.sv .ln.faint{ stroke:var(--sv-faint) }
+.sv .ln.dash{ stroke-dasharray:6 5 }
+.sv .ln.cons{ stroke:rgba(255,255,255,.13); stroke-dasharray:2 6 }
+.sv .gl{ fill:none; stroke-width:var(--sw,1.25px) }
+.sv .acc{ fill:none; stroke-width:calc(var(--sw,1.25px) * 1.7); stroke-linecap:round; stroke-linejoin:round }
+.sv .lab{ font-family:var(--sv-sans, var(--sans)); font-weight:500; font-size:max(15px, calc(var(--mn, 11) * var(--fsl, var(--fs, 0)) * 1px)); fill:var(--sv-ink) }
+.sv .disp{ font-family:var(--sv-display, var(--display)); font-weight:600; fill:var(--sv-ink) }
+.sv .mono{ font-size:max(12px, calc(var(--mn, 11) * var(--fsl, var(--fs, 0)) * 1px)); fill:var(--sv-ink2) }
+.sv .mono-i{ font-size:max(12px, calc(var(--mn, 11) * var(--fsl, var(--fs, 0)) * 1px)); fill:var(--sv-ink) }
+.sv .tiny{ font-size:max(11px, calc(var(--mn, 11) * var(--fsl, var(--fs, 0)) * 1px)); fill:var(--sv-ink2); letter-spacing:.03em }
+.sv .chip{ fill:var(--sv-chip) }
+.sv .w-lab{ font-size:max(18px, calc(var(--mn, 11) * var(--fsl, var(--fs, 0)) * 1px)); fill:#fff; letter-spacing:.04em }
+.sv .w-sm{ font-size:max(15px, calc(var(--mn, 11) * var(--fsl, var(--fs, 0)) * 1px)); fill:rgba(255,255,255,.88) }
+.sv .w-tiny{ font-size:max(14px, calc(var(--mn, 11) * var(--fsl, var(--fs, 0)) * 1px)); fill:rgba(255,255,255,.84) }
+.sv .w-ov{ fill:#fff; letter-spacing:.02em }
+.skin-bp .sv text, .skin-key .sv text{ paint-order:stroke; stroke-width:calc(var(--sw,1.25px) * 3.2); stroke-linejoin:round }
+.skin-bp .sv text{ stroke:#123A63 } .skin-key .sv text{ stroke:#10131C }
+.sv text.nh{ stroke:none }
+.sv .w-big{ font-family:var(--sv-display, var(--display)); font-weight:600; font-size:34px; fill:#fff }
+.sv .w-huge{ font-size:40px; fill:#fff; letter-spacing:.02em }
