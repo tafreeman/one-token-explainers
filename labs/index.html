@@ -324,9 +324,11 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
     rootEl.appendChild(sec);
   }
 
+  // A legacy ?lab= link picks the lab once, on arrival; later hash navigation (phase links) must win over it.
+  let pendingLab = (new URLSearchParams(location.search).get('lab') || '').trim().toLowerCase();
   function resolveTarget() {
-    const qs = new URLSearchParams(location.search);
-    const fromParam = (qs.get('lab') || '').trim().toLowerCase();
+    const fromParam = pendingLab;
+    pendingLab = '';
     const rawHash = location.hash.replace(/^#/, '').trim().toLowerCase();
     if (fromParam && byId.has(fromParam)) return byId.get(fromParam);
     if (rawHash.startsWith('concept=')) {

@@ -273,6 +273,16 @@ async function verifyPathsAndInteractions(browser, base) {
     await page.waitForFunction(() => window.__ready && location.pathname.endsWith('/labs/index.html'));
     assert.equal(await page.locator('#lab-moe').evaluate((d) => d.open), true);
 
+    // A legacy ?lab= link opens its lab once; a later phase link must not be pulled back to it.
+    await page.goto(base + 'labs/index.html?lab=bpe', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready);
+    assert.equal(await page.locator('#lab-bpe').evaluate((d) => d.open), true, '?lab=bpe opens the BPE lab');
+    await page.evaluate(() => { window.__scrolled = []; const orig = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function (o) { window.__scrolled.push(this.id); return orig.call(this, o); }; });
+    await page.locator('.phase-nav a[href="#phase-serving"]').click();
+    await page.waitForFunction(() => location.hash === '#phase-serving');
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    assert.deepEqual(await page.evaluate(() => window.__scrolled), [], 'phase link is not overridden by the ?lab= query');
+
     assert.deepEqual(errors, [], `Interaction check console errors: ${errors.join('; ')}`);
     console.log('Paths, Training->Inference shift, Pause/0-RAF, Deep expandable specs, Labs, Sources & redirects passed');
   } finally {
