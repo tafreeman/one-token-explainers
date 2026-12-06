@@ -1611,7 +1611,13 @@ html.rm .stage-focus { transition-duration: 0s; }
     $('bar').classList.toggle('is-scrolled', scrollY > 4);
     if (!state.path || !userDriving() || state.paused) return;
     clearTimeout(settle);
-    settle = setTimeout(() => { const i = stopAtFocus(); if (i !== state.i && i >= 0) go(i, { skipScroll: true }); }, FOCUS_SETTLE_MS);
+    const onPath = state.path;
+    // Leaving the path (Start, Appendix, another path) inside the settle window must not navigate the old one.
+    settle = setTimeout(() => {
+      if (state.path !== onPath) return;
+      const i = stopAtFocus();
+      if (i !== state.i && i >= 0) go(i, { skipScroll: true });
+    }, FOCUS_SETTLE_MS);
   }, { passive: true });
 
   function focusLine() {

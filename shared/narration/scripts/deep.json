@@ -1199,7 +1199,7 @@
       ],
       "title": "Once more, end to end",
       "engine": "spatial",
-      "beat": "7e",
+      "beat": "f1",
       "src": "shared/narration/audio/deep/f1.mp3",
       "dur": 15.835,
       "cues": [
@@ -1222,7 +1222,7 @@
       ],
       "title": "What is published and what is drawn",
       "engine": "spatial",
-      "beat": "7e",
+      "beat": "f1",
       "lead": true,
       "src": "shared/narration/audio/deep/ledger.mp3",
       "dur": 26.619,

@@ -747,6 +747,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       setHidden,
       fireAllTimers,
       advanceTime(ms) { now += ms; },
+      fireWindow(type, ev = {}) { for (const fn of winListeners.get(type) || []) fn({ type, ...ev }); },
       rafCount: () => rafCallbacks.size,
       timerCount: () => timers.size,
       poolCalls,
@@ -965,6 +966,28 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     assert.ok(st, 'the stage renders once the dip ends, while still paused');
     assert.equal(st.engine, 'studio');
     assert.equal(vmEnv.rafCount(), 0, 'zero idle frames afterwards');
+  });
+
+  test('Deep finale clips follow the token end to end (Spatial f1), not the compaction scene', () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#deep');
+    for (const id of ['f1', 'ledger']) {
+      const st = syncAt(vmEnv, MANIFESTS.deep.clips.findIndex((c) => c.id === id));
+      assert.equal(st.engine, 'spatial', id);
+      assert.equal(st.spatialBeat, 'f1', `${id} renders the end-to-end beat`);
+    }
+  });
+
+  test('a scroll that settles after leaving the path does not navigate the old one', () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#story');
+    assert.equal(vmEnv.api.paused, false, 'Story is playing');
+    vmEnv.fireWindow('wheel');
+    vmEnv.fireWindow('scroll');
+    assert.ok(vmEnv.timerCount() > 0, 'the scroll scheduled a settle');
+    vmEnv.navigate('#appendix');
+    assert.doesNotThrow(() => vmEnv.fireAllTimers(600), 'the pending settle must not touch the torn-down path');
+    assert.equal(vmEnv.api.route, 'appendix');
   });
 
   test('Deep 5a-5g render in the Studio engine with their mapped beats, and p5 stays Spatial', () => {

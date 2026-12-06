@@ -94,7 +94,7 @@
       p5:   { kind: 'mixed', note: 'Published: {layers}-layer tower, KV cache · Illustrative: one token’s path' },
       p6:   { kind: 'illustrative', note: 'Illustrative: concept picture, no numbers stated' },
       p7:   { kind: 'illustrative', note: 'Illustrative: concept picture, no numbers stated' },
-      '7e': { kind: 'illustrative', note: 'Illustrative: the whole journey, drawn as a concept picture' }
+      f1:   { kind: 'illustrative', note: 'Illustrative: the whole journey, drawn as a concept picture' }
     },
     // studio: 3D Studio engine beats by beat id (Story chapter 4 bands and Deep 5a-5g).
     studio: {
