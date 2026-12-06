@@ -412,8 +412,8 @@
   {
    "track": "deep",
    "id": "3c",
-   "spokenSha256": "aa4c2fe962e16a1fb98f3d9f8774a31ed1d0ad47395e50081ee404ea26923c1c",
-   "audioSha256": "20c5bcca37d382c76a2ccbecc5389fb8089614d7543650a26aef89ba025c41de"
+   "spokenSha256": "9eeaa5ffd04e9318915fcfbfe4a446a5a80f6c74f61b0b3f82e1d532a67ff9c4",
+   "audioSha256": "eaa0aba05ac36de4987c5da2c162b7a0aaba6486a95b010b23007f606fea2e9c"
   },
   {
    "track": "deep",
@@ -647,12 +647,8 @@
  "pendingRerecord": {
   "quick": [],
   "story": [],
-  "deep": [
-   "3c"
-  ],
+  "deep": [],
   "everyday": []
  },
- "pendingAudioSha256": {
-  "deep/3c": "20c5bcca37d382c76a2ccbecc5389fb8089614d7543650a26aef89ba025c41de"
- }
+ "pendingAudioSha256": {}
 }

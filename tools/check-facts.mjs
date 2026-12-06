@@ -226,9 +226,14 @@ const lockIds = new Set(readLock().clips.map((c) => `${c.track}/${c.id}`));
 const pending = Object.entries(readLock().pendingRerecord || {}).flatMap(([track, ids]) => (ids || []).map((id) => `${track}/${id}`));
 check('pending re-record ids are not already re-recorded', pendingStale().length === 0, pendingStale().slice(0, 6).join('; '));
 check('pending re-record ids name real clips', pending.every((id) => lockIds.has(id)), pending.filter((id) => !lockIds.has(id)).join(', '));
-// A spoken KL-penalty sentence with no hedge (can, may, V4) states a recipe V4 never gives; it stays queued until re-recorded.
+// A KL-penalty sentence with no hedge (can, may, V4) states a recipe V4 never gives. Queuing it for re-record is not
+// enough, because the old audio and caption still play: no spoken line or caption may carry one.
 const flatKL = [...recordedText()].filter(([, t]) => t.split(/(?<=[.!?])\s+/).some((s) => /K ?L penalty/.test(s) && !/\b(?:can|may|might)\b|V4|DeepSeek/.test(s))).map(([k]) => k);
-check('unhedged spoken KL-penalty lines are queued for re-record', flatKL.every((k) => pending.includes(k)), flatKL.filter((k) => !pending.includes(k)).join(', '));
+check('no spoken KL-penalty line is unhedged', flatKL.length === 0, flatKL.join(', '));
+const flatKLCaptions = ['quick', 'story', 'deep', 'everyday'].flatMap((track) => JSON.parse(read(`shared/narration/scripts/${track}.json`)).clips
+  .filter((c) => (c.cues || []).some((q) => (q.d || '').split(/(?<=[.!?])\s+/).some((s) => /K ?L penalty/.test(s) && !/\b(?:can|may|might)\b|V4|DeepSeek/.test(s))))
+  .map((c) => `${track}/${c.id}`));
+check('no KL-penalty caption is unhedged', flatKLCaptions.length === 0, flatKLCaptions.join(', '));
 
 // 10b. Studio engine guards: beats named by index.html exist, tags are marked illustrative, pins are short and
 // number-free, no model count is hard-coded, and every beat has a provenance entry. A missing engine fails loudly.

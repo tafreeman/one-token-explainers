@@ -10,7 +10,7 @@
     "name": "Sylvie / Zephyr",
     "note": "12-stage Deep path following \" Paris\"; re-recordable in Audio Studio"
   },
-  "totalDuration": 736.24,
+  "totalDuration": 729.696,
   "clips": [
     {
       "id": "hero",
@@ -417,16 +417,11 @@
       "engine": "diagram",
       "beat": "3c",
       "src": "shared/narration/audio/deep/3c.mp3",
-      "dur": 14.629,
+      "dur": 8.085,
       "cues": [
         {
           "t": 0,
           "s": "For behavior no test can check, model judgments guided by written principles can train a preference model."
-        },
-        {
-          "t": 7.426,
-          "s": "A K L penalty to the frozen reference model, the outline on the left, discourages drift.",
-          "d": "A KL penalty to the frozen reference model, the outline on the left, discourages drift."
         }
       ]
     },

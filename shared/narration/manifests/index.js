@@ -14,7 +14,7 @@
   },
   "deep": {
     "count": 48,
-    "totalDuration": 736.24,
+    "totalDuration": 729.696,
     "token": "paris"
   },
   "everyday": {
