@@ -283,6 +283,13 @@ async function verifyPathsAndInteractions(browser, base) {
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     assert.deepEqual(await page.evaluate(() => window.__scrolled), [], 'phase link is not overridden by the ?lab= query');
 
+    // Muon (window.JourneyMath), handover (bare container) and steering labs must draw real content, not an empty host.
+    for (const id of ['optimizer', 'handover', 'steering']) {
+      await page.evaluate((labId) => { document.getElementById('lab-' + labId).open = true; }, id);
+      await page.waitForFunction((labId) => document.querySelector('#lab-' + labId + ' .lab-host svg'), id);
+    }
+    assert.equal(await page.locator('#lab-handover .lab-host .learning-handover button').count(), 3, 'handover lab renders its three phase buttons');
+
     assert.deepEqual(errors, [], `Interaction check console errors: ${errors.join('; ')}`);
     console.log('Paths, Training->Inference shift, Pause/0-RAF, Deep expandable specs, Labs, Sources & redirects passed');
   } finally {

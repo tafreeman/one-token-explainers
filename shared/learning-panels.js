@@ -700,8 +700,11 @@
     host.append(tabs, fig, meters, liveNote);
     intro(host, 'Click 1, 2, then 3 and follow the token across the release gate.',
       'Training changes the weights; once released they are frozen, and every new prompt only reads them.');
+    const heading = section.querySelector('h2');
+    // Anchor order: replace the checkpoint, else sit after the heading, else mount inside the container.
     if (checkpoint) checkpoint.replaceWith(host);
-    else section.querySelector('h2')?.after(host);
+    else if (heading) heading.after(host);
+    else section.append(host);
     if (nextHref) {
       const link = section.querySelector('a[href]');
       if (link) link.classList.add('learning-cta');

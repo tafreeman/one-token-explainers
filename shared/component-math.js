@@ -483,5 +483,7 @@ const JourneyMath = (() => {
 
   const api = {optimizer, vectorDrawer, activationSlice, steerCircuit, muonSpectrum};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  // Classic scripts keep a top-level `const` out of window; the labs page reads window.JourneyMath.
+  if (typeof window !== 'undefined') window.JourneyMath = api;
   return api;
 })();

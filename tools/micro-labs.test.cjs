@@ -547,3 +547,73 @@ test('orange token marks selected and changed state; reduced motion removes the 
     assert.match(src, /\[aria-pressed="true"\]\s*\{[^}]*background: var\(--ml-orange-hi/, file + ' selected chips use the orange token');
   }
 });
+
+/* ---------- labs page mount contracts: window.JourneyMath and a bare handover container ---------- */
+
+test('component-math publishes JourneyMath on window for the labs page and still exports to Node', () => {
+  // The file is a classic script, so its top-level const never reaches window by itself.
+  const sandbox = {window: {}, module: {exports: {}}};
+  vm.runInNewContext(readFileSync(path.join(root, 'shared/component-math.js'), 'utf8'), sandbox);
+  assert.equal(sandbox.window.JourneyMath, sandbox.module.exports, 'window and Node share one API object');
+  for (const name of ['optimizer', 'vectorDrawer', 'activationSlice', 'steerCircuit', 'muonSpectrum']) {
+    assert.equal(typeof sandbox.window.JourneyMath[name], 'function', 'window.JourneyMath.' + name);
+  }
+  const labsHtml = readFileSync(path.join(root, 'labs/index.html'), 'utf8');
+  assert.ok(labsHtml.includes('window.JourneyMath.optimizer()') && labsHtml.includes('window.JourneyMath.vectorDrawer()'),
+    'the labs page reads JourneyMath from window');
+});
+
+function loadHandoverDom() {
+  // Just enough DOM for handover(): append/after/replaceWith, attributes, and tag/.class/[attr] selector lists.
+  class El {
+    constructor(tag) { Object.assign(this, {tagName: tag.toUpperCase(), children: [], parentNode: null, attrs: {}, dataset: {}, className: '', textContent: ''}); }
+    setAttribute(key, value) { this.attrs[key] = String(value); }
+    addEventListener() {}
+    get classList() { return {add: c => { if (!this.className.split(' ').includes(c)) this.className = (this.className + ' ' + c).trim(); }}; }
+    append(...kids) { kids.forEach(kid => { kid.parentNode = this; this.children.push(kid); }); }
+    after(node) { node.parentNode = this.parentNode; this.parentNode.children.splice(this.parentNode.children.indexOf(this) + 1, 0, node); }
+    replaceWith(node) { node.parentNode = this.parentNode; this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1, node); this.parentNode = null; }
+    matches(selectors) {
+      return selectors.split(',').some(part => {
+        const [, tag, cls, attr] = part.trim().match(/^([\w-]*)((?:\.[\w-]+)*)(?:\[([\w-]+)\])?$/);
+        return (!tag || this.tagName === tag.toUpperCase()) && cls.split('.').filter(Boolean).every(c => this.className.split(' ').includes(c)) && (!attr || attr in this.attrs);
+      });
+    }
+    querySelectorAll(selectors) {
+      const found = [];
+      const walk = node => node.children.forEach(child => { if (child.matches(selectors)) found.push(child); walk(child); });
+      walk(this);
+      return found;
+    }
+    querySelector(selectors) { return this.querySelectorAll(selectors)[0] || null; }
+  }
+  const window = {};
+  const document = {createElement: tag => new El(tag), createElementNS: (ns, tag) => new El(tag)};
+  vm.runInContext(readFileSync(path.join(root, 'shared/learning-panels.js'), 'utf8'), vm.createContext({window, document}));
+  return {panels: window.LearningPanels, make: (tag, cls = '') => Object.assign(new El(tag), {className: cls})};
+}
+
+test('handover mounts into the passed container when it has no anchor, and keeps its anchors otherwise', () => {
+  const {panels, make} = loadHandoverDom();
+  const args = {token: 'sat', promptText: '“The cat sat”', replyText: '“ on the mat”', nextHref: '#next'};
+  const tags = node => node.children.map(child => child.tagName + (child.className ? '.' + child.className.split(' ')[0] : ''));
+
+  const bare = make('div'); // what labs/index.html passes: no .learning-checkpoint, no h2
+  panels.handover(bare, args);
+  assert.deepEqual(tags(bare), ['DIV.learning-handover']);
+  assert.equal(bare.querySelectorAll('button').length, 3, 'three phase buttons');
+  assert.match(bare.querySelector('.learning-handover-note').textContent, /sat/, 'the scene is populated, not just attached');
+  panels.handover(bare, args);
+  assert.equal(bare.children.length, 1, 'a second call does not stack a second scene');
+
+  const titled = make('section');
+  titled.append(make('h2'), make('p'));
+  panels.handover(titled, args);
+  assert.deepEqual(tags(titled), ['H2', 'DIV.learning-handover', 'P'], 'no checkpoint: the scene follows the h2');
+
+  const checked = make('section');
+  checked.append(make('h2'), make('div', 'learning-checkpoint'), make('p'));
+  panels.handover(checked, args);
+  assert.deepEqual(tags(checked), ['H2', 'DIV.learning-handover', 'P'], 'the checkpoint is replaced in place');
+  assert.equal(checked.querySelector('.learning-checkpoint'), null);
+});
