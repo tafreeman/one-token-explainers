@@ -1479,6 +1479,7 @@ html.rm .stage-focus { transition-duration: 0s; }
         }).catch(err => {
           if (gen !== state.gen || state.paused || !state.path) return;
           if (err && err.name === 'NotAllowedError') { showBegin(true); cancelFigRaf(); }
+          else runWithoutAudio(state.path.stops[state.i], gen, 0); // the clip failed (e.g. while paused): read on, as go() does
         });
       }
       kickFrame();
@@ -1527,6 +1528,7 @@ html.rm .stage-focus { transition-duration: 0s; }
       if (gen !== state.gen || state.paused) return;
       const t = (performance.now() - state.silentStart) / 1000;
       setCue(cueAt(s, t));
+      if (isReduced()) kickFrame(); // reduced motion draws static frames on demand, like the audio timeupdate path
       if (t >= s.dur) go(state.i + 1); else state.timer = setTimeout(tick, 200);
     };
     tick();

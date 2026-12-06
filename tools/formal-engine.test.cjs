@@ -404,7 +404,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
    * real UMD manifests, real token-spec, real concept-map, real deep-details, and
    * real journey-drawings stop metadata.
    */
-  function bootIndexHtmlVm() {
+  function bootIndexHtmlVm(opts = {}) {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)];
     const inlineScript = scripts.map((m) => m[1]).filter((s) => s.trim().length > 0).at(-1);
@@ -641,7 +641,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     };
 
     const sessionStore = new Map();
-    const location = { search: '', hash: '', replace() {} };
+    const location = { search: opts.search || '', hash: '', replace() {} };
     const poolCalls = [];
     const windowObj = {
       location,
@@ -985,6 +985,35 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     vmEnv.advanceTime(2000);
     vmEnv.flushRaf();
     assert.ok(lastT() > playing, 'resuming continues from the saved offset');
+  });
+
+  test('resuming onto a clip whose audio fails falls back to silent reading and still advances', async () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#deep');
+    await new Promise((r) => setImmediate(r));
+    vmEnv.api.setPaused(true);
+    vmEnv.api.go(3); // jump while paused: no play() yet
+    vmEnv.setPlayMode('rejectError'); // this clip's MP3 fails
+    vmEnv.api.setPaused(false);
+    await new Promise((r) => setImmediate(r));
+    const dur = MANIFESTS.deep.clips[3].dur;
+    vmEnv.advanceTime(dur * 1000 + 100);
+    vmEnv.fireAllTimers(0);
+    assert.equal(vmEnv.api.stopIndex, 4, 'the silent timer reads the clip out and moves on');
+  });
+
+  test('reduced motion still redraws the figure as silent (no-audio) playback advances', async () => {
+    const vmEnv = bootIndexHtmlVm({ search: '?rm=1' });
+    vmEnv.setPlayMode('rejectError');
+    vmEnv.navigate('#deep');
+    await new Promise((r) => setImmediate(r));
+    vmEnv.flushRaf();
+    vmEnv.advanceTime(10000);
+    vmEnv.fireAllTimers(0); // the silent timer ticks
+    vmEnv.flushRaf();
+    const st = vmEnv.poolCalls.filter((c) => c.engine).pop();
+    assert.ok(st && st.localT > 0.2, `figure follows the captions (${st && st.localT})`);
+    assert.equal(vmEnv.rafCount(), 0, 'no frame loop under reduced motion');
   });
 
   test('Deep finale clips follow the token end to end (Spatial f1), not the compaction scene', () => {
