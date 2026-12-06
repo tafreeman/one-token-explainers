@@ -37,6 +37,19 @@ async function verifyObservatoryFlythroughAndContext(browser, base) {
     assert.ok(await page.locator('#obsReturnSlot a', { hasText: 'Appendix' }).count() === 1, 'Observatory has ← Appendix return link');
     assert.ok(await page.locator('#obsReturnSlot button', { hasText: /flight/i }).count() === 1, 'Observatory flythrough control mounted');
 
+    // On the narrowest phones the flight control must sit inside the viewport with its label readable and a click that works.
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      const box = await page.locator('#obsReturnSlot button', { hasText: /flight/i }).boundingBox();
+      assert.ok(box && box.x >= 0 && box.x + box.width <= width, `flight control inside the ${width}px viewport (x ${box && Math.round(box.x)}..${box && Math.round(box.x + box.width)})`);
+      assert.ok(box.height >= 24, `flight control tall enough to tap at ${width}px`);
+    }
+    const fly = page.locator('#obsReturnSlot button', { hasText: /flight/i });
+    const before = await fly.textContent();
+    await fly.click();
+    assert.notEqual(await fly.textContent(), before, 'the flight control toggles at phone width');
+    await page.setViewportSize({ width: 1440, height: 900 });
+
     // Verify WebGL context loss and recovery stay clean
     await page.evaluate(() => {
       const c = document.getElementById('threeCanvas');
