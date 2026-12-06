@@ -195,3 +195,35 @@ test('server exposes /audio-studio/, /api/tts/status, /api/tts/plan (107 clips),
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('an edited recording syncs the edited speech, not the script it replaced', async () => {
+  const { withEditedSpeech, cuesFromSpoken, syncClipToManifests } = await import('../lib/narration-sync.mjs');
+  const spec = { track: 'deep', id: '3c', cues: ['First line.', 'Second line.'] };
+  assert.equal(withEditedSpeech(spec, undefined), spec, 'no override keeps the plan');
+  assert.equal(withEditedSpeech(spec, '  '), spec, 'a blank override keeps the plan');
+  assert.equal(withEditedSpeech(spec, 'First line. <breath> Second line.'), spec, 'delivery tags alone are not an edit');
+  assert.deepEqual(cuesFromSpoken('One. <breath> Two... really? Three!'), ['One.', 'Two... really?', 'Three!']);
+  const edited = withEditedSpeech(spec, 'First line. <breath> A new second line, spoken instead.');
+  assert.deepEqual(edited.cues, ['First line.', 'A new second line, spoken instead.']);
+  assert.deepEqual(spec.cues, ['First line.', 'Second line.'], 'the plan is not mutated');
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-sync-edit-'));
+  try {
+    for (const rel of ['tools/narration-lock.json', 'shared/narration/scripts/deep.json']) {
+      const dst = path.join(tmp, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, rel), dst);
+    }
+    const mp3 = path.join(tmp, 'sample.mp3');
+    fs.writeFileSync(mp3, Buffer.from('ID3-edited-speech'));
+    const res = syncClipToManifests({ rootDir: tmp, clipSpec: edited, duration: 5, mp3Path: mp3 });
+    const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'shared/narration/scripts/deep.json'), 'utf8')).clips.find((c) => c.id === '3c');
+    assert.deepEqual(saved.cues.map((c) => c.s), edited.cues, 'the script captions the edit');
+    const lock = JSON.parse(fs.readFileSync(path.join(tmp, 'tools/narration-lock.json'), 'utf8')).clips.find((c) => c.track === 'deep' && c.id === '3c');
+    const sha = require('node:crypto').createHash('sha256').update(edited.cues.join('\n')).digest('hex');
+    assert.equal(lock.spokenSha256, sha, 'the lock pins the edited text');
+    assert.equal(res.lockUpdate.spokenSha256, sha);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
