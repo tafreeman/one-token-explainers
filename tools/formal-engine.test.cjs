@@ -943,6 +943,30 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     return vmEnv.poolCalls.filter((c) => c.engine).pop();
   };
 
+  test('a paused jump across engines ends the dip with one timed frame instead of leaving the stage hidden', () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#deep');
+    const clips = MANIFESTS.deep.clips;
+    const diagramAt = clips.findIndex((c) => c.stage >= 1 && !STUDIO_DEEP_EXPECT[c.id] && (c.engine || 'diagram') === 'diagram');
+    const studioAt = clips.findIndex((c) => c.id === '5a');
+    assert.ok(diagramAt >= 0 && studioAt >= 0);
+    vmEnv.api.setPaused(true);
+    assert.equal(syncAt(vmEnv, diagramAt).engine, 'diagram');
+
+    vmEnv.poolCalls.length = 0;
+    vmEnv.api.go(studioAt);
+    vmEnv.flushRaf(); // the dip frame hides the stage
+    assert.equal(vmEnv.poolCalls.filter((c) => c.engine).length, 0, 'the dip frame renders no engine');
+    assert.equal(vmEnv.rafCount(), 0, 'paused: no frame loop keeps running');
+
+    vmEnv.fireAllTimers(250); // past the 170 ms dip
+    vmEnv.flushRaf();
+    const st = vmEnv.poolCalls.filter((c) => c.engine).pop();
+    assert.ok(st, 'the stage renders once the dip ends, while still paused');
+    assert.equal(st.engine, 'studio');
+    assert.equal(vmEnv.rafCount(), 0, 'zero idle frames afterwards');
+  });
+
   test('Deep 5a-5g render in the Studio engine with their mapped beats, and p5 stays Spatial', () => {
     const vmEnv = bootIndexHtmlVm();
     vmEnv.navigate('#deep');

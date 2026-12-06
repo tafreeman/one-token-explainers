@@ -874,7 +874,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     if (first != null && i >= first - PREFETCH_3D_STOPS) ensure3d();
   }
 
-  const fig = { stop: null, d2: null, bridge: null, bridgeAt: 0, engine: null, dipUntil: 0, lastNow: 0, raf: 0, mob3d: false, focus: null };
+  const fig = { stop: null, d2: null, bridge: null, bridgeAt: 0, engine: null, dipUntil: 0, dipTimer: 0, lastNow: 0, raf: 0, mob3d: false, focus: null };
 
   function cancelFigRaf() {
     if (fig.raf) { cancelAnimationFrame(fig.raf); fig.raf = 0; }
@@ -1050,8 +1050,11 @@ html.rm .stage-focus { transition-duration: 0s; }
 
     const narrowBandHidden = v.mode === '2d' && v.band && !matchMedia('(min-width: 900px)').matches && !fig.mob3d;
     if (fig.three && pool) {
-      if (now < fig.dipUntil || narrowBandHidden) hide3d();
-      else {
+      if (now < fig.dipUntil || narrowBandHidden) {
+        hide3d();
+        // A paused or idle page schedules no further frames, so one timer ends the dip; without it the stage stays hidden.
+        if (now < fig.dipUntil && !fig.dipTimer) fig.dipTimer = setTimeout(() => { fig.dipTimer = 0; kickFrame(); }, Math.ceil(fig.dipUntil - now) + 1);
+      } else {
         const t = Math.round(prog * LOCAL_T_STEPS) / LOCAL_T_STEPS;
         const st = {
           slot: slot3d,
