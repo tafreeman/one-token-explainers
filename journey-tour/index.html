@@ -12,11 +12,15 @@
 (() => {
   const qs = new URLSearchParams(location.search);
   const hash = location.hash || '';
-  
+  const LEGACY_TOUR_STOPS = 30;
+
   if (qs.get('mode') === 'flythrough' || hash === '#flythrough') { location.replace('../shared/obs-core.html?mode=flythrough'); return; }
   if (qs.has('lab')) { location.replace('../labs/index.html?lab=' + encodeURIComponent(qs.get('lab'))); return; }
   if (hash.startsWith('#concept=')) { location.replace('../labs/index.html' + hash); return; }
-  location.replace('../index.html#story');
+  // #stop-N is the 1-based Tour stop; the entry opens it in Story as #step-N. The query (rm, token) travels along.
+  const stop = /^#stop-(\d{1,3})$/i.exec(hash);
+  const n = stop ? Number(stop[1]) : 0;
+  location.replace('../index.html' + location.search + (n >= 1 && n <= LEGACY_TOUR_STOPS ? '#step-' + n : '#story'));
 })();
 </script>
 </body>

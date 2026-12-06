@@ -167,8 +167,10 @@ h1, h2, h3, p { margin: 0; }
 .stage-3d { position: relative; min-height: 0; border-top: 1.25px solid transparent; transition: border-color .6s; }
 .stage.has-band .stage-3d { border-top-color: var(--c-line, rgba(125, 135, 155, .32)); }
 .stage-3d .spine-stage-slot { position: absolute; inset: 0; }
-/* Story fetches its 3D code a few stops before chapter 4; a direct jump there shows this until it arrives. */
-.stage.is-loading-3d .stage-3d::after { content: 'Loading the 3D view…'; position: absolute; inset: 0; display: grid; place-items: center; font: 500 14px/1.3 var(--sans); color: var(--sv-ink2, var(--muted)); }
+/* Story fetches its 3D code a few stops before chapter 4; a direct jump there shows this until it arrives.
+   Deep shows it while Three.js comes from a CDN mirror, and the no-3d note if no source delivers it. */
+.stage.is-loading-3d .stage-3d::after, .stage.no-3d .stage-3d::after { content: 'Loading the 3D view…'; position: absolute; inset: 0; display: grid; place-items: center; padding: 0 16px; text-align: center; font: 500 14px/1.3 var(--sans); color: var(--sv-ink2, var(--muted)); }
+.stage.no-3d .stage-3d::after { content: 'The 3D view could not load. The written stage below is complete.'; }
 .spine-pool-host { z-index: 4; }
 html.rm .stage, html.rm .stage-2d, html.rm .stage-2d > svg.sv, html.rm .stage-bridge { transition-duration: 0s; }
 /* One focal callout per beat: the box the narration is about stays lit, the rest of the drawing dims. */
@@ -398,7 +400,7 @@ html.rm .stage-focus { transition-duration: 0s; }
   </div>
 </header>
 
-<main id="mainContent">
+<main id="mainContent" tabindex="-1">
   <section class="entry" id="entry" aria-labelledby="entryTitle">
     <div>
       <h1 id="entryTitle" tabindex="-1">One token’s journey</h1>
@@ -553,8 +555,11 @@ html.rm .stage-focus { transition-duration: 0s; }
     SCRIPT_PROMISES.set(src, p);
     return p;
   }
+  // Rendering code is optional: a path's written content mounts without it, and a missing piece shows as "no 3D".
+  // Three.js has two sources: the bundled build first, then the loader's SRI-pinned CDN mirrors (see ensure3d).
+  const THREE_LOCAL = './shared/vendor/three-r160.min.js';
+  const THREE_REVISION = '160';
   const BUNDLE_3D_BASE = [
-    './shared/vendor/three-r160.min.js',
     './shared/three-loader.js',
     './shared/theme-tokens.js',
     './shared/engine/stops-manifest.js',
@@ -562,7 +567,14 @@ html.rm .stage-focus { transition-duration: 0s; }
     './shared/engine/scene-studio.js'
   ];
   const BUNDLE_3D_STAGE = [...BUNDLE_3D_BASE, './shared/stage-finish.js', './shared/spine-stage-pool.js'];
+  const BUNDLE_3D_DEEP = [
+    ...BUNDLE_3D_STAGE,
+    './shared/engine/spatial-models.js',
+    './shared/engine/spatial-materials.js',
+    './shared/engine/scene-spatial.js'
+  ];
   const PREFETCH_3D_STOPS = 2;
+  // Written content: every script here must load or the path cannot open.
   const ROUTE_BUNDLES = {
     quick: ['./shared/journey-drawings.js', './shared/narration/manifests/quick.js'],
     // Story draws in 2D until chapter 4; its 3D band code (BUNDLE_3D_STAGE) loads a few stops ahead of it.
@@ -574,13 +586,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     deep: [
       './shared/concept-map.js',
       './shared/concept-registry.js',
-      ...BUNDLE_3D_BASE,
-      './shared/engine/spatial-models.js',
-      './shared/engine/spatial-materials.js',
-      './shared/engine/scene-spatial.js',
       './shared/engine/deep-details.js',
-      './shared/stage-finish.js',
-      './shared/spine-stage-pool.js',
       './shared/narration/manifests/deep.js'
     ]
   };
@@ -751,7 +757,8 @@ html.rm .stage-focus { transition-duration: 0s; }
     if (!nar[key]) return false;
     if (key === 'quick') return Boolean(getD());
     if (key === 'story') return Boolean(getD() && getCM());
-    if (key === 'deep') return Boolean(getCM() && window.SpineStagePool && window.DeepDetails);
+    // Deep's written content is ready on its own; its 3D code only has to have arrived or have failed for good.
+    if (key === 'deep') return Boolean(getCM() && window.DeepDetails && (has3d() || lazy3d.failed));
     return false;
   }
 
@@ -769,7 +776,11 @@ html.rm .stage-focus { transition-duration: 0s; }
     if (isBundleReady(key)) return buildPathSync(key);
     const list = ROUTE_BUNDLES[key];
     if (!list) return null;
-    await Promise.all(list.map(loadScript));
+    const content = Promise.all(list.map(loadScript));
+    // Deep's 3D code is requested alongside its content but never blocks it: ensure3d() always resolves.
+    const rendering = key === 'deep' ? ensure3d(BUNDLE_3D_DEEP) : null;
+    await content;
+    if (rendering) await rendering;
     return buildPathSync(key);
   }
 
@@ -843,31 +854,66 @@ html.rm .stage-focus { transition-duration: 0s; }
   let pool = null;
   const OFFSTAGE = document.createElement('div');
   function ensurePool() {
-    if (!pool && window.SpineStagePool) pool = window.SpineStagePool.create({ token: state.path?.token || TS.PRESETS.sat });
+    // No pool while Three.js is still coming from a CDN mirror, and none once the 3D code has failed for good.
+    if (!pool && window.SpineStagePool && !threeSrc.pending && !lazy3d.failed) pool = window.SpineStagePool.create({ token: state.path?.token || TS.PRESETS.sat });
     return pool;
   }
   const hide3d = () => { if (pool) pool.sync({ slot: OFFSTAGE }); };
 
-  // The pooled 3D stage's code. Deep's bundle includes it; Story asks for it a few stops before its first band,
-  // or at once when a reader jumps straight to one. If it fails to load, Story's bands fall back to the drawing.
-  const lazy3d = { promise: null, failed: false };
+  // The pooled 3D stage's code is optional. Deep asks for it with its content (and reads without it if it fails);
+  // Story asks a few stops before its first band, or at once when a reader jumps straight to one, and its bands fall
+  // back to the drawing if it fails. `failed` is final: nothing retries.
+  const lazy3d = { promises: new Map(), failed: false };
   const has3d = () => Boolean(window.SpineStagePool);
-  function ensure3d() {
-    if (has3d()) return Promise.resolve(true);
+
+  // Three.js comes from the bundled build; if that is missing, three-loader.js tries its SRI-pinned CDN mirrors.
+  // `local` settles once the bundled file has loaded or failed; `pending` stays true while a mirror is being tried.
+  const threeSrc = { local: null, ready: null, pending: false };
+  function loadThree() {
+    if (threeSrc.ready) return threeSrc;
+    threeSrc.local = loadScript(THREE_LOCAL).then(() => true, () => false);
+    threeSrc.ready = threeSrc.local.then((bundled) => {
+      if (bundled) return true;
+      threeSrc.pending = true;
+      return loadScript('./shared/three-loader.js')
+        .then(() => window.ensureJourneyThree(THREE_REVISION))
+        .then(() => true, () => false);
+    }).then((ok) => {
+      threeSrc.pending = false;
+      if (ok) on3dReady(); else fail3d();
+      return ok;
+    });
+    return threeSrc;
+  }
+
+  // The 3D stage is usable once its code is in and Three.js has arrived.
+  function on3dReady() {
+    if (lazy3d.failed || threeSrc.pending || !has3d()) return;
+    stageEl.classList.remove('is-loading-3d');
+    if (fig.three && state.path) { ensurePool(); kickFrame(); }
+  }
+
+  function fail3d() {
+    if (lazy3d.failed) return;
+    lazy3d.failed = true;
+    threeSrc.pending = false;
+    if (fig.stop) applyFigure(fig.stop);
+  }
+
+  // Never rejects. Resolves true when the code (not necessarily Three.js: see `pending`) is in, false once it has failed.
+  function ensure3d(list = BUNDLE_3D_STAGE) {
     if (lazy3d.failed) return Promise.resolve(false);
-    if (!lazy3d.promise) {
-      lazy3d.promise = Promise.all(BUNDLE_3D_STAGE.map(loadScript)).then(() => {
-        stageEl.classList.remove('is-loading-3d');
-        if (fig.three && state.path) { ensurePool(); kickFrame(); }
-        return true;
+    if (!lazy3d.promises.has(list)) {
+      const t = loadThree(); // first, so the bundled build leads the load order
+      lazy3d.promises.set(list, Promise.all([t.local, ...list.map(loadScript)]).then(() => {
+        on3dReady();
+        return !lazy3d.failed;
       }, () => {
-        lazy3d.failed = true;
-        lazy3d.promise = null;
-        if (fig.stop && fig.stop.vis.band) applyFigure(fig.stop);
+        fail3d();
         return false;
-      });
+      }));
     }
-    return lazy3d.promise;
+    return lazy3d.promises.get(list);
   }
   function prefetch3d(i) {
     const first = state.path && state.path.first3d;
@@ -916,7 +962,10 @@ html.rm .stage-focus { transition-duration: 0s; }
     stageEl.classList.toggle('only-3d', v.mode === '3d');
     stageEl.classList.toggle('has-band', !!band);
     stageEl.classList.toggle('band-side', !!band && v.ch === 3);
-    stageEl.classList.toggle('is-loading-3d', !!band && !has3d());
+    // Story bands wait on the code; Deep (and any band) also waits while Three.js comes from a CDN mirror.
+    const wants3d = v.mode === '3d' || Boolean(band);
+    stageEl.classList.toggle('is-loading-3d', wants3d && !lazy3d.failed && (!has3d() || threeSrc.pending));
+    stageEl.classList.toggle('no-3d', v.mode === '3d' && lazy3d.failed);
     if (band && !has3d()) ensure3d();
 
     const name = v.mode === '2d' ? (v.gate ? 'gate' : 'ch' + (v.ch + 1)) : null;
@@ -1678,6 +1727,9 @@ html.rm .stage-focus { transition-duration: 0s; }
     if (stepMatch) return { route: 'story', step: Number(stepMatch[1]) };
     const stageMatch = /^s-(\d{1,2})$/i.exec(h);
     if (stageMatch) return { route: 'deep', stage: Number(stageMatch[1]) - 1 };
+    // Legacy Beamline links (?beat=5e) name a Deep clip; the redirect stub forwards them as #beat-5e.
+    const beatMatch = /^beat-([a-z0-9-]{1,24})$/i.exec(h);
+    if (beatMatch) return { route: 'deep', beat: beatMatch[1].toLowerCase() };
     return { route: '' };
   }
 
@@ -1698,6 +1750,12 @@ html.rm .stage-focus { transition-duration: 0s; }
     if (resolved.stage != null) {
       const idx = path.stops.findIndex(s => s.pos === resolved.stage);
       return idx >= 0 ? idx : 0;
+    }
+    if (resolved.beat != null) {
+      // A clip id is its Beamline beat ('5e'); 6b-tool and the like share a beat with an earlier clip, so ids win.
+      const idx = path.stops.findIndex(s => s.id === resolved.beat);
+      const shared = idx >= 0 ? idx : path.stops.findIndex(s => s.vis && s.vis.beat === resolved.beat);
+      if (shared >= 0) return shared; // an unknown beat falls through to the start
     }
     if (Number.isInteger(initialAt)) {
       const at = clamp(initialAt, 0, path.stops.length - 1);
@@ -1781,7 +1839,13 @@ html.rm .stage-focus { transition-duration: 0s; }
     history.pushState(null, '', '#' + a.dataset.path);
     show(a.dataset.path);
   });
-  addEventListener('hashchange', () => show(location.hash));
+  // "Skip to content" is an in-page anchor, not a route: move focus to <main> and leave the hash, and so the path, alone.
+  document.querySelector('.skip-link')?.addEventListener('click', e => {
+    e.preventDefault();
+    $('mainContent').focus({ preventScroll: true });
+  });
+  // A hash that only names the content region (typed in, or from a browser that skipped the click handler) is no route.
+  addEventListener('hashchange', () => { if (location.hash !== '#mainContent') show(location.hash); });
 
   window.__oneToken = Object.freeze({
     get route() { return state.path ? state.path.key : (!$('appendix').hidden ? 'appendix' : 'entry'); },

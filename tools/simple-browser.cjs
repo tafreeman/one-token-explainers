@@ -398,10 +398,138 @@ async function verifySimpleWarp(browser, base, budgetMs = 160, trials = 5) {
   }
 }
 
+// "Skip to content" is an in-page anchor: from the middle of a path it keeps the path, the stop and the hash.
+async function verifySkipLinkKeepsPath(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    const errors = await attachErrorGate(page);
+    await blockGoogleFonts(page);
+    await page.goto(base + '?rm=1#quick', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready && window.__oneToken.route === 'quick');
+    await page.evaluate(() => { window.__oneToken.go(7); window.__oneToken.setMuted(true); window.__oneToken.setPaused(true); });
+    await page.locator('.skip-link').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300); // a hashchange, if one were fired, arrives within a frame or two
+    const after = await page.evaluate(() => ({ route: window.__oneToken.route, stop: window.__oneToken.stopIndex, hash: location.hash, focus: document.activeElement && document.activeElement.id }));
+    assert.deepEqual(after, { route: 'quick', stop: 7, hash: '#quick', focus: 'mainContent' }, 'skip link stays on Quick stop 7 and moves focus to <main>');
+    assert.deepEqual(errors, [], `skip link console errors: ${errors.join('; ')}`);
+    console.log('Skip link keeps the active path and stop, and focuses <main>');
+  } finally {
+    await page.close();
+  }
+}
+
+// Each legacy URL shape lands on the stop it names, with the preferences it carried (rm) and no console errors.
+const LEGACY_LANDINGS = [
+  ['journey-tour/index.html?rm=1#stop-17', { search: '?rm=1', hash: '#step-17', route: 'story', clip: '17-router', rm: true }],
+  ['journey-tour/#stop-14', { hash: '#step-14', route: 'story', clip: '14-attention' }],
+  ['journey-tour/#stop-999', { hash: '#story', route: 'story', stop: 0 }],
+  ['journey-story/?rm=1#ch4', { search: '?rm=1', hash: '#ch4', route: 'story', clip: '13-embed', rm: true }],
+  ['end-to-end-beamline/index.html?beat=5e&rm=1', { search: '?rm=1', hash: '#beat-5e', route: 'deep', clip: '5e', rm: true }],
+  ['end-to-end-beamline/?from=reader&pos=7.3', { search: '?from=reader&pos=7.3', hash: '#step-7.3', route: 'deep', clip: '5e' }],
+  ['end-to-end-beamline/?beat=nope', { hash: '#beat-nope', route: 'deep', stop: 0 }],
+  ['end-to-end-swiss/index.html#s-7', { hash: '#s-7', route: 'deep', stage: 7 }],
+  ['end-to-end-swiss/?rm=1#s-99', { search: '?rm=1', hash: '#deep', route: 'deep', stop: 0, rm: true }],
+  ['one-token-end-to-end/#step-4.2', { hash: '#step-4.2', route: 'deep', clip: '3b' }],
+  ['one-token-end-to-end/#step-7.3', { hash: '#step-7.3', route: 'deep', clip: '5e' }],
+  ['one-token/#step-4.2', { hash: '#step-4.2', route: 'deep', clip: '3b' }],
+];
+
+async function verifyLegacyLandings(browser, base) {
+  for (const [url, want] of LEGACY_LANDINGS) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    try {
+      const errors = await attachErrorGate(page);
+      await blockGoogleFonts(page);
+      await page.goto(base + url, { waitUntil: 'load' });
+      await page.waitForURL(/\/index\.html/, { timeout: 30000 });
+      await page.waitForFunction((route) => window.__ready && window.__oneToken.route === route, want.route, { timeout: 60000 });
+      const got = await page.evaluate(() => {
+        const o = window.__oneToken, clips = window.OneTokenNarration[o.route].clips, clip = clips[o.stopIndex];
+        return { path: location.pathname, search: location.search, hash: location.hash, route: o.route, stop: o.stopIndex, clip: clip.id, stage: clip.stage, rm: document.documentElement.classList.contains('rm') };
+      });
+      const label = `${url} -> ${got.path}${got.search}${got.hash} (${got.route} ${got.clip})`;
+      assert.equal(got.path, '/index.html', label);
+      assert.equal(got.search, want.search || '', label);
+      assert.equal(got.hash, want.hash, label);
+      if (want.clip) assert.equal(got.clip, want.clip, label);
+      if (want.stop != null) assert.equal(got.stop, want.stop, label);
+      if (want.stage != null) assert.equal(got.stage, want.stage, label);
+      assert.equal(got.rm, Boolean(want.rm), `${label}: reduced-motion preference`);
+      assert.deepEqual(errors, [], `${label} console errors: ${errors.join('; ')}`);
+    } finally {
+      await page.close();
+    }
+  }
+  // Concept links leave for the labs, whatever else the legacy URL carried.
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  try {
+    await blockGoogleFonts(page);
+    await page.goto(base + 'end-to-end-swiss/?g=120#concept=moe', { waitUntil: 'load' });
+    await page.waitForURL(/\/labs\/index\.html#concept=moe$/, { timeout: 30000 });
+  } finally {
+    await page.close();
+  }
+  console.log(`Legacy URLs land on their stop with preferences kept (${LEGACY_LANDINGS.length} shapes + concept link)`);
+}
+
+// Deep's written content never depends on 3D: with the bundled Three.js gone it asks the loader's CDN mirrors
+// (and shows 3D if one answers), and with no Three.js at all it still opens, readable, with a no-3d note.
+async function verifyDeepWithoutBundledThree(browser, base) {
+  const CDN = /^https:\/\/(cdnjs\.cloudflare\.com|unpkg\.com|cdn\.jsdelivr\.net)\//;
+  const bundled = require('node:fs').readFileSync(path.join(ROOT, 'shared/vendor/three-r160.min.js'));
+  const open = async (cdn) => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+    await blockGoogleFonts(page);
+    await page.route('**/shared/vendor/three-r160.min.js', (r) => r.fulfill({ status: 404, body: 'missing' }));
+    await page.route(CDN, (r) => (cdn ? r.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: bundled }) : r.abort()));
+    await page.goto(base + '?rm=1#deep', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready && window.__oneToken.route === 'deep', null, { timeout: 60000 });
+    return { page, errors };
+  };
+  const readable = async (page, where) => {
+    assert.equal(await page.locator('#loadError').isHidden(), true, `${where}: no load error`);
+    const stops = await page.evaluate(() => window.__oneToken.stopCount);
+    assert.equal(await page.locator('#text > section.stop').count(), stops, `${where}: every written stop is mounted`);
+    assert.ok(await page.locator('#text details.deep-more').count() > 0, `${where}: expandable math and specs are present`);
+    await page.evaluate(() => window.__oneToken.go(10));
+    assert.equal(await page.evaluate(() => window.__oneToken.stopIndex), 10, `${where}: stops are navigable`);
+  };
+
+  const none = await open(false);
+  try {
+    await none.page.waitForFunction(() => document.getElementById('stage').classList.contains('no-3d'), null, { timeout: 30000 });
+    await readable(none.page, 'Deep with no Three.js');
+    const note = await none.page.evaluate(() => getComputedStyle(document.querySelector('.stage-3d'), '::after').content);
+    assert.match(note, /could not load/, `no-3d note is shown: ${note}`);
+    assert.equal(await none.page.evaluate(() => window.__oneToken.stageStats), null, 'no 3D pool without Three.js');
+    assert.deepEqual(none.errors, [], `no-Three page errors: ${none.errors.join('; ')}`);
+  } finally {
+    await none.page.close();
+  }
+
+  const mirror = await open(true);
+  try {
+    await mirror.page.waitForFunction(() => window.__oneToken.stageStats && !document.getElementById('stage').classList.contains('is-loading-3d'), null, { timeout: 60000 });
+    assert.equal(await mirror.page.evaluate(() => window.THREE && window.THREE.REVISION), '160', 'Three.js r160 arrived from the mirror');
+    assert.equal(await mirror.page.locator('#stage').evaluate((n) => n.classList.contains('no-3d')), false);
+    await readable(mirror.page, 'Deep with Three.js from a mirror');
+    assert.deepEqual(mirror.errors, [], `mirror page errors: ${mirror.errors.join('; ')}`);
+  } finally {
+    await mirror.page.close();
+  }
+  console.log('Deep opens without the bundled Three.js: text-only with no mirror, 3D when a CDN mirror answers');
+}
+
 module.exports = {
   verifyLayoutAndAxe,
   verifyPathsAndInteractions,
   verifyStageBarAndPlayControl,
+  verifySkipLinkKeepsPath,
+  verifyLegacyLandings,
+  verifyDeepWithoutBundledThree,
   verifyOfflineFileMode,
   verifySimpleWarp,
 };

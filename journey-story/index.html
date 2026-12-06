@@ -12,11 +12,15 @@
 (() => {
   const qs = new URLSearchParams(location.search);
   const hash = location.hash || '';
-  
-  if (qs.get('tour') === 'key') { location.replace('../index.html#quick'); return; }
+  const LEGACY_STORY_STEPS = 30;
+
+  if (qs.get('tour') === 'key') { location.replace('../index.html' + location.search + '#quick'); return; }
   if (qs.has('lab')) { location.replace('../labs/index.html?lab=' + encodeURIComponent(qs.get('lab'))); return; }
   if (hash.startsWith('#concept=')) { location.replace('../labs/index.html' + hash); return; }
-  location.replace('../index.html' + location.search + (hash || '#story'));
+  // Keep the query (rm, token) and any position the entry reads (#chN, #step-N); anything else starts Story.
+  const step = /^#step-(\d{1,3})$/i.exec(hash);
+  const known = /^#ch[1-6]$/i.test(hash) || (step && Number(step[1]) >= 1 && Number(step[1]) <= LEGACY_STORY_STEPS);
+  location.replace('../index.html' + location.search + (known ? hash : '#story'));
 })();
 </script>
 </body>

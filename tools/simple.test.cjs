@@ -142,3 +142,73 @@ test('the Reader stub keeps #s-N and #step-S.T so legacy Reader links reach thei
   assert.equal(run('', '#whatever'), '../index.html#deep');
   assert.equal(run('', ''), '../index.html#deep');
 });
+
+// Where a legacy URL lands: the final redirect target after the stub's inline script runs (null if it never redirects).
+function stubTarget(rel, search, hash) {
+  const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const src = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  let replaced = null;
+  vm.runInNewContext(src, { URLSearchParams, location: { search, hash, replace: (u) => { replaced = u; } } });
+  return replaced;
+}
+
+test('the Tour stub opens #stop-N at the matching Story stop and keeps rm/token', () => {
+  const run = (search, hash) => stubTarget('journey-tour/index.html', search, hash);
+  assert.equal(run('?rm=1', '#stop-17'), '../index.html?rm=1#step-17');
+  assert.equal(run('', '#stop-14'), '../index.html#step-14');
+  assert.equal(run('?token=paris', '#stop-1'), '../index.html?token=paris#step-1');
+  assert.equal(run('', '#stop-30'), '../index.html#step-30');
+  // Out-of-range or unknown positions start Story instead of clamping to an end or throwing.
+  for (const hash of ['#stop-0', '#stop-31', '#stop-999', '#stop-', '#stop-x', '#whatever', '']) {
+    assert.equal(run('?rm=1', hash), '../index.html?rm=1#story', `Tour ${hash || '(none)'} starts Story`);
+  }
+  assert.equal(run('?mode=flythrough', ''), '../shared/obs-core.html?mode=flythrough');
+  assert.equal(run('?lab=moe', '#stop-17'), '../labs/index.html?lab=moe');
+  assert.equal(run('', '#concept=moe-router'), '../labs/index.html#concept=moe-router');
+});
+
+test('the Story stub keeps #chN and #step-N with the query, and starts Story for anything else', () => {
+  const run = (search, hash) => stubTarget('journey-story/index.html', search, hash);
+  assert.equal(run('?rm=1', '#ch4'), '../index.html?rm=1#ch4');
+  assert.equal(run('', '#step-13'), '../index.html#step-13');
+  assert.equal(run('?rm=1', '#step-999'), '../index.html?rm=1#story');
+  assert.equal(run('', '#step-0'), '../index.html#story');
+  assert.equal(run('', '#bogus'), '../index.html#story');
+  assert.equal(run('', ''), '../index.html#story');
+  assert.equal(run('?tour=key&rm=1', ''), '../index.html?tour=key&rm=1#quick');
+});
+
+test('the Beamline stub opens ?beat= and ?pos= in Deep and keeps the rest of the query', () => {
+  const run = (search, hash = '') => stubTarget('end-to-end-beamline/index.html', search, hash);
+  assert.equal(run('?beat=5e'), '../index.html#beat-5e');
+  assert.equal(run('?beat=5E&rm=1'), '../index.html?rm=1#beat-5e');
+  assert.equal(run('?from=reader&pos=7.3&fromLabel=Step+7.3&beat=5e'), '../index.html?from=reader&pos=7.3&fromLabel=Step+7.3#beat-5e');
+  // Reader links without a beat carry only the written step.
+  assert.equal(run('?from=reader&pos=7.3'), '../index.html?from=reader&pos=7.3#step-7.3');
+  // Unusable positions start Deep.
+  for (const search of ['?beat=%3Cscript%3E', '?beat=', '?pos=abc', '?pos=7.3.1', '?beat=' + 'a'.repeat(30), '']) {
+    assert.match(run(search), /#deep$/, `Beamline ${search || '(none)'} starts Deep`);
+  }
+  assert.equal(run('?lab=moe'), '../labs/index.html?lab=moe');
+  assert.equal(run('', '#concept=moe-router'), '../labs/index.html#concept=moe-router');
+});
+
+test('the Swiss and one-token-end-to-end stubs open #s-N and #step-S.N in Deep, with the query', () => {
+  for (const rel of ['end-to-end-swiss/index.html', 'one-token-end-to-end/index.html']) {
+    const run = (search, hash) => stubTarget(rel, search, hash);
+    assert.equal(run('', '#s-7'), '../index.html#s-7', rel);
+    assert.equal(run('?rm=1&token=paris', '#s-12'), '../index.html?rm=1&token=paris#s-12', rel);
+    assert.equal(run('', '#step-4.2'), '../index.html#step-4.2', rel);
+    assert.equal(run('', '#step-7.3'), '../index.html#step-7.3', rel);
+    // Unknown or out-of-range positions start Deep.
+    for (const hash of ['#s-0', '#s-13', '#s-99', '#step-0.1', '#step-13.1', '#step-99.9', '#step-7', '#whatever', '']) {
+      assert.equal(run('?rm=1', hash), '../index.html?rm=1#deep', `${rel} ${hash || '(none)'} starts Deep`);
+    }
+    assert.equal(run('?g=120', '#concept=moe'), '../labs/index.html#concept=moe', rel);
+  }
+});
+
+test('the Reader stub still forwards #s-N and #step-S.T with its query (regression for the shared Deep mapping)', () => {
+  assert.equal(stubTarget('one-token/index.html', '?rm=1', '#step-4.2'), '../index.html?rm=1#step-4.2');
+  assert.equal(stubTarget('one-tokens-journey/index.html', '?rm=1', '#story'), '../index.html?rm=1#story');
+});

@@ -2061,7 +2061,8 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
         querySelectorAll: () => [],
         querySelector: () => null,
         closest: () => null,
-        focus() {},
+        focus(opts) { node.lastFocus = opts || {}; },
+        dispatch(type, ev) { for (const fn of listeners.get(type) || []) fn(ev); },
         scrollIntoView() {},
         getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 400, bottom: 400, right: 640 }),
         get offsetWidth() { return 640; },
@@ -2077,6 +2078,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     const docEl = makeNode('html');
     const loadErrorEl = makeNode('p', 'loadError');
     loadErrorEl.hidden = true;
+    const skipLink = makeNode('a');
     const doc = {
       hidden: false,
       head,
@@ -2085,7 +2087,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
       createElement: (tag) => makeNode(tag),
       createElementNS: (_ns, tag) => makeNode(tag),
       createTextNode: (t) => ({ textContent: String(t) }),
-      querySelector: () => makeNode('span'),
+      querySelector: (sel) => (sel === '.skip-link' ? skipLink : makeNode('span')),
       querySelectorAll: () => [],
       addEventListener() {},
     };
@@ -2134,7 +2136,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
         bridges: Object.fromEntries(Object.keys(jdWin.JourneyDrawings.bridges).map((k) => [k, stubDraw])),
       };
     };
-    return { win, location, nodesById, pendingScripts, fireHash, stubJourneyDrawings };
+    return { win, location, nodesById, pendingScripts, fireHash, stubJourneyDrawings, skipLink };
   }
 
   test('real index.html controller resists out-of-order async bundle loads and resolves all deep-link hashes cleanly', async () => {
@@ -2264,14 +2266,127 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     assert.ok(bStage.classList.contains('is-loading-3d'), 'loading state while the jump fetches 3D');
     const failBatch = b.pendingScripts.splice(0);
     assert.ok(short(failBatch).includes('vendor/three-r160.min.js'), 'a jump fetches the 3D code at once');
+    // The bundled Three.js is missing: three-loader.js is asked for its CDN mirrors, and when none answers the band falls back.
+    let mirrorTries = 0;
+    b.win.ensureJourneyThree = (rev) => { mirrorTries++; assert.equal(rev, '160'); return Promise.reject(new Error('offline')); };
     failBatch[0].onerror();
+    failBatch.slice(1).forEach((sc) => sc.onload());
     await tick();
+    assert.equal(mirrorTries, 1, 'the loader was asked for Three.js r160 once');
     assert.equal(bStage.classList.contains('has-band'), false, 'a failed 3D load falls back to the 2D drawing');
     assert.equal(bStage.classList.contains('is-loading-3d'), false);
     assert.equal(b.nodesById.get('mobFlip').hidden, true, 'no 3D flip without 3D');
     assert.equal(b.win.__oneToken.route, 'story', 'the path stays open');
     b.win.__oneToken.go(first + 1);
     assert.equal(b.pendingScripts.length, 0, 'no retry storm after a failed load');
+  });
+
+  test('Deep opens its written content without 3D: a missing bundled Three.js tries the CDN mirrors, and a total failure leaves text only', async () => {
+    const tick = () => new Promise((r) => setImmediate(r));
+    const short = (batch) => batch.map((sc) => sc.src.replace(/^\.\/shared\//, ''));
+    const CM = require('../shared/concept-map.js');
+    const DD = require('../shared/engine/deep-details.js');
+    const openDeep = (env) => {
+      env.pools = [];
+      env.fireHash('#deep');
+      const batch = env.pendingScripts.splice(0);
+      const names = short(batch);
+      assert.equal(names[0], 'concept-map.js', 'written content leads the load order');
+      assert.ok(names.includes('narration/manifests/deep.js') && names.includes('engine/deep-details.js'), 'Deep requests its content');
+      assert.ok(names.includes('vendor/three-r160.min.js') && names.includes('three-loader.js') && names.includes('spine-stage-pool.js'), 'and its rendering code');
+      env.win.ConceptMap = CM;
+      env.win.DeepDetails = DD;
+      env.win.OneTokenNarration.deep = MANIFESTS.deep;
+      env.win.SpineStagePool = { create: () => { const pool = { sync() {}, setToken() {}, stats: () => ({ calls: 0 }) }; env.pools.push(pool); return pool; } };
+      return batch;
+    };
+    const settle = (batch, failing) => batch.forEach((sc) => (sc.src.includes(failing) ? sc.onerror() : sc.onload()));
+
+    // 1. The bundled Three.js 404s and a CDN mirror delivers: Deep mounts at once, and the pool waits for Three.js.
+    const a = bootRouteVm();
+    const aBatch = openDeep(a);
+    const aStage = a.nodesById.get('stage');
+    let release;
+    a.win.ensureJourneyThree = () => new Promise((resolve) => { release = () => { a.win.THREE = { REVISION: '160' }; resolve(a.win.THREE); }; });
+    settle(aBatch, 'three-r160');
+    await tick();
+    assert.equal(a.win.__oneToken.route, 'deep', 'Deep mounted without waiting for the CDN');
+    assert.equal(a.nodesById.get('loadError').hidden, true, 'no fatal error screen');
+    assert.equal(a.pendingScripts.length, 0, 'no further requests: the loader is already in the batch');
+    assert.ok(aStage.classList.contains('is-loading-3d') && !aStage.classList.contains('no-3d'), 'the stage says 3D is loading');
+    assert.equal(a.pools.length, 0, 'no pool until Three.js has arrived');
+    release();
+    await tick();
+    assert.equal(aStage.classList.contains('is-loading-3d'), false, 'loading clears once the mirror delivers');
+    assert.equal(a.pools.length, 1, 'the pool is created after Three.js arrives');
+
+    // 2. Three.js is unavailable everywhere: Deep still opens, shows the no-3d note, and never builds a pool.
+    const b = bootRouteVm();
+    const bBatch = openDeep(b);
+    b.win.ensureJourneyThree = () => Promise.reject(new Error('Three.js r160 is unavailable.'));
+    settle(bBatch, 'three-r160');
+    await tick();
+    await tick();
+    const bStage = b.nodesById.get('stage');
+    assert.equal(b.win.__oneToken.route, 'deep');
+    assert.equal(b.win.__oneToken.stopCount, MANIFESTS.deep.clips.length, 'every written stop is mounted');
+    assert.equal(b.nodesById.get('loadError').hidden, true);
+    assert.ok(bStage.classList.contains('no-3d') && !bStage.classList.contains('is-loading-3d'), 'the stage shows the no-3d note');
+    assert.equal(b.pools.length, 0, 'no pool without Three.js');
+    b.win.__oneToken.go(5);
+    assert.equal(b.win.__oneToken.stopIndex, 5, 'the path stays navigable');
+    assert.equal(b.pendingScripts.length, 0, 'no retry storm');
+
+    // 3. Any missing rendering script degrades the same way; a missing content script is still fatal.
+    const c = bootRouteVm();
+    settle(openDeep(c), 'scene-diagram');
+    await tick();
+    assert.equal(c.win.__oneToken.route, 'deep');
+    assert.ok(c.nodesById.get('stage').classList.contains('no-3d'));
+    const d = bootRouteVm();
+    settle(openDeep(d), 'deep-details');
+    await tick();
+    assert.equal(d.win.__oneToken.route, 'entry', 'a missing content script keeps the entry');
+    assert.equal(d.nodesById.get('loadError').hidden, false, 'and shows the load error');
+  });
+
+  test('legacy position routes: #beat-ID opens the Deep clip, unknown beats start Deep, and the skip link leaves the path alone', async () => {
+    const tick = () => new Promise((r) => setImmediate(r));
+    const env = bootRouteVm();
+    env.stubJourneyDrawings();
+    env.win.ConceptMap = require('../shared/concept-map.js');
+    env.win.DeepDetails = require('../shared/engine/deep-details.js');
+    env.win.SpineStagePool = { create: () => ({ sync() {}, setToken() {}, stats: () => ({ calls: 0 }) }) };
+    env.win.OneTokenNarration.deep = MANIFESTS.deep;
+    env.win.OneTokenNarration.quick = MANIFESTS.quick;
+    const openClip = async (hash) => {
+      env.fireHash(hash);
+      await tick();
+      assert.equal(env.win.__oneToken.route, 'deep', hash);
+      return MANIFESTS.deep.clips[env.win.__oneToken.stopIndex];
+    };
+    assert.equal((await openClip('#beat-5e')).id, '5e');
+    assert.equal((await openClip('#beat-1a')).id, '1a');
+    assert.equal((await openClip('#beat-ledger')).id, 'ledger');
+    assert.equal((await openClip('#beat-nope')).id, 'hero', 'an unknown beat opens at the start');
+    assert.equal((await openClip('#s-7')).stage, 7);
+    assert.equal((await openClip('#step-4.2')).id, '3b');
+
+    // The skip link is an in-page anchor: it moves focus to <main> and never changes the route or the hash.
+    env.fireHash('#quick');
+    await tick();
+    env.win.__oneToken.go(7);
+    const hashBefore = env.location.hash;
+    let prevented = false;
+    env.skipLink.dispatch('click', { preventDefault() { prevented = true; } });
+    assert.equal(prevented, true, 'the browser does not follow #mainContent');
+    assert.equal(env.nodesById.get('mainContent').lastFocus?.preventScroll, true, 'focus moves to <main> without scrolling');
+    assert.equal(env.location.hash, hashBefore);
+    // A #mainContent hash from elsewhere (typed in, another browser) is no route either.
+    env.fireHash('#mainContent');
+    await tick();
+    assert.equal(env.win.__oneToken.route, 'quick', 'the path stays open');
+    assert.equal(env.win.__oneToken.stopIndex, 7, 'and keeps its place');
   });
 
   test('display copy invariant: manifests/index.js matches all 4 tracks and zero phonetic TTS strings leak to screen', () => {

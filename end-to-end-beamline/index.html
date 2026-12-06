@@ -12,9 +12,17 @@
 (() => {
   const qs = new URLSearchParams(location.search);
   const hash = location.hash || '';
-  
+
   if (qs.has('lab')) { location.replace('../labs/index.html?lab=' + encodeURIComponent(qs.get('lab'))); return; }
-  location.replace('../index.html#deep');
+  if (hash.startsWith('#concept=')) { location.replace('../labs/index.html' + hash); return; }
+  // ?beat=5e names a Beamline beat, which is a Deep clip id; ?pos=7.3 (from a Reader link) names a written step.
+  // Open Deep there. The rest of the query (rm, token) travels along; anything else starts Deep.
+  const beat = (qs.get('beat') || '').toLowerCase();
+  const pos = qs.get('pos') || '';
+  qs.delete('beat');
+  const rest = qs.toString();
+  const at = /^[a-z0-9-]{1,24}$/.test(beat) ? '#beat-' + beat : /^\d{1,2}\.\d{1,2}$/.test(pos) ? '#step-' + pos : '#deep';
+  location.replace('../index.html' + (rest ? '?' + rest : '') + at);
 })();
 </script>
 </body>
