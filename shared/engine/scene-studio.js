@@ -126,7 +126,7 @@
     let future = words.slice(f + 1);
     if (!future.length) future = [String(t.nextWord || '…').trim() || '…'];
     return {
-      word: t.word, spaced: t.spaced, id: t.id, f, words: words.slice(0, f + 1), future,
+      word: t.word, spaced: t.spaced, id: t.id, idKnown: t.idKnown !== false, f, words: words.slice(0, f + 1), future,
       next: t.nextWord || '', key: [t.word, t.id, f].join('|')
     };
   }
@@ -526,7 +526,7 @@ void main(){
       let yRow = TY;
       z.layout = (t) => {
         yRow = clamp(TY + TH / 2 - (t.id / spec.vocab) * TH - 0.06, TY - TH / 2 + 0.06, TY + TH / 2 - 0.06);
-        setText(lblChip, `“${t.spaced}” · ID ${t.id}`);
+        setText(lblChip, t.idKnown ? `“${t.spaced}” · ID ${t.id}` : `“${t.spaced}”`);
         setPaths(z, [{ pts: curve(V3(-3.55, TY, 0.1), V3(-3.3, (TY + yRow) / 2, 0.2), V3(TX - TW / 2, yRow, 0.1)), kind: 1, w: 1 }]);
         mark.position.set(TX, yRow, 0);
         z.tok.set(-4.35, TY, 0.1);

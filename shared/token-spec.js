@@ -76,6 +76,8 @@
       word: rawWord,
       spaced,
       id: id != null ? id : base.id,
+      // A word the tokenizer never saw borrows a stand-in ID so layouts stay stable; labels must not present it as real.
+      idKnown: spec?.idKnown != null ? Boolean(spec.idKnown) : id != null || Object.hasOwn(PRESETS, key),
       sentence
     });
   }
@@ -93,12 +95,13 @@
       `“${w}”`,
       `\\b${w}\\b`
     ];
-    const swapId = src.id != null && dst.id != null && String(src.id) !== String(dst.id);
+    const dstId = dst.idKnown === false ? null : dst.id;
+    const swapId = src.id != null && (dstId == null || String(src.id) !== String(dstId));
     if (swapId) parts.push(`\\b${esc(String(src.id))}\\b`);
     const re = new RegExp(parts.join('|'), 'g');
     return String(raw).replace(re, (m) => {
       if (m.startsWith('“')) return /^“\s+/.test(m) ? `“${dst.spaced}”` : `“${dst.word}”`;
-      if (swapId && m === String(src.id)) return String(dst.id);
+      if (swapId && m === String(src.id)) return dstId == null ? '—' : String(dstId);
       return dst.word;
     });
   }
