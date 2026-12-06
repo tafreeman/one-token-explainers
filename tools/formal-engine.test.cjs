@@ -1034,6 +1034,18 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     assert.equal(vmEnv.api.stopIndex, 1, 'silent reading advances to the next stop');
   });
 
+  test('pausing a narrated Spatial stop keeps its narrated choreography (no switch to the scroll lesson)', () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#deep');
+    const p1 = syncAt(vmEnv, MANIFESTS.deep.clips.findIndex((c) => c.id === 'p1'));
+    assert.equal(p1.engine, 'spatial');
+    assert.equal(p1.narrated, true, 'playing: narrated');
+    vmEnv.api.setPaused(true);
+    vmEnv.flushRaf();
+    const paused = vmEnv.poolCalls.filter((c) => c.engine).pop();
+    assert.equal(paused.narrated, true, 'paused: still narrated, so the scene holds still');
+  });
+
   test('reduced motion still redraws the figure as silent (no-audio) playback advances', async () => {
     const vmEnv = bootIndexHtmlVm({ search: '?rm=1' });
     vmEnv.setPlayMode('rejectError');

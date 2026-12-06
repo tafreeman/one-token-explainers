@@ -1066,7 +1066,9 @@ html.rm .stage-focus { transition-duration: 0s; }
           skin: POOL_SKIN[fig.three.skin] || fig.three.skin,
           stepId: fig.three.stepId,
           localT: t,
-          narrated: !state.paused,
+          // Every path stop is narration-driven; pausing freezes that scene. narrated:false would switch Spatial
+          // to its scroll-lesson flow and move the token while paused.
+          narrated: true,
           token: state.path.token
         };
         if (fig.three.engine === 'spatial') st.spatialBeat = fig.three.beat;
