@@ -118,6 +118,35 @@ test('syncClipToManifests updates unified script JSON, UMD manifest JS, and narr
   }
 });
 
+test('syncClipToManifests keeps display captions (d) for unchanged spoken lines and drops them for changed ones', async () => {
+  const { syncClipToManifests } = await import('../lib/narration-sync.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-sync-d-'));
+  try {
+    for (const rel of ['tools/narration-lock.json', 'shared/narration/scripts/deep.json']) {
+      const dst = path.join(tmp, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, rel), dst);
+    }
+    const fakeMp3 = path.join(tmp, 'sample.mp3');
+    fs.writeFileSync(fakeMp3, Buffer.from('ID3-display-test'));
+    const script = JSON.parse(fs.readFileSync(path.join(ROOT, 'shared/narration/scripts/deep.json'), 'utf8'));
+    const clip = script.clips.find((c) => (c.cues || []).filter((q) => q.d).length >= 1 && c.cues.length >= 2);
+    assert.ok(clip, 'a Deep clip with a display caption exists');
+    const withD = clip.cues.findIndex((q) => q.d);
+    const spoken = clip.cues.map((q) => q.s);
+    let res = syncClipToManifests({ rootDir: tmp, clipSpec: { track: 'deep', id: clip.id, cues: spoken }, duration: clip.dur + 1, mp3Path: fakeMp3 });
+    assert.equal(res.cues[withD].d, clip.cues[withD].d, 'unchanged spoken line keeps its display caption');
+    const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'shared/narration/scripts/deep.json'), 'utf8')).clips.find((c) => c.id === clip.id);
+    assert.equal(saved.cues[withD].d, clip.cues[withD].d, 'the script keeps it too');
+    assert.ok(fs.readFileSync(path.join(tmp, 'shared/narration/manifests/deep.js'), 'utf8').includes(JSON.stringify(clip.cues[withD].d).slice(1, -1)), 'and the manifest');
+    const edited = spoken.map((s, k) => (k === withD ? s + ' Edited.' : s));
+    res = syncClipToManifests({ rootDir: tmp, clipSpec: { track: 'deep', id: clip.id, cues: edited }, duration: clip.dur, mp3Path: fakeMp3 });
+    assert.equal(res.cues[withD].d, undefined, 'a changed spoken line drops the stale caption');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('.env.example declares server-side TTS keys with no hardcoded secrets', () => {
   const envExample = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
   assert.match(envExample, /^GEMINI_API_KEY=\s*$/m);

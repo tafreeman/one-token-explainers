@@ -1524,6 +1524,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     if (state.paused) return;
     state.silentGen = gen;
     state.silentStart = performance.now() - offset * 1000;
+    showBegin(false); // silent reading needs no autoplay permission: drop the gate so Pause and the figure work
     kickFrame();
     const tick = () => {
       if (gen !== state.gen || state.paused) return;
@@ -1593,7 +1594,10 @@ html.rm .stage-focus { transition-duration: 0s; }
       if (gen !== state.gen || state.paused || !state.path) return;
       showBegin(false);
       kickFrame();
-    }).catch(() => {});
+    }).catch((err) => {
+      if (gen !== state.gen || state.paused || !state.path || (err && err.name === 'NotAllowedError')) return;
+      runWithoutAudio(state.path.stops[state.i], gen, 0); // the recording failed: read on silently
+    });
   }
 
   /* ---------- Scroll & Keyboard Navigation ---------- */

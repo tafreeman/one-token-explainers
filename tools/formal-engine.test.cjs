@@ -1004,6 +1004,36 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     assert.equal(vmEnv.api.stopIndex, 4, 'the silent timer reads the clip out and moves on');
   });
 
+  test('a failed recording behind the autoplay gate starts silent reading and restores Pause', async () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.setPlayMode('rejectNotAllowed');
+    vmEnv.navigate('#deep');
+    await new Promise((r) => setImmediate(r));
+    assert.equal(vmEnv.byId.get('begin').hidden, false, 'autoplay blocked: Start narration shows');
+    vmEnv.audio.emit('error'); // the MP3 then fails to load
+    assert.equal(vmEnv.byId.get('begin').hidden, true, 'silent reading drops the gate');
+    assert.equal(vmEnv.byId.get('pauseBtn').hidden, false, 'Pause is back');
+    vmEnv.flushRaf();
+    assert.equal(vmEnv.api.rafActive, true, 'the figure animates with the silent reading');
+    vmEnv.api.setPaused(true);
+    assert.equal(vmEnv.api.paused, true, 'and the reader can pause it');
+  });
+
+  test('Start narration falls back to silent reading when the recording fails', async () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.setPlayMode('rejectNotAllowed');
+    vmEnv.navigate('#deep');
+    await new Promise((r) => setImmediate(r));
+    vmEnv.setPlayMode('rejectError');
+    vmEnv.byId.get('begin').click();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(vmEnv.byId.get('begin').hidden, true);
+    const dur = MANIFESTS.deep.clips[0].dur;
+    vmEnv.advanceTime(dur * 1000 + 100);
+    vmEnv.fireAllTimers(0);
+    assert.equal(vmEnv.api.stopIndex, 1, 'silent reading advances to the next stop');
+  });
+
   test('reduced motion still redraws the figure as silent (no-audio) playback advances', async () => {
     const vmEnv = bootIndexHtmlVm({ search: '?rm=1' });
     vmEnv.setPlayMode('rejectError');
