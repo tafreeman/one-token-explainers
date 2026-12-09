@@ -659,6 +659,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   const NAV_START_MS = 600;   // a click's scroll that never starts frees the page after this long
   const NAV_IDLE_MS = 180;    // ...and one that has started is over this long after its last scroll event
   const WHEEL_NOISE_PX = 4;   // trackpad jitter below this is not the reader taking the wheel
+  const WHEEL_LINE_PX = 33;   // a line-mode wheel (Firefox) reports 3 lines for a notch, about 100 px
   const ENGINE_DIP_MS = 170;
   const CH4_MIN_ASPECT = 1.2;
 
@@ -1767,7 +1768,8 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     if (!retried && state.path && state.i === i && stopEls[i] && stopAtFocus() !== i) scrollToStop(i, true, true);
   }
   function takeOver(e) {
-    const moved = e && e.deltaY != null ? Math.abs(e.deltaY) + Math.abs(e.deltaX || 0) : Infinity;
+    const unit = !e ? 1 : e.deltaMode === 1 ? WHEEL_LINE_PX : e.deltaMode === 2 ? innerHeight : 1; // deltas arrive in lines or pages too
+    const moved = e && e.deltaY != null ? (Math.abs(e.deltaY) + Math.abs(e.deltaX || 0)) * unit : Infinity;
     if (nav && moved < WHEEL_NOISE_PX) return;
     if (nav) { clearTimeout(nav.timer); nav = null; }
     userAt = performance.now();

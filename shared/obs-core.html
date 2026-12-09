@@ -8388,7 +8388,7 @@ let gantryShell=null;
       Object.assign(api,{
         setRealm:setRealmVisible,setSkin(n){if(!currentSkinTok||n!==SKIN)applySkin(n)},setSkinMix:applySkinMix,poseFor,
         focus(ids,opts={}){ids=Array.isArray(ids)?ids:[ids];setHighlight(ids);const pose=poseFor(ids,opts);applyPose(pose,opts);return pose},
-        getPose(){return {pos:camera.position.toArray(),target:controls.target.toArray()}},setPose:applyPose,
+        getPose(){return {pos:camera.position.toArray(),target:controls.target.toArray(),moving:camFlight.active||controls.moving()}},setPose:applyPose,
         setHighlight,setLabels(on){embedLabels=!!on && on!=='off';requestRender()},
         setPlaying(on){isPaused=!on||prefersReducedMotion;kvAuto=moeAuto=!isPaused;requestRender()},
         setControls(on){controlEnabled=!!on;renderer.domElement.style.cursor=on?'grab':'default'},

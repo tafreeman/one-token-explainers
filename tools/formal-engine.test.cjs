@@ -1143,6 +1143,25 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     assert.notEqual(vmEnv.api.stopIndex, 8, 'a real wheel takes the page, so the stop follows where it settles');
   });
 
+  test('a line-mode or page-mode wheel takes the page during a click scroll, as a pixel wheel does', () => {
+    for (const ev of [{ deltaY: 3, deltaMode: 1 }, { deltaY: 1, deltaMode: 2 }]) {
+      const vmEnv = bootIndexHtmlVm();
+      vmEnv.navigate('#story');
+      vmEnv.api.go(8);
+      vmEnv.fireWindow('wheel', ev);
+      vmEnv.fireWindow('scroll');
+      vmEnv.fireAllTimers(700);
+      assert.notEqual(vmEnv.api.stopIndex, 8, `a ${ev.deltaMode === 1 ? 'line' : 'page'}-mode wheel is a real wheel, not 3 or 1 px of jitter`);
+    }
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#story');
+    vmEnv.api.go(5);
+    vmEnv.fireWindow('wheel', { deltaY: 0.1, deltaMode: 1 });
+    vmEnv.fireWindow('scroll');
+    vmEnv.fireAllTimers(700);
+    assert.equal(vmEnv.api.stopIndex, 5, 'a tenth of a line is still jitter');
+  });
+
   test('Deep 5a-5g render in the Studio engine with their mapped beats, and p5 stays Spatial', () => {
     const vmEnv = bootIndexHtmlVm();
     vmEnv.navigate('#deep');
