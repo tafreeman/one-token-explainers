@@ -301,6 +301,40 @@ test('eleven_v4 prompts carry the same delivery tags as the connector takes', as
   assert.match(profileVoiceSignature('beamline', 'elevenlabs'), /^elevenlabs\/eleven_multilingual_v2\//, 'no override keeps the old default');
 });
 
+test('a profile without an ElevenLabs voice fails before any request, and audition batches skip it', async () => {
+  const { synthesizeElevenLabsAudio, VOICE_PROFILES } = await import('../lib/gemini-tts.mjs');
+  const missing = Object.keys(VOICE_PROFILES).filter((id) => !VOICE_PROFILES[id].elevenVoiceId);
+  assert.ok(missing.length > 0, 'the documentary and american profiles have no ElevenLabs voice yet');
+  const savedFetch = global.fetch;
+  const savedKey = process.env.ELEVENLABS_API_KEY;
+  let requests = 0;
+  global.fetch = async () => { requests += 1; return { ok: true, arrayBuffer: async () => new ArrayBuffer(4) }; };
+  process.env.ELEVENLABS_API_KEY = 'test-only-not-a-key';
+  try {
+    for (const profile of missing) {
+      await assert.rejects(() => synthesizeElevenLabsAudio({ text: 'One.', profile }), /no ElevenLabs voice/);
+    }
+    await synthesizeElevenLabsAudio({ text: 'One.', profile: missing[0], voiceIdOverride: 'VOICE123' });
+  } finally {
+    global.fetch = savedFetch;
+    if (savedKey === undefined) delete process.env.ELEVENLABS_API_KEY;
+    else process.env.ELEVENLABS_API_KEY = savedKey;
+  }
+  assert.equal(requests, 1, 'only the call with a voice id reached the API');
+
+  const { spawnSync } = require('node:child_process');
+  const run = (...extra) => spawnSync(process.execPath, ['tools/generate-narration.mjs', '--audition', '--dry-run', ...extra], { cwd: ROOT, encoding: 'utf8' });
+  const eleven = run('--provider=elevenlabs');
+  for (const profile of missing) {
+    assert.match(eleven.stdout, new RegExp(`skip audition ${profile}:`), `${profile} is skipped on ElevenLabs`);
+    assert.ok(!eleven.stdout.includes(`[dry-run] audition ${profile} `), `${profile} is not attempted on ElevenLabs`);
+  }
+  const withVoice = run('--provider=elevenlabs', '--voice=VOICE123');
+  for (const profile of missing) assert.ok(withVoice.stdout.includes(`[dry-run] audition ${profile} `), `${profile} runs when a voice is given`);
+  const gemini = run();
+  for (const profile of missing) assert.ok(gemini.stdout.includes(`[dry-run] audition ${profile} `), `${profile} still runs on Gemini`);
+});
+
 test('synthesizeElevenLabsAudio sends eleven_v4 the tagged prompt and the chosen voice', async () => {
   const { synthesizeElevenLabsAudio } = await import('../lib/gemini-tts.mjs');
   const savedFetch = global.fetch;
