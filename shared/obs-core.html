@@ -7671,6 +7671,17 @@ let gantryShell=null;
       let lastY = 0;
       let lastPinchDist = 0;
 
+      // Input shaping. One notch of a normal mouse wheel (100 px, or 3 lines in Firefox) is still 2.5 steps of 0.95x.
+      const WHEEL_NOISE_PX = 0.5;       // sub-pixel trackpad jitter is not a zoom request
+      const WHEEL_LINE_PX = 33;         // deltaMode 1 (lines): 3 lines per notch is about 100 px
+      const WHEEL_STEP_CAP = 3;         // per event
+      const WHEEL_PENDING_CAP = 15;     // steps queued at once, so an inertial flick cannot run the zoom away
+      const WHEEL_STEPS_PER_SEC = 18;   // sustained zoom speed
+      const DRAG_STEP_CAP_PX = 160;     // one pointer event never turns or pans the view by more than this
+      const PINCH_STEP_MIN = 0.8, PINCH_STEP_MAX = 1.25;
+      const clampTo = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      let pendingZoom = 0;              // queued zoom steps; positive zooms in
+
       function syncFromCamera() {
         offset.copy(cam.position).sub(target);
         spherical.setFromVector3(offset);
@@ -7723,15 +7734,15 @@ let gantryShell=null;
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
         if (mode === 1 && activePointers.size === 1) {
-          const dx = e.clientX - lastX;
-          const dy = e.clientY - lastY;
+          const dx = clampTo(e.clientX - lastX, -DRAG_STEP_CAP_PX, DRAG_STEP_CAP_PX);
+          const dy = clampTo(e.clientY - lastY, -DRAG_STEP_CAP_PX, DRAG_STEP_CAP_PX);
           lastX = e.clientX;
           lastY = e.clientY;
           sphericalGoal.theta -= dx * 0.0062;
           sphericalGoal.phi = Math.max(0.08, Math.min(Math.PI * 0.485, sphericalGoal.phi - dy * 0.0062));
         } else if (mode === 2 && activePointers.size === 1) {
-          const dx = e.clientX - lastX;
-          const dy = e.clientY - lastY;
+          const dx = clampTo(e.clientX - lastX, -DRAG_STEP_CAP_PX, DRAG_STEP_CAP_PX);
+          const dy = clampTo(e.clientY - lastY, -DRAG_STEP_CAP_PX, DRAG_STEP_CAP_PX);
           lastX = e.clientX;
           lastY = e.clientY;
           cam.updateMatrixWorld();
@@ -7745,7 +7756,7 @@ let gantryShell=null;
           const cx = (pts[0].x + pts[1].x) * 0.5;
           const cy = (pts[0].y + pts[1].y) * 0.5;
           if (lastPinchDist > 0) {
-            const zoomFactor = lastPinchDist / Math.max(10, dist);
+            const zoomFactor = clampTo(lastPinchDist / Math.max(10, dist), PINCH_STEP_MIN, PINCH_STEP_MAX);
             sphericalGoal.radius = Math.max(4.0, Math.min(120.0, sphericalGoal.radius * zoomFactor));
           }
           const dx = cx - lastX;
@@ -7764,19 +7775,27 @@ let gantryShell=null;
       domEl.addEventListener('wheel', (e) => {
         if(!controlEnabled)return;perfRequestRender(2);
         e.preventDefault();
+        const px = e.deltaY * (e.deltaMode === 1 ? WHEEL_LINE_PX : e.deltaMode === 2 ? (domEl.clientHeight || 800) : 1);
+        if (Math.abs(px) < WHEEL_NOISE_PX) return;
         emitStart();
-        const scale = Math.pow(0.95, -Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY) / 40, 3));
-        sphericalGoal.radius = Math.max(4.0, Math.min(120.0, sphericalGoal.radius * scale));
+        const steps = -Math.sign(px) * Math.min(Math.abs(px) / 40, WHEEL_STEP_CAP);
+        pendingZoom = clampTo(pendingZoom + steps, -WHEEL_PENDING_CAP, WHEEL_PENDING_CAP);
       }, { passive: false });
 
       return {
-        moving(){return Math.abs(sphericalGoal.theta-spherical.theta)+Math.abs(sphericalGoal.phi-spherical.phi)+Math.abs(sphericalGoal.radius-spherical.radius)+target.distanceTo(targetGoal)>0.0001},
+        moving(){return Math.abs(sphericalGoal.theta-spherical.theta)+Math.abs(sphericalGoal.phi-spherical.phi)+Math.abs(sphericalGoal.radius-spherical.radius)+target.distanceTo(targetGoal)+Math.abs(pendingZoom)>0.0001},
         target,
         syncFromCamera,
         addEventListener(evt, fn) { if (evt === 'start') listeners.push(fn); },
         update(dt) {
           if (!camFlight.active) {
-            const k = 1 - Math.exp(-10 * (dt || 0.016));
+            if (pendingZoom !== 0) {
+              const budget = prefersReducedMotion ? WHEEL_PENDING_CAP : WHEEL_STEPS_PER_SEC * Math.min(dt || 0.016, 0.1);
+              const take = clampTo(pendingZoom, -budget, budget);
+              pendingZoom -= take;
+              sphericalGoal.radius = clampTo(sphericalGoal.radius * Math.pow(0.95, take), 4.0, 120.0);
+            }
+            const k = prefersReducedMotion ? 1 : 1 - Math.exp(-10 * (dt || 0.016));
             spherical.theta += (sphericalGoal.theta - spherical.theta) * k;
             spherical.phi += (sphericalGoal.phi - spherical.phi) * k;
             spherical.radius += (sphericalGoal.radius - spherical.radius) * k;
