@@ -1117,6 +1117,32 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     assert.equal(vmEnv.api.route, 'appendix');
   });
 
+  test('a click ahead right after a wheel tick is not pulled back by the earlier tick\'s settle', () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#story');
+    vmEnv.fireWindow('wheel', { deltaY: 120 });
+    vmEnv.fireWindow('scroll');
+    vmEnv.api.go(5); // the reader clicks a stop ahead while the wheel tick's settle is pending
+    vmEnv.fireWindow('scroll'); // the page's own scroll toward it passes other stops
+    vmEnv.fireAllTimers(700);
+    assert.equal(vmEnv.api.stopIndex, 5, 'the narration stays on the clicked stop');
+  });
+
+  test('trackpad jitter during a click\'s scroll does not hand the page back, a real wheel does', () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#story');
+    vmEnv.api.go(5);
+    vmEnv.fireWindow('wheel', { deltaY: 1 });
+    vmEnv.fireWindow('scroll');
+    vmEnv.fireAllTimers(700);
+    assert.equal(vmEnv.api.stopIndex, 5, 'a 1px wheel is noise');
+    vmEnv.api.go(8);
+    vmEnv.fireWindow('wheel', { deltaY: 120 });
+    vmEnv.fireWindow('scroll');
+    vmEnv.fireAllTimers(700);
+    assert.notEqual(vmEnv.api.stopIndex, 8, 'a real wheel takes the page, so the stop follows where it settles');
+  });
+
   test('Deep 5a-5g render in the Studio engine with their mapped beats, and p5 stays Spatial', () => {
     const vmEnv = bootIndexHtmlVm();
     vmEnv.navigate('#deep');

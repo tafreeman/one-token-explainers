@@ -25,6 +25,7 @@
   --ink: #16181A; --muted: #52575D; --faint: #6E6A63;
   --token: #FF4A1C; --token-edge: #B8320D;
   --attention: #1E4EC8; --cache: #855D14; --tool: #1C6B4C; --fault: #9E3E22;
+  --cache-on-tint: #74500F; /* brass that keeps 5:1 on its own .14 tint inside the Deep drawer */
   --sans: "Roboto Flex", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   --mono: "Martian Mono", ui-monospace, Consolas, monospace;
   --ease: cubic-bezier(.16, 1, .3, 1);
@@ -77,7 +78,7 @@ h1, h2, h3, p { margin: 0; }
 /* ---------- Entry ---------- */
 .entry { min-height: calc(100svh - var(--bar)); padding: clamp(32px, 7vh, 88px) var(--gut) 48px; display: grid; gap: clamp(28px, 4.5vh, 48px); align-content: center; }
 @media (min-width: 900px) { .entry { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); column-gap: clamp(48px, 7vw, 120px); align-items: end; } }
-.entry h1 { font-size: clamp(3.1rem, 8.4vw, 6rem); font-weight: 780; font-stretch: 76%; line-height: .92; letter-spacing: -.022em; text-wrap: balance; }
+.entry h1 { font-size: clamp(3.1rem, 8.4vw, 6rem); font-weight: 780; font-stretch: 76%; line-height: 1; letter-spacing: -.022em; text-wrap: balance; }
 .stand { margin-top: 22px; max-width: 30ch; font-size: clamp(1.1rem, 1.7vw, 1.3rem); line-height: 1.45; color: var(--muted); text-wrap: pretty; }
 .specimen { margin-top: clamp(28px, 5vh, 56px); font-size: clamp(1.6rem, 3.2vw, 2.4rem); line-height: 1.35; font-weight: 450; font-stretch: 96%; letter-spacing: -.012em; color: var(--muted); }
 .specimen .tok { margin: 0 .04em; }
@@ -210,7 +211,7 @@ html.rm .stage-focus { transition-duration: 0s; }
   .figure { top: calc(var(--bar) + 16px); height: calc(100svh - var(--bar) - 32px); margin: 16px 0 0; padding: 0; align-self: start; background: none; }
   .fig-plate { height: 100%; padding: 18px 18px 14px; gap: 14px; border-radius: 18px; }
   .fig-head { padding: 4px 6px 0; gap: 16px; min-height: 2.6rem; }
-  .fig-chapter { font-size: clamp(1.7rem, 2.6vw, 2.5rem); line-height: 1; }
+  .fig-chapter { font-size: clamp(1.7rem, 2.6vw, 2.5rem); line-height: 1.1; }
   .fig-title { font-size: 1.05rem; }
   .stage { flex: 1; height: auto; min-height: 0; border-radius: 12px; }
   .begin { margin-block: -1px; padding: 0 18px 0 14px; font-size: 16px; }
@@ -278,7 +279,7 @@ html.rm .stage-focus { transition-duration: 0s; }
 /* Reading column: transcript + optional expandable Deep math/specs. */
 .text { padding: 24px 0 60svh; max-width: 34rem; }
 @media (min-width: 900px) { .text { padding-top: 26svh; } }
-.chap { margin: 72px 0 18px; font-size: clamp(1.6rem, 2.4vw, 2rem); font-weight: 740; font-stretch: 82%; line-height: 1.05; letter-spacing: -.02em; color: var(--muted); transition: color .4s; display: flex; gap: 14px; align-items: baseline; }
+.chap { margin: 72px 0 18px; font-size: clamp(1.6rem, 2.4vw, 2rem); font-weight: 740; font-stretch: 82%; line-height: 1.15; letter-spacing: -.02em; color: var(--muted); transition: color .4s; display: flex; gap: 14px; align-items: baseline; }
 .chap .n { font: 500 13px/1 var(--mono); color: var(--faint); transform: translateY(-.25em); }
 .text > .chap:first-child { margin-top: 0; }
 .chap.is-here { color: var(--ink); }
@@ -296,13 +297,32 @@ html.rm .stage-focus { transition-duration: 0s; }
 @media (min-width: 900px) { .stop { scroll-margin-top: 26svh; } }
 .stop-head { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .stop h3 { font-size: 1.06rem; font-weight: 650; line-height: 1.35; margin-bottom: 6px; color: var(--muted); transition: color .4s; }
+/* The head's rule is drawn, not faded: it runs along the title in reading order when the stop comes up and leaves out the far
+   side when the next one does. It is the inline span's background (padding-bottom only lengthens what is painted; inline
+   padding never moves a line box), so it wraps with the title and a click on the head never has anything move under it. */
+.stop h3 .hd { padding-bottom: 3px; background: linear-gradient(var(--token), var(--token)) no-repeat 100% 100% / 0% 2px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-size .2s ease-in; }
 .stop-head:hover h3 { color: var(--ink); }
 .stop p.spoken { color: var(--muted); transition: color .4s; text-wrap: pretty; cursor: pointer; }
 .stop.lead p.spoken { font-size: 1.22rem; line-height: 1.5; font-stretch: 96%; }
 .stop.is-here h3, .stop.is-here p.spoken { color: var(--ink); }
-.cue { text-decoration: underline 2px transparent; text-underline-offset: 6px; transition: color .3s, text-decoration-color .3s; }
-.cue.is-now { color: var(--ink); text-decoration-color: var(--token); }
-
+.stop.is-here h3 .hd { background-position: 0 100%; background-size: 100% 2px; transition: background-size .6s var(--ease) .05s; }
+/* The spoken cue is a reading head. A marker sweeps in along the line while the rule under it and the ink firm up, and the
+   type thickens a hair (a 0.3px text-stroke, ramped through a registered property because the stroke itself will not
+   transition). When the voice moves on, the marker leaves out the far side as the next cue's arrives. Cues still to come in
+   this stop sit a step softer (muted, 6.7:1 on the ground), so the ink catches up with the voice. Every change here is paint:
+   colour, background, decoration, stroke. None touches an advance width, so a line never re-breaks under the pointer. Weight,
+   width and size all do (every Roboto Flex axis in the subset moves advances), and so does italic: the subset has no italic
+   face, and its Greek (θ, λ, Δ ...) falls back to a system italic with other advances; Deep re-broke a line by up to 93 px. */
+@property --cue-ink { syntax: "<length>"; inherits: false; initial-value: 0px; }
+.cue { text-decoration: underline 2px transparent; text-underline-offset: 6px; -webkit-text-stroke-width: var(--cue-ink);
+  background: linear-gradient(color-mix(in srgb, var(--token) 15%, transparent), color-mix(in srgb, var(--token) 15%, transparent)) no-repeat 100% 100% / 0% 100%;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  transition: color .3s, text-decoration-color .25s, background-size .25s ease-in, --cue-ink .25s; }
+.stop.is-here .is-now ~ .cue { color: var(--muted); }
+.cue.is-now { --cue-ink: .3px; color: var(--ink); text-decoration-color: var(--token); background-position: 0 100%; background-size: 100% 100%;
+  transition: color .3s, text-decoration-color .35s ease-out .1s, background-size .6s var(--ease), --cue-ink .45s ease-out; }
+@media (forced-colors: active) { .stop.is-here h3 .hd { background: none; text-decoration: underline 2px; text-underline-offset: 5px; } }
 /* Quiet expandable Deep engineering details (collapsed by default). */
 .deep-more { margin-top: 12px; border-top: 1px solid var(--line); }
 .deep-more > summary {
@@ -321,12 +341,14 @@ html.rm .stage-focus { transition-duration: 0s; }
 @media (prefers-reduced-motion: no-preference) { .deep-more > summary::before { transition: rotate .2s var(--ease); } }
 .deep-more-body { padding: 8px 14px 14px; background: var(--plate); border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 10px; font-size: 14.5px; line-height: 1.5; color: var(--ink); }
 .deep-more-body .dm-step { display: grid; gap: 8px; }
+/* Clamp the drawer's tracks: an auto track takes a wide pre.eq's min-content and pushes phones sideways. */
+.deep-more-body, .deep-more-body .dm-step { grid-template-columns: minmax(0, 1fr); }
 .deep-more-body .dm-step + .dm-step { padding-top: 10px; border-top: 1px solid var(--line); }
 .deep-more-body .dm-id { font: 600 12px/1.35 var(--mono); color: var(--muted); }
 .deep-more-body pre.eq { margin: 0; padding: 10px 12px; border-radius: 7px; background: var(--inset); font: 400 12.5px/1.5 var(--mono); overflow-x: auto; white-space: pre; }
 .eq-term { border: 0; padding: 0 2px; border-radius: 3px; background: rgba(255, 74, 28, .12); color: inherit; font: inherit; cursor: pointer; text-decoration: underline dotted 1px currentColor; text-underline-offset: 2px; }
 .eq-term[data-role="attention"] { background: rgba(30, 78, 200, .12); color: var(--attention); }
-.eq-term[data-role="cache"] { background: rgba(133, 93, 20, .14); color: var(--cache); }
+.eq-term[data-role="cache"] { background: rgba(133, 93, 20, .14); color: var(--cache-on-tint); }
 .eq-term[data-role="tool"] { background: rgba(28, 107, 76, .13); color: var(--tool); }
 .eq-term[data-role="fault"] { background: rgba(158, 62, 34, .13); color: var(--fault); }
 .eq-gloss { min-height: 1.2em; font-size: 13px; color: var(--muted); }
@@ -343,7 +365,7 @@ html.rm .stage-focus { transition-duration: 0s; }
 .deep-more-body .dm-lab:hover { text-decoration: underline; }
 
 .end { margin-top: 88px; padding-top: 28px; border-top: 1px solid var(--ink); display: grid; gap: 18px; justify-items: start; }
-.end h2 { font-size: clamp(1.8rem, 3vw, 2.4rem); font-weight: 760; font-stretch: 80%; line-height: 1.02; letter-spacing: -.02em; }
+.end h2 { font-size: clamp(1.8rem, 3vw, 2.4rem); font-weight: 760; font-stretch: 80%; line-height: 1.12; letter-spacing: -.02em; }
 .end p { color: var(--muted); }
 .end-links { display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 15.5px; color: var(--muted); }
 .end-links a { color: var(--ink); font-weight: 560; }
@@ -357,7 +379,7 @@ html.rm .stage-focus { transition-duration: 0s; }
 
 /* ---------- Appendix ---------- */
 .appendix { padding: clamp(40px, 8vh, 96px) var(--gut) 120px; max-width: 64rem; }
-.appendix h1 { font-size: clamp(2.6rem, 6vw, 4.4rem); font-weight: 780; font-stretch: 76%; line-height: .95; letter-spacing: -.022em; }
+.appendix h1 { font-size: clamp(2.6rem, 6vw, 4.4rem); font-weight: 780; font-stretch: 76%; line-height: 1; letter-spacing: -.022em; }
 .appendix > p { margin-top: 16px; max-width: 48ch; color: var(--muted); text-wrap: pretty; }
 .ap-group { margin-top: 52px; display: grid; }
 @media (min-width: 900px) { .ap-group { grid-template-columns: 16rem 1fr; column-gap: 48px; } }
@@ -373,9 +395,26 @@ html.rm .stage-focus { transition-duration: 0s; }
 .ap-list a:hover::after, .ap-list a:focus-visible::after { opacity: 1; transform: translateX(3px); }
 .ap-list a:hover strong { text-decoration: underline; text-decoration-color: var(--token); text-decoration-thickness: 2px; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+/* Path swap. The old view is already gone when the new one mounts, so nothing waits on it: the destination settles in, staggered
+   and short. The reading column fades from a soft blur, the figure head's own language; it never moves, because
+   scrollIntoView and the pointer are both aiming at those blocks. The entry and the appendix are not aimed at, so they rise. */
+@keyframes arrive { from { opacity: 0; filter: blur(3px); } }
+@keyframes arriveUp { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.rm) .text.arrive > :nth-child(-n+4), html:not(.rm) .bar-path.arrive, html:not(.rm) .bar-actions.arrive { animation: arrive .5s var(--ease) backwards; }
+  html:not(.rm) .text.arrive > :nth-child(2) { animation-delay: .07s; }
+  html:not(.rm) .text.arrive > :nth-child(3) { animation-delay: .14s; }
+  html:not(.rm) .text.arrive > :nth-child(4) { animation-delay: .21s; }
+  html:not(.rm) .bar-actions.arrive { animation-delay: .1s; }
+  html:not(.rm) .entry.arrive > *, html:not(.rm) .appendix.arrive { animation: arriveUp .55s var(--ease) backwards; }
+  html:not(.rm) .entry.arrive > :nth-child(2) { animation-delay: .09s; }
 }
+/* Reduced motion (the OS setting or ?rm=1): static end states only. Colour, underline and marker stay as state; delays go too,
+   so nothing holds at a from-keyframe. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }
+}
+html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }
 </style>
 </head>
 <body>
@@ -596,8 +635,8 @@ html.rm .stage-focus { transition-duration: 0s; }
   const CHAPTERS = ['Data and tokens', 'Pretraining', 'Post-training', 'Inside the model', 'Serving your request', 'The tool loop'];
   const CH_SHORT = ['Data', 'Pretrain', 'Post-train', 'Inside', 'Serve', 'Tools'];
   const STAGES = [
-    'Read almost everything.', 'Cut into tokens.', 'Predict the next one.', 'Learn what good looks like.', 'Pass the gate.',
-    'Your request arrives.', 'One pass up the tower.', 'Read the prompt in parallel.', 'Think before answering.',
+    'Read a vast corpus.', 'Cut into tokens.', 'Predict the next one.', 'Learn what good looks like.', 'Pass the gate.',
+    'Your request arrives.', 'One pass up the tower.', 'Read the prompt in parallel.', 'Think, if it chooses to.',
     'One token per step.', 'Stream it out.', 'Call a tool. Continue.'
   ];
   const SKIN_CLASS = { light: 'skin-light', keynote: 'skin-key', blueprint: 'skin-bp' };
@@ -607,6 +646,9 @@ html.rm .stage-focus { transition-duration: 0s; }
   const LOCAL_T_STEPS = 250;
   const FOCUS_SETTLE_MS = 450;
   const USER_SCROLL_WINDOW_MS = 1200;
+  const NAV_START_MS = 600;   // a click's scroll that never starts frees the page after this long
+  const NAV_IDLE_MS = 180;    // ...and one that has started is over this long after its last scroll event
+  const WHEEL_NOISE_PX = 4;   // trackpad jitter below this is not the reader taking the wheel
   const ENGINE_DIP_MS = 170;
   const CH4_MIN_ASPECT = 1.2;
 
@@ -1288,7 +1330,9 @@ html.rm .stage-focus { transition-duration: 0s; }
     const labsCount = matched.filter(d => d.lab).length;
     const hasEq = matched.some(d => d.eq);
     const label = hasEq && labsCount ? 'Math, specs & lab' : hasEq ? 'Math & specs' : labsCount ? 'Specs & lab' : 'Engineering specs';
-    det.append(el('summary', null, label));
+    const sum = el('summary', null, label);
+    sum.addEventListener('click', () => { det.dataset.userSet = '1'; }); // the reader's own open/close beats the auto-open below
+    det.append(sum);
     const body = el('div', 'deep-more-body');
     for (const d of matched) {
       const box = el('div', 'dm-step');
@@ -1308,6 +1352,7 @@ html.rm .stage-focus { transition-duration: 0s; }
         }
         box.append(dl);
       }
+      if (d.specs && d.specs.some(r => r.rep)) box.append(el('p', 'dm-asof', '* Representative: DeepSeek‑V4‑Pro’s published design, standing in for a model whose internals are not published.'));
       if (d.asof) box.append(el('p', 'dm-asof', d.asof));
       if (d.lab) {
         const a = el('a', 'dm-lab', `Try lab: ${d.lab.label} →`);
@@ -1367,7 +1412,9 @@ html.rm .stage-focus { transition-duration: 0s; }
       if (s.title && !s.lead) {
         const headBtn = el('button', 'stop-head');
         headBtn.type = 'button';
-        headBtn.append(el('h3', null, s.title));
+        const h3 = el('h3');
+        h3.append(el('span', 'hd', s.title));
+        headBtn.append(h3);
         headBtn.addEventListener('click', () => go(i, { manual: true }));
         sec.append(headBtn);
       }
@@ -1432,6 +1479,9 @@ html.rm .stage-focus { transition-duration: 0s; }
   function markStop(i) {
     const path = state.path, s = path.stops[i];
     stopEls.forEach((n, k) => { n.classList.toggle('is-here', k === i); n.toggleAttribute('aria-current', k === i); });
+    // The stop being narrated shows its math and specs; stops ahead stay folded until reached or opened.
+    const more = stopEls[i] && stopEls[i].querySelector && stopEls[i].querySelector('details.deep-more');
+    if (more && !more.dataset.userSet) more.open = true;
     chapEls.forEach((c, k) => { const to = chapEls[k + 1] ? chapEls[k + 1].from : Infinity; c.el.classList.toggle('is-here', i >= c.from && i < to); });
     const gatePos = path.track.gate;
     const realm = Math.abs(s.pos - gatePos) < 0.05 || s.id === 'release-gate' || s.id === '3f' || s.id === '3f-classifiers'
@@ -1557,7 +1607,7 @@ html.rm .stage-focus { transition-duration: 0s; }
     audio.muted = state.muted;
     markStop(i);
     prefetch3d(i);
-    if (!opts.skipScroll) scrollToStop(i);
+    if (!opts.skipScroll) scrollToStop(i, opts.manual);
     setCue(0);
     if (state.paused) return;
     const p = audio.play();
@@ -1655,15 +1705,43 @@ html.rm .stage-focus { transition-duration: 0s; }
   /* ---------- Scroll & Keyboard Navigation ---------- */
 
   let userAt = -Infinity, settle = 0;
+  // nav is set while the scroll a click (or an auto-advance) started is still running. Its scroll events are the
+  // page's own, so they never hand the narration back to a stop the scroll is passing, and a click that lands
+  // ahead of a recent wheel tick wins over that tick's pending settle.
+  let nav = null;
   const userDriving = () => performance.now() - userAt < USER_SCROLL_WINDOW_MS;
   const NAV_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
-  addEventListener('wheel', () => { userAt = performance.now(); }, { passive: true });
-  addEventListener('touchmove', () => { userAt = performance.now(); }, { passive: true });
+  function beginNav(i, retried) {
+    userAt = -Infinity;
+    clearTimeout(settle);
+    if (nav) clearTimeout(nav.timer);
+    nav = { i, retried: Boolean(retried), timer: setTimeout(endNav, NAV_START_MS) };
+  }
+  function endNav() {
+    if (!nav) return;
+    const { i, retried } = nav;
+    clearTimeout(nav.timer);
+    nav = null;
+    // The browser drops a smooth scroll when a stray wheel tick lands on it: aim once more, then leave the page alone.
+    if (!retried && state.path && state.i === i && stopEls[i] && stopAtFocus() !== i) scrollToStop(i, true, true);
+  }
+  function takeOver(e) {
+    const moved = e && e.deltaY != null ? Math.abs(e.deltaY) + Math.abs(e.deltaX || 0) : Infinity;
+    if (nav && moved < WHEEL_NOISE_PX) return;
+    if (nav) { clearTimeout(nav.timer); nav = null; }
+    userAt = performance.now();
+  }
+  addEventListener('wheel', takeOver, { passive: true });
+  addEventListener('touchmove', takeOver, { passive: true });
   addEventListener('keydown', e => {
     if (!state.path || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const onInteractive = Boolean(e.target.closest('button,a,summary,input,textarea,select,[contenteditable]'));
-    if (NAV_KEYS.has(e.key) && !onInteractive) { userAt = performance.now(); return; }
-    if (onInteractive) return;
+    // A button or link keeps focus after a click, and it uses neither arrow key: a reader who just clicked a stop
+    // can still step with the arrows. Only widgets that own the arrows (fields, sliders, tabs) keep them.
+    const ownsArrows = Boolean(e.target.closest('input,textarea,select,[contenteditable],[role="slider"],[role="tablist"],[role="radiogroup"],[role="listbox"]'));
+    if (NAV_KEYS.has(e.key) && !onInteractive) { takeOver(); return; }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { if (ownsArrows) return; }
+    else if (onInteractive) return;
     if (e.key === ' ') { e.preventDefault(); if (!$('begin').hidden) startNarration(); else setPaused(!state.paused); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); go(clamp(state.i + 1, 0, state.path.stops.length - 1), { manual: true }); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); go(clamp(state.i - 1, 0, state.path.stops.length - 1), { manual: true }); }
@@ -1671,6 +1749,7 @@ html.rm .stage-focus { transition-duration: 0s; }
   });
   addEventListener('scroll', () => {
     $('bar').classList.toggle('is-scrolled', scrollY > 4);
+    if (nav) { clearTimeout(nav.timer); nav.timer = setTimeout(endNav, NAV_IDLE_MS); return; }
     if (!state.path || !userDriving() || state.paused) return;
     clearTimeout(settle);
     const onPath = state.path;
@@ -1692,8 +1771,10 @@ html.rm .stage-focus { transition-duration: 0s; }
     for (let k = 0; k < stopEls.length; k++) { if (stopEls[k].getBoundingClientRect().top <= y) best = k; else break; }
     return best;
   }
-  function scrollToStop(i) {
-    if (userDriving()) return;
+  // A click, key or Next jump (force) goes where it was aimed even right after a wheel tick; an automatic advance yields to a reader who is scrolling.
+  function scrollToStop(i, force, retried) {
+    if (!force && userDriving()) return;
+    beginNav(i, retried);
     stopEls[i].scrollIntoView({ behavior: isReduced() ? 'auto' : 'smooth', block: 'start' });
   }
   function keepVisible(node) {
@@ -1766,9 +1847,19 @@ html.rm .stage-focus { transition-duration: 0s; }
     return 0;
   }
 
+  // Path swap entrance (see .arrive in the CSS): CSS animation only, one-shot, nothing running once it lands. Not on the first
+  // route of a page load, and never under reduced motion. Removing the class and re-adding it after a reflow restarts it.
+  function arrive(...nodes) {
+    if (isReduced()) return;
+    nodes.forEach(n => { n.classList.remove('arrive'); void n.offsetWidth; n.classList.add('arrive'); });
+  }
+
   function focusRoute(route, path) {
     const target = path ? $('path') : route === 'appendix' ? $('apTitle') : $('entryTitle');
-    if (routed) target.focus({ preventScroll: true });
+    if (routed) {
+      target.focus({ preventScroll: true });
+      arrive(...(path ? [$('text'), $('barPath'), $('barActions')] : [route === 'appendix' ? $('appendix') : $('entry')]));
+    }
     routed = true;
   }
 

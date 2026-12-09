@@ -122,6 +122,15 @@ async function verifyStageBarAndPlayControl(browser, base) {
     await page.waitForFunction(() => document.getElementById('begin').hidden);
     assert.deepEqual(await controls(), ['pauseBtn'], 'narration playing: Pause is the only play control');
     assert.equal(await page.locator('#pauseLbl').textContent(), 'Pause');
+
+    // A click leaves focus on the stage-bar button; the arrow keys must still step from the stop it opened.
+    await page.locator('.stage-bar .sb').nth(5).click();
+    await page.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('sb'));
+    const clicked = await page.evaluate(() => window.__oneToken.stopIndex);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction((from) => window.__oneToken.stopIndex === from + 1, clicked);
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForFunction((from) => window.__oneToken.stopIndex === from, clicked);
     assert.deepEqual(errors, [], `Stage bar / play control console errors: ${errors.join('; ')}`);
     console.log('Deep stage bar (phone) and single play control passed');
   } finally {
@@ -240,7 +249,8 @@ async function verifyPathsAndInteractions(browser, base) {
 
     // Expand MoE step disclosure and click an interactive augmented-math term
     const firstExp = page.locator('details.deep-more').first();
-    await firstExp.locator('summary').click();
+    // The narrated stop opens its own disclosure; open it by hand only if it is still folded.
+    if (!(await firstExp.evaluate((d) => d.open))) await firstExp.locator('summary').click();
     assert.equal(await firstExp.evaluate((d) => d.open), true);
     const eqTerm = firstExp.locator('button.eq-term').first();
     if (await eqTerm.count()) {
