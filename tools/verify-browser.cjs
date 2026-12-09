@@ -228,6 +228,39 @@ async function verifyTechnicalSwitch(browser, base) {
   }
 }
 
+// Audio Studio with no TTS key: generating spends a key, so every action stays disabled, including after a filter or search re-renders the clips.
+async function verifyAudioStudioWithoutKey(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    const errors = [];
+    page.on('console', (msg) => { if (failsGate(msg)) errors.push(msg.text()); });
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.route('**/api/tts/plan', async (route) => {
+      const res = await route.fetch();
+      const plan = await res.json();
+      await route.fulfill({ response: res, json: { ...plan, configured: false, providers: { gemini: false, elevenlabs: false } } });
+    });
+    await page.goto(base + 'audio-studio/', { waitUntil: 'load' });
+    await page.waitForSelector('#clip-list [data-clip-audition]', { timeout: 30000 });
+    const enabledActions = () => page.evaluate(() => [...document.querySelectorAll('#batch-btn, [data-audition-voice], [data-clip-audition], [data-clip-commit]')].filter((b) => !b.disabled).length);
+    const total = await page.locator('#batch-btn, [data-audition-voice], [data-clip-audition], [data-clip-commit]').count();
+    assert.ok(total > 0, 'the studio shows generate and audition actions');
+    assert.equal(await enabledActions(), 0, 'with no key every action is disabled on load');
+    await page.fill('#clip-search', 'the');
+    await page.waitForSelector('#clip-list [data-clip-audition]');
+    assert.equal(await enabledActions(), 0, 'still disabled after a search re-renders the clips');
+    await page.fill('#clip-search', '');
+    await page.locator('#track-tabs .tab-btn').nth(2).click();
+    await page.waitForSelector('#clip-list [data-clip-audition]');
+    assert.equal(await enabledActions(), 0, 'still disabled after a track tab re-renders the clips');
+    assert.equal(await page.locator('#clip-list [data-clip-audition]').first().getAttribute('aria-describedby'), 'tts-key-reason', 're-rendered buttons say why');
+    assert.deepEqual(errors, [], `Audio Studio errors: ${errors.join('; ')}`);
+    console.log('Audio Studio keeps generation disabled without a key');
+  } finally {
+    await page.close();
+  }
+}
+
 async function verifyEverydayTour(browser, base) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   try {
@@ -275,6 +308,7 @@ async function main() {
       if (runs('observatory') || runs('simple')) await verifyObservatoryFlythroughAndContext(browser, base);
       if (runs('observatory') || runs('simple')) await verifyObservatoryControls(browser, base);
       if (runs('paths') || runs('simple')) await verifyTechnicalSwitch(browser, base);
+      if (runs('paths') || runs('simple')) await verifyAudioStudioWithoutKey(browser, base);
       if (runs('everyday') || runs('simple')) await verifyEverydayTour(browser, base);
     }
     console.log(warp ? 'verify:warp PASSED' : 'verify:browser PASSED');

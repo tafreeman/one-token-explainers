@@ -115,6 +115,10 @@ async function main() {
   if (args.audition) {
     for (const [profile, spec] of Object.entries(AUDITION_SAMPLES)) {
       if (args.profile && args.profile !== profile) continue;
+      if (args.provider === 'elevenlabs' && !args.voice && !VOICE_PROFILES[profile].elevenVoiceId) {
+        console.log(`skip audition ${profile}: no ElevenLabs voice for this profile (pass --voice to audition one)`);
+        continue;
+      }
       const spoken = applyNaturalDelivery(spec.text, naturalOptions);
       const outPath = join(ROOT, spec.out);
       if (args.dryRun) {

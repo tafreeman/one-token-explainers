@@ -1025,6 +1025,7 @@
         elClipList.querySelectorAll('[data-clip-commit]').forEach((btn) => {
           btn.addEventListener('click', () => handleClipCommit(btn.dataset.clipCommit, btn));
         });
+        applyTtsAvailability(); // filtering and search re-render these buttons; with no key they must stay disabled
       }
 
       function findClip(key) {
