@@ -646,6 +646,7 @@
         </div>
       </div>
 
+      <span id="tts-key-reason" hidden>No TTS key configured. Set GEMINI_API_KEY or ELEVENLABS_API_KEY in .env and reload to enable generating and auditioning.</span>
       <div class="toolbar">
         <div class="tabs" id="track-tabs" role="tablist"></div>
         <div class="toolbar-right">
@@ -702,6 +703,9 @@
       let activeTrack = 'all';
       let searchQuery = '';
       let batchAbort = false;
+      let ttsReady = true;
+      const NO_KEY_REASON = 'No TTS key configured';
+      const TTS_ACTION_SELECTOR = '#batch-btn, [data-audition-voice], [data-clip-audition], [data-clip-commit]';
       const voiceOverrides = {};
       const clipTextEdits = {};
       const clipAudioUrls = {};
@@ -770,6 +774,7 @@
         document.getElementById('m-fable').textContent = String(fableHits);
 
         const p = planData.providers || { gemini: Boolean(planData.configured), elevenlabs: false };
+        ttsReady = Boolean(p.gemini || p.elevenlabs);
         if (p.gemini && p.elevenlabs) {
           elStatus.className = 'status-chip ready';
           elStatus.innerHTML = '<span class="dot"></span>Gemini &amp; ElevenLabs Ready';
@@ -784,6 +789,23 @@
           elStatus.className = 'status-chip needs-key';
           elStatus.innerHTML = '<span class="dot"></span>No TTS key: set GEMINI_API_KEY or ELEVENLABS_API_KEY in .env';
         }
+      }
+
+      // Generating or auditioning spends a TTS key, so with none configured the
+      // buttons stay disabled and say why (title for sighted users, aria-describedby
+      // for screen readers). With a key, nothing here changes.
+      function applyTtsAvailability() {
+        document.querySelectorAll(TTS_ACTION_SELECTOR).forEach((btn) => {
+          if (!ttsReady) {
+            btn.disabled = true;
+            btn.title = NO_KEY_REASON;
+            btn.setAttribute('aria-describedby', 'tts-key-reason');
+          } else if (btn.getAttribute('aria-describedby') === 'tts-key-reason') {
+            btn.disabled = false;
+            btn.removeAttribute('title');
+            btn.removeAttribute('aria-describedby');
+          }
+        });
       }
 
       function renderVoices() {
@@ -1157,6 +1179,7 @@
         if (rerenderVoices) renderVoices();
         renderTabs();
         renderClips();
+        applyTtsAvailability();
       }
 
       loadPlan(true).catch((err) => {

@@ -71,7 +71,7 @@
 |---|---|---|---|---|
 | 6.1 One call | What does the app send? | `4a`. Eye (104,9,22) → (110.5,1.6,-3.2); loopJ request 0→.75. | `screen`. Pin `your app`, then `app resends conversation context`. Brass intake ring (430). | App sends the whole conversation, tools and system prompt; the API keeps no memory (4a). |
 | 6.2 Rendered in a fixed order | In what order is the prompt laid out? | `4b-template`. Eye (68,6,14) → (74,1,-.6); loopJ request .72→serve-up .2. | `template`. Pin `tools → system → messages`. Tools slab Pine (440), system slab Brass, messages neutral. | One sequence via the chat template, safety-screened and tokenized (4b 0-6.4, best-fit cut). |
-| 6.3 The same tokenizer | Does it cut text the same way as in training? | `4b-tokenizer`. Same camera as 6.2. | `intakeTokenizer`. Pin `same tokenizer · same ID`. Tokenizer crown Brass (436), Terracotta at stage 2. | "Paris gets the same ID it had in the corpus" (4b 6.4-14.4). |
+| 6.3 The same tokenizer | Does it cut text the same way as in training? | `4b-tokenizer`. Same camera as 6.2. | `intakeTokenizer`. Pin `same tokenizer as training`. Tokenizer crown Brass (436), Terracotta at stage 2. | "Paris keeps the ID it had in training. The ID on screen is DeepSeek's; Claude's own tokenizer isn't published." (4b). |
 | 6.4 Check the prefix cache | What can be reused? | `4c`. Eye (74,9.5,15) → (77.5,.4,0); loopJ serve-up 0→.45; `cache` range X_INTAKE+.6..+6.6. | Cached-prefix track. Pin `cached prefix`. Brass (cache role). | An eligible unchanged prefix may be reused; only the rest is computed (4c). |
 
 ### Stage 7: Forward pass

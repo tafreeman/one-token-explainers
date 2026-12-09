@@ -235,6 +235,70 @@ const flatKLCaptions = ['quick', 'story', 'deep', 'everyday'].flatMap((track) =>
   .map((c) => `${track}/${c.id}`));
 check('no KL-penalty caption is unhedged', flatKLCaptions.length === 0, flatKLCaptions.join(', '));
 
+// 10a. Path durations, stop counts and clip titles come from the narration scripts, so nothing here is a hand-kept
+// number: the generated manifests and every hard-coded copy of a count or duration are compared with the scripts.
+const NARRATED = ['quick', 'story', 'deep', 'everyday'];
+const APPROX_MINUTES_TOLERANCE = 1; // hand-written "~N min" copies may round, but not by more than a minute
+const requireCjs = createRequire(import.meta.url);
+const scripts = Object.fromEntries(NARRATED.map((t) => [t, JSON.parse(read(`shared/narration/scripts/${t}.json`))]));
+const manifests = Object.fromEntries(NARRATED.map((t) => [t, requireCjs(`../shared/narration/manifests/${t}.js`)]));
+const manifestIndex = requireCjs('../shared/narration/manifests/index.js');
+const clipCount = (t) => scripts[t].clips.length;
+const scriptSeconds = (t) => Math.round(scripts[t].clips.reduce((sum, c) => sum + Number(c.dur || 0), 0) * 1000) / 1000;
+const totalClips = NARRATED.reduce((n, t) => n + clipCount(t), 0);
+// The entry page prints "m:ss · N stops" per path from the manifest index with its own fmt(); evaluate that fmt.
+const pageFmtSrc = /const fmt = (s => \{[^\n]*\});/.exec(src.root);
+const pageFmt = pageFmtSrc ? Function(`return (${pageFmtSrc[1]})`)() : (s) => String(s);
+check('index.html prints each path meta as fmt(totalDuration) · count stops from the manifest index',
+  Boolean(pageFmtSrc) && /meta\.textContent = fmt\(info\.totalDuration\) \+ ' · ' \+ info\.count \+ ' stops'/.test(src.root));
+check('index.html carries no hard-coded "m:ss · N stops" copy', !/\d+:\d{2} · \d+ stops/.test(src.root));
+for (const t of NARRATED) {
+  const man = manifests[t];
+  const idx = manifestIndex[t] || {};
+  check(`${t} manifest clip count equals the script`, man.clips.length === clipCount(t), `manifest ${man.clips.length}, script ${clipCount(t)}`);
+  check(`${t} manifest totalDuration equals the sum of script clip dur`, man.totalDuration === scriptSeconds(t), `manifest ${man.totalDuration}, script ${scriptSeconds(t)}`);
+  const shown = `${pageFmt(idx.totalDuration)} · ${idx.count} stops`;
+  const expectedShown = `${pageFmt(scriptSeconds(t))} · ${clipCount(t)} stops`;
+  check(`${t} entry-page "${expectedShown}" matches the manifest index`, shown === expectedShown, `index gives "${shown}"`);
+  const titleDrift = scripts[t].clips.flatMap((c, i) => {
+    const m = man.clips[i] || {};
+    return m.id === c.id && m.title === c.title ? [] : [`${c.id} "${c.title}" vs manifest ${m.id} "${m.title}"`];
+  });
+  check(`${t} manifest clip ids and titles equal the script`, titleDrift.length === 0, titleDrift.slice(0, 4).join('; '));
+}
+// Hard-coded copies in README, PRODUCT, the Audio Studio and the Everyday page.
+const nums = (text, re) => { const m = re.exec(text); return m ? m.slice(1).map(Number) : null; };
+const copyDetail = (found, expected) => `states ${found ? found.join('/') : 'nothing found'}, manifests have ${expected.join('/')}`;
+const sameNums = (found, expected) => Boolean(found) && found.join() === expected.join();
+const withinMinutes = (approx, t) => Number.isFinite(approx) && Math.abs(approx - scriptSeconds(t) / 60) <= APPROX_MINUTES_TOLERANCE;
+const readme = read('README.md');
+for (const t of ['quick', 'story', 'deep']) {
+  const row = readme.split('\n').find((l) => l.startsWith(`| **${t[0].toUpperCase()}${t.slice(1)}**`)) || '';
+  const found = nums(row, /\b(\d+) (?:[a-z-]+ )?(?:beats|stops)\b/);
+  check(`README ${t} row states the manifest stop count`, sameNums(found, [clipCount(t)]), row ? copyDetail(found, [clipCount(t)]) : 'row not found');
+  const approx = nums(row, /~(\d+(?:\.\d+)?) min\b/);
+  check(`README ${t} row "~N min" is within ${APPROX_MINUTES_TOLERANCE} min of the manifest total`, withinMinutes(approx && approx[0], t),
+    `README ~${approx ? approx[0] : '?'} min, manifest ${pageFmt(scriptSeconds(t))}`);
+}
+const everydayCopy = nums(readme, /\((\d+) clips, ~(\d+(?:\.\d+)?) min\)/);
+check('README Everyday row states the manifest clip count and a duration within tolerance',
+  Boolean(everydayCopy) && everydayCopy[0] === clipCount('everyday') && withinMinutes(everydayCopy[1], 'everyday'),
+  `README ${everydayCopy ? `${everydayCopy[0]} clips, ~${everydayCopy[1]} min` : 'nothing found'}, manifest ${clipCount('everyday')} clips, ${pageFmt(scriptSeconds('everyday'))}`);
+for (const [label, text, re] of [
+  ['README pinned-clip count', readme, /(\d+) pinned MP3 clips/],
+  ['README lint description clip count', readme, /across all (\d+) clips/],
+  ['PRODUCT.md audio clip count', read('PRODUCT.md'), /all (\d+) audio\s+clips/],
+  ['Audio Studio clip total', read('audio-studio/index.html'), /id="m-total">(\d+)</],
+]) {
+  check(`${label} equals the manifest clip total`, sameNums(nums(text, re), [totalClips]), copyDetail(nums(text, re), [totalClips]));
+}
+const studioSplit = nums(read('audio-studio/index.html'), /(\d+) Quick · (\d+) Story · (\d+) Deep · (\d+) Everyday/);
+check('Audio Studio per-track clip split equals the manifests', sameNums(studioSplit, NARRATED.map(clipCount)), copyDetail(studioSplit, NARRATED.map(clipCount)));
+const everydayMinutes = [...src.everyday.matchAll(/(?:About |~)(\d+(?:\.\d+)?)(?: min\b| minutes)/g)].map((m) => Number(m[1]));
+check('Everyday page "About N minutes" copies are within tolerance of the manifest total',
+  everydayMinutes.length > 0 && everydayMinutes.every((n) => withinMinutes(n, 'everyday')),
+  `page says ${everydayMinutes.join('/') || 'nothing'} min, manifest ${pageFmt(scriptSeconds('everyday'))}`);
+
 // 10b. Studio engine guards: beats named by index.html exist, tags are marked illustrative, pins are short and
 // number-free, no model count is hard-coded, and every beat has a provenance entry. A missing engine fails loudly.
 const STUDIO_PATH = 'shared/engine/scene-studio.js';

@@ -19,8 +19,8 @@
       prefix: 'The cat',
       nextWord: ' on',
       alternatives: Object.freeze(['is', 'was', 'ran']),
-      bpeSample: Object.freeze(['The', 'cat', 'sat', 'on']),
-      bpeIds: Object.freeze([825, 7539, 3825, 389]),
+      bpeSample: Object.freeze(['The', ' cat', ' sat', ' on']),
+      bpeIds: Object.freeze([671, 7539, 3825, 377]),
       toolPrompt: 'Check my notes for “The cat sat on the mat”.'
     }),
     paris: Object.freeze({
@@ -36,7 +36,7 @@
       prefix: 'The Eiffel Tower is in',
       nextWord: '.',
       alternatives: Object.freeze(['France', 'London', 'Rome']),
-      bpeSample: Object.freeze(['is', 'in', 'Paris', '.']),
+      bpeSample: Object.freeze(['is', ' in', ' Paris', '.']),
       bpeIds: Object.freeze([278, 295, 11111, 16]),
       toolPrompt: "What's the weather in Paris?"
     })

@@ -169,7 +169,7 @@
     "3.3": {
       "id": "3.3",
       "title": "Update the weights",
-      "prose": "Gradients flow back through the active computation, and the optimizer updates the model’s trainable weights. DeepSeek‑V4 uses Muon for most matrices and AdamW for embeddings, the output head and norms. Pretraining uses FP8 mixed precision; later, during post-training, quantization-aware training (QAT) prepares the FP4 expert weights of the released model.",
+      "prose": "Gradients flow back through the active computation, and the optimizer updates the model’s trainable weights. DeepSeek‑V4 uses Muon for most matrices and AdamW for embeddings, the output head, norms and the mHC static biases and gating factors. The report mentions an existing FP8 training framework but does not detail the pretraining precision; later, during post-training, quantization-aware training (QAT) prepares the FP4 expert weights of the released model.",
       "specs": [
         {
           "dt": "Optimizer",
@@ -180,10 +180,10 @@
         },
         {
           "dt": "Pretraining precision",
-          "dd": "FP8 mixed",
+          "dd": "FP8 mixed (not detailed in the report)",
           "rep": true,
           "unk": false,
-          "src": "DeepSeek‑V4 paper"
+          "src": "DeepSeek‑V4 paper mentions an existing FP8 training framework"
         },
         {
           "dt": "Released expert weights",
@@ -219,7 +219,7 @@
           "src": "Anthropic docs"
         }
       ],
-      "asof": "Prices and limits as of 23 November 2026.",
+      "asof": "Prices and limits as of 23 November 2026. Scope note as of December 2026: DeepSeek‑V4‑Pro‑0813 is generally available and drafts with a DSpark speculative-decoding module rather than MTP; the figures here follow the V4 paper and the Preview config. DeepSeek‑V4.1‑Flash, a multimodal model, now exists. Dr. GRPO is a GRPO variant that drops the standard-deviation and length normalization. In GRPO code the “KL” term is a sampled estimator, and the common k3 form used as a loss does not give the KL gradient; this describes generic GRPO practice, not DeepSeek‑V4’s own runs. Claude’s API is stateless by default, except opt-in message threads (beta), which hold conversation state on the server. Sparse-autoencoder (SAE) features are interpretive hypotheses, not ground truth.",
       "lab": {
         "id": "yarn",
         "label": "YaRN Context Extension"
@@ -670,7 +670,7 @@
     "11.2": {
       "id": "11.2",
       "title": "Stream",
-      "prose": "Text and tool input arrive as content_block_delta events over SSE. A single response can run to 128K output tokens (as of 21 November 2026).",
+      "prose": "Text and tool input arrive as content_block_delta events over SSE. A single response can run to 128K output tokens (as of 23 November 2026).",
       "eq": "event: content_block_delta\ndata: {\"delta\": {\"type\": \"input_json_delta\",\n        \"partial_json\": \"{\\\"city\\\": \\\"Par\"}}"
     },
     "11.3": {

@@ -192,14 +192,14 @@ function buildS2(svg) {
   const B = E('g', null, r); T(B, 292, 52, 'accelerator racks', 'lab');
   const cells = []; for (let i = 0; i < 128; i++) cells.push(E('rect', { x: 292 + (i % 16) * 10.4, y: 66 + Math.floor(i / 16) * 10.4, width: 8, height: 8, rx: 1.5, fill: 'rgba(255,255,255,.1)' }, B));
   const lit = []; for (let i = 0; i < 128; i++) lit.push(E('rect', { x: 292 + (i % 16) * 10.4, y: 66 + Math.floor(i / 16) * 10.4, width: 8, height: 8, rx: 1.5, fill: 'url(#gAccF)', opacity: 0 }, B));
-  T(B, 292, 166, 'illustrative cluster', 'tiny'); T(B, 292, 188, 'Muon + AdamW', 'tiny'); T(B, 292, 210, 'FP8 train · FP4 QAT', 'tiny');
+  T(B, 292, 166, 'illustrative cluster', 'tiny'); T(B, 292, 188, 'Muon + AdamW', 'tiny'); T(B, 292, 210, 'FP8, then FP4 QAT', 'tiny');
   const C = E('g', null, r); T(C, 292, 52, 'context window', 'lab');
   const ctx = [[10, '4K'], [28, '16K'], [64, '64K'], [128, '1M · bars not to scale']].map(([k, l], i) => { const y = 76 + i * 28; T(C, 458, y - 6, l, 'mono', { 'text-anchor': 'end' }); E('rect', { x: 292, y, width: 160, height: 10, rx: 5, fill: 'rgba(255,255,255,.06)' }, C); return { r: E('rect', { x: 292, y, width: 0.1, height: 10, rx: 5, fill: 'url(#gAccF)' }, C), w: 160 * k / 128 }; });
   { const sa = T(C, 458, 185, '', 'tiny', { 'text-anchor': 'end' }); const s1 = E('tspan', { x: 458 }, sa); s1.textContent = 'sparse attention'; const s2 = E('tspan', { x: 458, dy: '1.1em' }, sa); s2.textContent = 'from 64K'; }
   E('path', { d: 'M292 216 V300 H458', class: 'ln' }, r); T(r, 458, 322, 'loss · illustrative', 'tiny', { 'text-anchor': 'end' });
   let d = ''; for (let k = 0; k <= 48; k++) { const u = k / 48; d += (k ? ' L' : 'M') + (292 + 166 * u).toFixed(1) + ' ' + (292 - 66 * Math.exp(-3.2 * u) - 3 * Math.sin(u * 37) * Math.exp(-2.2 * u)).toFixed(1); }
   const loss = E('path', { d, class: 'acc', stroke: 'url(#gAccF)', pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, r);
-  const PILLS = [['33T tokens', 24, 124], ['Muon + AdamW', 158, 116], ['FP4 + FP8', 284, 112]];
+  const PILLS = [['33T tokens', 24, 124], ['Muon + AdamW', 158, 116], ['FP8 → FP4', 284, 112]];
   const pills = PILLS.map(([s, x, w]) => { E('rect', { x, y: 336, width: w, height: 34, rx: 17, fill: '#1A1F2C', stroke: 'rgba(255,255,255,.16)' }, r); const hl = E('rect', { x, y: 336, width: w, height: 34, rx: 17, fill: 'none', stroke: '#e6bf80', 'stroke-width': 1.5, opacity: 0 }, r); T(r, x + w / 2, 358, s, 'mono-i', { 'text-anchor': 'middle', 'font-size': 13 }); return hl; });
   const a = anchorRect(r, 14, 14, 14 / 12);
   return { anchor: a, timeAnim: true, render(p, time) {
