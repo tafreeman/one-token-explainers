@@ -10,9 +10,10 @@ function create(THREE, theme) {
   const EFF = { low: 6, medium: 11, high: 16, xhigh: 21, max: 28 };
   let KV_MODE = 'sparse', CACHE_MODE = 'hit', EFFORT = 'high';
   // Fable 5.2 list prices as of the deep-details 6.4 rows; check-facts keeps the two in step.
-  const CACHE_PRICE = { read: '$0.20 / MTok', write: '$10 / MTok', asOf: 'Nov 2026', model: 'Fable 5.2' };
+  // Prefix caching is an API feature, so the label names the API it prices: DeepSeek-V4 is the model drawn, not the one billed.
+  const CACHE_PRICE = { read: '$0.20 / MTok', write: '$10 / MTok', asOf: 'Nov 2026', model: 'Claude API · Fable 5.2' };
   const cacheLabel = () => {
-    const when = innerWidth < 520 ? CACHE_PRICE.asOf : `${CACHE_PRICE.model}, ${CACHE_PRICE.asOf}`;
+    const when = innerWidth < 520 ? `Claude API, ${CACHE_PRICE.asOf}` : `${CACHE_PRICE.model}, ${CACHE_PRICE.asOf}`;
     return CACHE_MODE === 'hit' ? `eligible prefix read · ${CACHE_PRICE.read} (${when})` : `eligible prefix write · ${CACHE_PRICE.write}, 5 min (${when})`;
   };
   let reducedMotion = false;
@@ -240,6 +241,9 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     const ring=torus(0.8,0.06);ring.rotation.x=Math.PI/2;ring.position.set(0,T.top+0.9,0);G.add(ring);
     const GX=3.3,gl=polyline([V(GX,T.top,0),V(GX,0.9,0)]);G.add(gl);
     const pulses=[0,1,2].map(()=>{const b=box(0.22,0.22,0.22,MAT.ink,null);G.add(b);return b;});
+    // The backward pass on the tower itself: one token-coloured layer sweeps from the top layer to the bottom, so the
+    // gradient reads as moving back down through the same 61 layers the forward pass climbed.
+    const sweep=box(5.5,0.1,5.5,MAT.token,MAT.tokEdge);sweep.visible=false;G.add(sweep);
     const ruler=box(1,0.12,0.36);G.add(ruler);
     const tk=[];for(let k=0;k<=16;k++){const x=-5+k*0.7;tk.push(V(x,0.12,4.6),V(x,0.5,4.6));}const ticksL=segs(tk,MAT.edge);G.add(ticksL);
     const Lr=t=>lerp(0.7,11.2,seg(t,0.76,0.94));
@@ -247,6 +251,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       update(t){B.forEach((b,k)=>{if(!b) return;b.visible=t<0.32;b.position.copy(bpos(k,t));});
         T.solid(t<0.10?0:N_LAYERS*lin(t,0.10,0.28));
         ring.visible=t>0.27;const gv=t>0.50&&t<0.76;gl.visible=gv;pulses.forEach((p,k)=>{p.visible=gv;const f=((t-0.50)*7+k/3)%1;p.position.set(GX,T.top-f*(T.top-0.9),0);});
+        sweep.visible=gv;if(gv) sweep.position.set(0,T.layerY(Math.round((N_LAYERS-1)*(1-seg(t,0.52,0.74)))),0);
         const L=Lr(t);ruler.visible=t>0.74;ruler.scale.x=L;ruler.position.set(-5+L/2,0.06,4.6);ticksL.visible=t>0.74;ticksL.geometry.setDrawRange(0,2*(1+Math.floor(L/0.7+0.001)));},
       tok:track([{t:0,p:V(-12,0.45,0)},{t:0.04,p:bpos(5,0)},{t:0.29,f:t=>bpos(5,t)},{t:0.33,p:V(0,T.top+0.9,0)},{t:0.74,p:V(0,T.top+0.9,0)},{t:0.77,p:V(-4.3,0.5,4.6)},{t:0.95,f:t=>V(-5+Lr(t),0.5,4.6)},{t:1,p:V(12,0.45,0)}]),
       shape:shp([[0,CUBE],[0.04,V(0.62,0.62,0.62)],[0.29,V(0.62,0.62,0.62)],[0.33,CUBE]]),
@@ -584,8 +589,10 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     const K=rack();K.G.position.x=0.2;G.add(K.G);K.set(36,0);
     G.add(at(box(8.8,0.1,1.7),7.7,0.05,0));
     const pos=k=>V(3.6+(k%14)*0.6,0.33,k<14?-0.38:0.38);
-    const tiles=[...Array(28)].map((_,k)=>{const b=hollowTile(0.42,0.42,0.42);b.position.copy(pos(k));G.add(b);return b;});
-    const fly=hollowTile(0.42,0.42,0.42);G.add(fly);
+    // Thinking tokens stay hollow (the raw reasoning is not returned) but are inked, not ghosted, so they read as tokens piling up.
+    const thinkTile=()=>box(0.48,0.48,0.48,null,MAT.dash);
+    const tiles=[...Array(28)].map((_,k)=>{const b=thinkTile();b.position.copy(pos(k));G.add(b);return b;});
+    const fly=thinkTile();G.add(fly);
     const slotW=K.tokSlot.clone().add(V(0.2,0,0));
     const read=curveLine(bez(V(TX,T.top,0),slotW.clone().add(V(0,0.4,0)),2.4),MAT.attention);G.add(read);
     const div=at(box(0.08,1.6,1.9),12.25,0.8,0);G.add(div);
