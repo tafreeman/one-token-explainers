@@ -5,643 +5,750 @@
    "track": "quick",
    "id": "00-intro",
    "spokenSha256": "d8618d8f80d8fb7e8e6af3055566eb90d1221e6c7e1a55715c7981ae7cc0b687",
-   "audioSha256": "4ce19ccf8b88d2af2b3596255b23c13efa42b9ae5c72b1bea4a3847742401005"
+   "audioSha256": "1b0143f3b1cefb00a39ab6f11d9718580fd3bde74d043ccb794639e7c9a93a8e",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "01-sources",
    "spokenSha256": "d662257c5a2d94af4875a10acb68fe31deb6a01ccb54161e9df41dd496701120",
-   "audioSha256": "2093d5563cea831d30faf88b346809b3f50d47d3bbf58da213388ca60d3374e0"
+   "audioSha256": "bb93926d74d4208b6f3870eff2cdeecfe0a9e98a04da3931be5a81397f34cc9c",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-03-bpe",
    "spokenSha256": "99a2d2658a1c10abf19511c1a1e9d8a98086f5b1b99ddf2680ebf3c8f842f186",
-   "audioSha256": "7721025a1aa5e88f08c10f52a222929c27fe7917f2cd4f7974a0a8be5163d210"
+   "audioSha256": "3b01b42f1d52e8bf0e9c92bab40675a34503f6fdfbe8220a891cba23d47d511c",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-06-loss",
    "spokenSha256": "d0c86157267e44e59e29fcc570e95ca3c4be29ff121da6a87500e9f77161d282",
-   "audioSha256": "9b8b44f8c6c1e39b868767674c8a0ccf76c07c39f6e6fbc87909b1f174f98be3"
+   "audioSha256": "4a705f945894e67cfcfb78eb8f79e7967344e9c1077a9692be67ea2f7a4332b2",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-10-attempts",
    "spokenSha256": "3a5e070b97a39a35b4f89e50e3694e618c3bdc3734d2ee2c28a35a56c303c22a",
-   "audioSha256": "e490dce0a619ba41e205bcc7465dd78e3af586e6449d161c36e2fd10de83a717"
+   "audioSha256": "2e0adcf8bc1cda7c1c9d57d3e8c80996a4e832aa1502af6a24657acec5f783bb",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "11-grade",
    "spokenSha256": "05b17ec0982cde0a68d50e781ac8d495b8e8703bcb0a026313767dbc62401338",
-   "audioSha256": "074ac3be00042477d31ec520e1158dc2bd49b76b124e7c40609480c480265984"
+   "audioSha256": "dbbe6693aafaed42b86f9c1709aa01c7f85ae249b3f9119056035ba807d66dfb",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "release-gate",
    "spokenSha256": "cc5fe3113fe2fbfd079b7b0ebf7efcf8b8e7edbfba5c5cf3f9e808fc9c48e53d",
-   "audioSha256": "46a1eb066121e671eb7977ac233ba37e0ff712e749bb6d4677884baff8fac004"
+   "audioSha256": "89fd6ae01a3d7f529b50d1f5e179b3a350829b72f39c8ca73fe63e9da0399dc9",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-13-embed",
    "spokenSha256": "6fff4f4687ffffd94486d08de0736c26146802e1d2bf28152d7e3b1416e929dd",
-   "audioSha256": "7463ac7a5e234f214f3bd87a7dcd31b6a213dae8154e52b36da65adc0f1c8d2d"
+   "audioSha256": "33e2895d17f6cb838d7ecc6b44bebcbf2e7e1aaaf4dc99b05ddb5b82e5fdd892",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-14-attention",
    "spokenSha256": "8788ab23a257708ba2eb41c7b25b556289b2b7f23ae5faaaacb9aba3a2ff658c",
-   "audioSha256": "3d3cd6c33aad07a4954cae5fe0617c6cc3919c58ace8cc7b5ae7b1cd19381b05"
+   "audioSha256": "a8d38aa6406c6227bb9d94575d62052a6f16dc02898922c1edd7439a00c8824b",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-17-router",
    "spokenSha256": "fc7af9093d29ae70856b1ba06e342b8589e68bc42efc1e15fed783f952e7b815",
-   "audioSha256": "42abaac18b122deb98d3da24d2e476b38d30d6fa5855d63a287907a294ce1767"
+   "audioSha256": "340c9d547dd562365bc2cbe5bc3a57d5b23be62844e05d3bdf8615c2bb83abde",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-18-layers",
    "spokenSha256": "a6ac477fac8f96fb4ed66e1666ac9070cba51b983d8d63135b8f641d123e910e",
-   "audioSha256": "63ed14e6ec54949d114e377de1e477cb8b4c1436f4bc6fc98f182cb74480090e"
+   "audioSha256": "36d6f4ffc4e3ca1b5a1f023fb2a6f89badf109d9130bc78a64f5abe71d08376f",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-19-vocab",
    "spokenSha256": "63ced8492c96666fa6640684ef1608d8726cbc74d26de2c6fd8169e508132161",
-   "audioSha256": "23be4d281b06e965eeebaee704b83d11ac6783d2c25c0f2747ac02d619e74040"
+   "audioSha256": "1da8faddc306effd6c375c27f9bf93e00ad1c0c51a6e1138e568c20e4ce60d9c",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-21-inference",
    "spokenSha256": "1db774406d597f42de8f68b937f37d841adf4a52d25e9f191df460ff3de9f274",
-   "audioSha256": "cfe3ccb4aaf1482128e4b726c95cf0373664ac23bfa5ee2b1fce53dc6c62d7bb"
+   "audioSha256": "c0207759877b5d202dcbbb88c6a88e14df8f4bdb086f1ea11f929db849a5df3d",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-24-prefill",
    "spokenSha256": "e50a1faec4e6ef746c68576e354286f935de1ea56735327091d4d2f17309bc10",
-   "audioSha256": "f38c4c159e5a25f0ee964f4fa7bcd8c864312d424b0f0608c2f3bdaeafb86560"
+   "audioSha256": "349597cf80c4a155bc51ecdd5f26a2a784a0bc1f039e98b8ae18cac19edc1fe6",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-25-decode",
    "spokenSha256": "9f1818ecf0b20326bd7e55ae03e414d9deb9d3a04cececda9a0c0a08d7ddc089",
-   "audioSha256": "bb4eff0247d7830a2b4c8da08225c4f2e9899ac860dcccdab157f52121ed0bd6"
+   "audioSha256": "1edabcfcced06dc5ad767984cf65b1a57f2bc5ff3d181a51b42a2782a6c3cf2e",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-26-sample",
    "spokenSha256": "66e585690f6441dfa628ea950c4dd3973e8a2f51e8e973185dd4cd9abdc31b97",
-   "audioSha256": "85e495e98a0c019a67836fbad75ebbecdc11994e068ecb2338bdefc15d2250c7"
+   "audioSha256": "db78045a2f7de8729c72d42f3797935c06a0a6a0fae88792ff62e93a55481cdd",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-27-toolcall",
    "spokenSha256": "6fb90763cedd6c0011de835159b0aa630e59447f0731f71baf196eb5e099e220",
-   "audioSha256": "9120701218b01327008b7568296f67dda1df430284d926c917d759eb041c0ecf"
+   "audioSha256": "7ac5a11bf32c153fb9f69a5901d344fed68d77f35ad5c3a51edcf242974870b7",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-28-runtool",
    "spokenSha256": "5363b1d3001cc0c049e6faa3feb90bf8a8f380b8d4f3db1d6f4480916a727968",
-   "audioSha256": "0221029fd70cd2e3d0a516a2f4a0f27eb0a1c146cd3db212b7b6ef6df6737049"
+   "audioSha256": "d86043f4f043757bfea48cd9d54e2a2fd63f6861617f35a12f025950a2668c2a",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-30-prefixcache",
    "spokenSha256": "fb9fd49b6d763d0461a29f945a91f5484393e3eaa4a2eaacb1074362417659b7",
-   "audioSha256": "a1479a47e1dda76c3db227a53b7d3a3590308e942ecbc5416fd7bb88aea5ce8e"
+   "audioSha256": "e622002cf7643ed963e023af769de98cd3049529625e230c00a53a0d187a4307",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "quick",
    "id": "key-31-outro",
    "spokenSha256": "1099f8b966289a079f8b88c8c4482d52c7cf20f4d1536dd38677c147ef484d1b",
-   "audioSha256": "fb2c1fa8e474a2f81de61caf49bbb009921546808f51497296d8016a11b478d2"
+   "audioSha256": "e460c638da683a134b47b024981caab3348fc513bb497979b27a9fb29ac89ee0",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "00-intro",
    "spokenSha256": "d8618d8f80d8fb7e8e6af3055566eb90d1221e6c7e1a55715c7981ae7cc0b687",
-   "audioSha256": "4ce19ccf8b88d2af2b3596255b23c13efa42b9ae5c72b1bea4a3847742401005"
+   "audioSha256": "78ad83c6780abbb1953f3800364f006e8ad784f3e19f7385b475ac62a95a43f5",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "01-sources",
    "spokenSha256": "d662257c5a2d94af4875a10acb68fe31deb6a01ccb54161e9df41dd496701120",
-   "audioSha256": "2093d5563cea831d30faf88b346809b3f50d47d3bbf58da213388ca60d3374e0"
+   "audioSha256": "486ffbef2adf81c3570224c818da63643470a4c95f91a64400a0aa3bd1442cb6",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "02-dedupe",
    "spokenSha256": "08747d7481c4fd9092e7ea06b04da9fd67f50cad2ea00bf14c73cfe223fc0db5",
-   "audioSha256": "6623300e3a29eb13d426ee5fbec7f0c823852be747dc7c523f408cf8b699ab5d"
+   "audioSha256": "424c0dd7e051e312973aabc1b00576937d93092c085dede000db0c62c3cf2d6a",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "03-bpe",
    "spokenSha256": "883c91b0859f4b1a55358193d0990a54e23b90c07eb7ab43329c262672c6ca87",
-   "audioSha256": "bc62b63afb2afed8b931621e5c467dbf7add7f30d4de4e0df129defc49d446de"
+   "audioSha256": "b999d2957f93deb889660e363edc9b7bdad2b569c4cadfd5f5c6b0922af0f9b0",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "04-ids",
    "spokenSha256": "e006a746897975b1fb21d80a3c6c4a26ae1fc7d63be8872e948ff5d68a466781",
-   "audioSha256": "24eb96d8c30cb85fd6e5fff7120171fc59dc698276088a4ce830529ca04f0cba"
+   "audioSha256": "d4fc313ffe73345a5da09005b0299f9da968d35f43029b3930d94ce79f1050e9",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "05-streams",
    "spokenSha256": "c5e151291688530ed9feb01dd9df4a03659c59da85ed96fb58f73cf584dec61f",
-   "audioSha256": "48f3fda1af8afdf8beab1e21592ffce6063539010dbee855f32f06fd96e2ac89"
+   "audioSha256": "502ef0d08c490020563537d523e959e63d2d9deeb079c42647fb3cf7052e5e6f",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "06-loss",
    "spokenSha256": "81d54816a37bb52c6d75107adc3b3368a81665ff6c20567a0cdc5408177edb8e",
-   "audioSha256": "e0b327b15533e1e987d24367dd5331aa4126a721adda7ad0df44cdea4bc8b831"
+   "audioSha256": "f8367e04e42246d80374c3cac74e4d8f3478bdf9e67baf668b7797be77aafcd9",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "07-racks",
    "spokenSha256": "fc9def672ca7c2d20bb77738bfd8ff8cbc5a0783e3f660c952a71f69e71b5eed",
-   "audioSha256": "6c33f955b8bd6a9607af50c0744d15b2ba73fd1124d086bf86feb0935d607ef3"
+   "audioSha256": "ade4dc7fb93fa6c4003d1e18f64581b14183100a0f1d2d3c2eb45b9f8261b8df",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "08-context",
    "spokenSha256": "0bd71ab576e9f32c1a23073408336c95ea2734566e3f88995f4dd0d5029e2d52",
-   "audioSha256": "ce3349339e74ea50643292727855523bb8c6a4dcb3a0742bd69d446b6cbdd38b"
+   "audioSha256": "08f9aa26044b889c33325a845a1367988895f293c53ab42469fa46221420f217",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "09-specialists",
    "spokenSha256": "6510c5b52cd1bd46bf643bde0204b36b602e2c9fa9ffc68f493f59347b7457ea",
-   "audioSha256": "7dcbe6fc156886b3111685162a02f117be1298d18ea474147f08a2f1c5b44342"
+   "audioSha256": "1a8c0993f802fc6949ab3ab8c9b5f48aa7a80b66eec0d322907654d222e88120",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "10-attempts",
    "spokenSha256": "91fe0fef186a16462ee65c63004e185b7a08f2e7f4a5ed82a0fc7f0257479d38",
-   "audioSha256": "d9ba815b1c21f312e4d0d70b946f97e2f29ef37460ceccd995579dc66dc8fab0"
+   "audioSha256": "9d7ea4be62cb904ca85a060f7e4bd841b155da8e8c2f9de35477577a33261e43",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "11-grade",
    "spokenSha256": "05b17ec0982cde0a68d50e781ac8d495b8e8703bcb0a026313767dbc62401338",
-   "audioSha256": "074ac3be00042477d31ec520e1158dc2bd49b76b124e7c40609480c480265984"
+   "audioSha256": "5db13bd785bad69d3eca985ddd408f4720bb1e1d3236f8265c13d2aa1e9f222a",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "12-distill",
    "spokenSha256": "816c2c616babbbbb581248b7b4c2b3ebe0669d37486a66a06e53822f9f426b1f",
-   "audioSha256": "f05186d352235790d1efa0f0dd2ae95bca4d9c01fc2a140cdd82112b3dac8b6a"
+   "audioSha256": "1cc4dfe3d5ba04e1db3ca73aef09210a69dd5baa1dffee3cbf618e89ac18a92e",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "release-gate",
    "spokenSha256": "cc5fe3113fe2fbfd079b7b0ebf7efcf8b8e7edbfba5c5cf3f9e808fc9c48e53d",
-   "audioSha256": "46a1eb066121e671eb7977ac233ba37e0ff712e749bb6d4677884baff8fac004"
+   "audioSha256": "0e348ed592205c84079d289cc6e6f7e96c23f037e7efab52eda9ebbe991f8ca2",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "13-embed",
    "spokenSha256": "3f0fe5113b6b8e0376d8b9b55f434eb1fc4bf09f17ffa00349d3bec3e0c9f7d2",
-   "audioSha256": "04e8ee1f2abcfd4febd9a3c2dd24be89e551aa9f030b2894b8cb132fc2e61690"
+   "audioSha256": "9f6870ca57b954f32962132a964237e99821a100d4d0ad42734665768abc7b5a",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "14-attention",
    "spokenSha256": "0a5888d0b3bbc67f17e2ea1b522661d4e95f5bde9d6723f34f35842aa1ce9ada",
-   "audioSha256": "e81666e17e8d1455a6f37e3b9903f5a407b8a59a8afbee43aee0640969d4e1e0"
+   "audioSha256": "cff27effe21705dff56352cf917073340f6b824e52381f2202b3d9c99e001d01",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "15-compressed",
    "spokenSha256": "5aa3a9c7064274a331c806c443f631a2227aefd47f16a2e2c8158a6729320f0e",
-   "audioSha256": "24d71d8af5ada992aa5480e775add126ffda68c46b4b8c42e5dd79d544049809"
+   "audioSha256": "b53e510e7040999f8751a4667f953f3443e89bbe3dd53f42842578ca92bc80fa",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "16-mhc",
    "spokenSha256": "568aa20874f59e11f4ee554924214a841a89fc62cf8e0782237c8fb785356c02",
-   "audioSha256": "655d4b49cf3e3dd4565b5eb813aceca7a093804391971dc5cb9b031220ff651c"
+   "audioSha256": "3edbbd0d08c2364e8db64dcf962b741d2bd6621f5dcb681962486648fdc656c4",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "17-router",
    "spokenSha256": "3cf8c70e88492f298ac34269483cfacb3ba9d5ff253cb0f5debe2f69fd45f1f9",
-   "audioSha256": "33e85e1c9f3a12599f5c6217ece026c936eec2677383aaf058db070dd19aa190"
+   "audioSha256": "f076e33f6ef98b8737e2484c0e688ca7c7159d2462d22d2385001c9e8a5dbdf9",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "18-layers",
    "spokenSha256": "3870c391a8cc7f2971138b92c44a586d09794e2e8b20f3427cafd12715961158",
-   "audioSha256": "72d6c1109fa69542b591466f04e5ffe2d4c7100412cffa675d55d3b08c8088b8"
+   "audioSha256": "efca0891294fcf5ef42521a928cc979b70e055295cc2351ada79be4d454ca039",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "19-vocab",
-   "spokenSha256": "28a05d3c57decab3e4e8bfd5472ccccafe0a41c2c4cb0ce6f8f850cf4c672206",
-   "audioSha256": "849c00f854b6f45688be105fad285487e8fa7b8ab2217601dbed4d8e8efbf72b"
+   "spokenSha256": "dc908fbe5218f6b3b594938297b462dbc9df6e8c49c344b456c6fc37400370b7",
+   "audioSha256": "619fcd56712193367a2486eccd08d850b0513162586ccd9c2e1ca25ff36eaf15",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "20-training",
    "spokenSha256": "f96162f113157fb3466712163612028661eae60e471062454318c4246cfdf9c1",
-   "audioSha256": "0a494ab544c46cafb60525f30fff73e05d89c1fe759ecbbd99ef060288a835dd"
+   "audioSha256": "0b568e0ba564e33233a7772d2860f3a63aeb73a8ca96a16bbafb8cac5b24ddf3",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "21-inference",
    "spokenSha256": "e6043145449db7637bb69154ba07650ce881d7c4de1db066a4e7cfebb676585e",
-   "audioSha256": "6f48b46d19a38796f159cf55f68a650a163604d720da5876c7a7fa87ae794ca9"
+   "audioSha256": "eaa188f487be1f859a8cc48491f6fd0e4a0794fe0aea58a9b01f88f166dab258",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "22-gate",
    "spokenSha256": "d1700e2ab129b6118037cc33c217bffd326883004d680808f42fd2e16646b258",
-   "audioSha256": "b0d9265a3d388c6b6d33fd1c1233a8064cb69731c0210eba17dcf5b797ee422a"
+   "audioSha256": "d9ee4344693110a34ce30901e59c63cb06a2596b06e383bee9aff0fdeff33bc0",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "23-batching",
    "spokenSha256": "452f70546a0fcb8d479b4598c874d149c33a9d5b8f1cf8db9007f980cf1de53b",
-   "audioSha256": "038996194fec32a6b9815346ddda8cacc35048dabc3f8968622a73219ebe772c"
+   "audioSha256": "9ed4b402b23de70dfee8ce9f04d895d73c24457e4b041b2580232be293d6762e",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "24-prefill",
    "spokenSha256": "bc05f85e487f3ecc0e6086810507db86fe12dc85778461a477113db5ca77471c",
-   "audioSha256": "7469c0388de402faf51ebe87140e6bfb7e7f48a2730ba75b5335d4dadb855808"
+   "audioSha256": "f85408a1ba0c7099b2f05787c89db75e5a2405987028ecaad294c205ca4c40ca",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "25-decode",
    "spokenSha256": "604726091cc573e90bde407113bb82e1ce8f21a783594d35926446dba3053927",
-   "audioSha256": "6677aa1f60420e1516260ef77876fa84f07d88c0c58f6bbe4e04258298669f0f"
+   "audioSha256": "6e02e734db575a06433c2a78e8b390326f70bdf11d73f5120872e14c5c202627",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "26-sample",
    "spokenSha256": "f016993233dccd6e2e6fe311aa2be7bfa77482e5081b8a97d120fe4623fd02c9",
-   "audioSha256": "8083b96191d93e6526e247e20889e569b4dae1dabaf396cb551319d9e490deee"
+   "audioSha256": "3f044cef85be8ab5814ee4c8f1ea119f2db942a004009b05b39bf2f367381f26",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "27-toolcall",
    "spokenSha256": "c0351f98446bde65338c625a071d5e7677f0a38edae372a402058c238fa14598",
-   "audioSha256": "a2a73708d7574244229434c96114dc9056db8610d615eb00efbc815469230309"
+   "audioSha256": "b85975bd58731ae8adf5163ce08f2f144152a371d35ee0ef0c1bb5764b044203",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "28-runtool",
    "spokenSha256": "47c196a78d8ec0df6eafaa1bd58f52892be182c90384188d6584a7b70c407632",
-   "audioSha256": "ef98bb7e70625afc3a92ca44b3925f8430c3aa19e38e77ae66eebd9aa97826bf"
+   "audioSha256": "2ff91ace5e850cd5b778bfd05d4a9df2e7c7e7bd75a34c6a54c691d8a51a18cd",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "29-newrequest",
    "spokenSha256": "9370c23e6a2aa891ef465d8621022cb778185491d43a4aef0f16434f1fd34c26",
-   "audioSha256": "1b189335ba1666cb01edca1a8509084fe52b0c6be1267dd308b94c741246fa1d"
+   "audioSha256": "ed30abbf5e2708eafaebd68e60f223da87c1017c9c599152c2bab9d8e1297762",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "30-prefixcache",
    "spokenSha256": "4516164cdbd5ff6b0f746c4e135bdb2720611131e9b4730b6ff6e0e68565903b",
-   "audioSha256": "058ebb4f25dfd7d464ff19a48781a7d0459f32335b274bd0524dccd8b4ae3928"
+   "audioSha256": "1ba8106c3d24339a39e09c055e7af6ccc288cf4c840bf81c0d4cf92162fefd23",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "story",
    "id": "31-outro",
    "spokenSha256": "12f4542a9145ff43abead7bfacc4f4398a9ecd492ac03cfcceee63c8a16e9dc2",
-   "audioSha256": "b1342d64d5a9ffd1b25ad5be250391d82cb8b41e5dc67ce915875eceb73f928e"
+   "audioSha256": "29b8aad51f90dc2180c08011769974f274b4b851f9b456023c27208faca22458",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@journey"
   },
   {
    "track": "deep",
    "id": "hero",
    "spokenSha256": "91ae088420a15b8dccae1e1b381b3cf2c9acd7f8edc69525f2aa2274fd38e3bb",
-   "audioSha256": "afe932dd87cfb64d8aca9880fb90e5dd59e2150ca7d1dffe8b1b15509017363f"
+   "audioSha256": "5811692589ebcaead70dcebcc8fd8ec3e8bb5a03fcce342192bf05791ee7de2e",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "p1",
    "spokenSha256": "581ecc83f734cfa192f949d262a1ca2ea3ff402e1e0326f831b639d57f00b343",
-   "audioSha256": "349d8fd19034e28d37f3bd12e9f165e74cd5beb2fa145387547c67396428633d"
+   "audioSha256": "dfec8cc7780f191dded53033979ff72ea48dae6b722d4363b6b6c3f96e2533fb",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "1a",
    "spokenSha256": "fe32057f6d16099106be84dc74505a36bb41dc37805a11e8b25bb30a9488e731",
-   "audioSha256": "94a35f2f035bb8b408e8e4454c0045984b35913fe52a86e966f72261a3dde21f"
+   "audioSha256": "353ae05fbd2e9359f33eaf1721868bc5129c7309f43477088ff6ae48a6808ec7",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "1b",
    "spokenSha256": "45a4116c2c1a32f3753c9235efbd2d14e69b2c52d430ffdeb095a27fd86a1c31",
-   "audioSha256": "8ca22dea96b00783740e7050539cf5899507e2dd00fbab57833cccf53db497ba"
+   "audioSha256": "dbfccb9783520157ee1d9872d11bc7adac08344f3c0bf0d0ee40ceed1721f133",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "1c",
    "spokenSha256": "5523f82b427e5a9d9b2f103f3fa8e6f4b50204d678917083fb9f6edb2fe32a18",
-   "audioSha256": "9b4a2b244a14c0edb77a3dae8ff5edcc9c03e53c3144434db3963a114c793d4f"
+   "audioSha256": "64995534136ee1f7b6b99ee3e0a0a3eb6ffb09b1dd2a6da5963c96ffdaccf28d",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "1d",
    "spokenSha256": "79feb6166dd9ebebffa5bdfd59ccb4aa2f283aa81c56ecb12db42dbf3fd4660f",
-   "audioSha256": "441d5b960b7565835e32310cbd88d2815dde4ae36ecec441199a0aa61d29b281"
+   "audioSha256": "3d27f3603697fd858246d03cc53b943abaac78a6b90658ec069836f38babfe1d",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "p2",
    "spokenSha256": "a53f9b222a9cbbb25ed814f638ec4222f3d3ceb2c4ff6dc85c23481366b54d4e",
-   "audioSha256": "7cf6316679d58511717b4d2b4622645e711039ecd7f2118a17fcadb1d4aa20c6"
+   "audioSha256": "0095941074229ae8eb2393e7c6405498f718938eab9014a296dd653c42874523",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "2a",
    "spokenSha256": "b013f2d87d14ba77c057a1629e09ba297c468c5e3d412dea264f97c9bd9d32c8",
-   "audioSha256": "89498b435f3c5fc1f28df381fd9ab41e65d6ebc4fab11568b7a1d16cdce3c15c"
+   "audioSha256": "0d73ac46696df807c6452ffe66104e6d6a2375352eebca03eca8c4e507e58392",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "2b",
    "spokenSha256": "53612bff31120180e9d7b253c5516131671aecac972636bb11d5586eb1521fdf",
-   "audioSha256": "fc1a601d67dc3711352ba78db12c8c8b92d7c2b0543460a34ee46a35b82db587"
+   "audioSha256": "7beaf9381cb5b804f8516e61d1c66e33b3adabc32ae6f87040ccd6a0643acf1a",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "2c",
    "spokenSha256": "6fa2cc9fe87fbdf94111c8fe83f4a497ccc2bddf6cb13d7f5061df27b1b702d0",
-   "audioSha256": "90fd04ae2173b7ff0d388e2ad1e42735ac429c3e21e9f7f2dae3bef5cdf0fc17"
+   "audioSha256": "477202948b6acaddb9e91a2784d7f875ad47cf67d3205c2adff50fd3de79aa37",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "2d",
    "spokenSha256": "0ffb5deb3bc14d800c26c6d8560d805915c67060f827f2dfd23dea03f6bd6b06",
-   "audioSha256": "881f425b3e2cacf1adf8439ee55cce70532ca6fb7ac3c9b6b9906f368fe9a7d8"
+   "audioSha256": "db76ef366606c4aab612ed9fa9b8bb6dc864914cad6b7f2c2775edc91d47a74a",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "p3",
    "spokenSha256": "633725101657de837eecde06c9e12a85ba4bb99e976dfc5b40cd230a0ca80cac",
-   "audioSha256": "b7f0af7ac0e3f3aa8813ef6d4ec22d4132ca7d41af4396375511c0cce41f3235"
+   "audioSha256": "5c75d2374e5cab4cb13ee812d9e6683cfc66ed697baa317cec044f22e0030ce2",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "3a",
    "spokenSha256": "f4b4ec44416c8d0d1a319e56c4c8f4b303be093038297a62d16ed8d3fc315f5c",
-   "audioSha256": "358b973105d8e740962f397b3741604493354f815d99c33e52371992b5b9f18b"
+   "audioSha256": "fcc59488ebfda019b344986c6b01ff5a9a52093c4761eb905d004f180fa9c559",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "3b",
    "spokenSha256": "e25e276d6791c4f62b15472e8e46c03357d8b6c5fc647e83f9fe228494938803",
-   "audioSha256": "74aa146dc92f7875b111df78d31bef4663595491ba90408ef102c3294892652f"
+   "audioSha256": "f445682d3eae1bae83ac852b5744520299414e809bf8e989892ba583f0d267c9",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "3d",
    "spokenSha256": "c46c5b8d8b7b2019f4fdb610ca7acad1ceb4f422b911c910e1a260612574fb15",
-   "audioSha256": "071590c8a39a67fdbffb0bb64b866249fc43a6d2e69781865241c1763ffbd57a"
+   "audioSha256": "f643824daa5435a5f24abb41fd74f4433d5b71e5e878286ceecf24b9c3fb014d",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "3c",
-   "spokenSha256": "9eeaa5ffd04e9318915fcfbfe4a446a5a80f6c74f61b0b3f82e1d532a67ff9c4",
-   "audioSha256": "eaa0aba05ac36de4987c5da2c162b7a0aaba6486a95b010b23007f606fea2e9c"
+   "spokenSha256": "d4ef3a769809919e0c407fd0cb9c4861cbe1a52659ea38bb9cf20e1be1abdfd9",
+   "audioSha256": "0e25ffa22ce158a6ff72953ef82185dc73a5640d6841c6ed7a5f568bc8260947",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "3e",
    "spokenSha256": "4a599cc6a6d061fed84319e1cbd726c2b0d212f40a360af760f39550a90156a6",
-   "audioSha256": "f7266a295b9d0746579091794cc17742c259270b6ecefc4c9ee1d2d3df9146a6"
+   "audioSha256": "769b5877868d1222ddd3dc5cae7faacccc755aac9636e550b3dd93f5ac3c2575",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "3f",
    "spokenSha256": "1ec10c75b8bf3a8c080d67bb211cb0078618a2d49d069bbef4eb51b1b7a3de55",
-   "audioSha256": "ddbc1945907c26d0a285a25ec044a2033c5ab29759239d03f9811f0c661c8479"
+   "audioSha256": "6d345418fa24d2b79226af9e0b235903fba5c89310773547634d5c632c93d487",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "3f-classifiers",
    "spokenSha256": "4eac292c6753c46d83e44ba278269f6b9012e6d85f5abf24938fa29e0870c828",
-   "audioSha256": "27bef89a25016e489060269039cf188c006624b52a53fcb56b8efabbaf8387f8"
+   "audioSha256": "2023df8d2fa15b0aa0f2a2d3a26ed3bfbb9a7607d798edecaf5e0e9ea89660a9",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "p4",
    "spokenSha256": "4bd1fd42ef4c90d5d4d91ea69cc2736c94304ef43be1bdf3159517b1f34b4ba6",
-   "audioSha256": "4464e3169abe6f05561437d9dbecea662d0084a5a668161b6caccea68529cb13"
+   "audioSha256": "b566d1944f9a1dc18a868f3383228feca6c0e2b74f4a0a1ecf7e2969bc7f2e16",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "4a",
    "spokenSha256": "816fe8a6047a9201968e19080b25de50901f935c825731e7b6ad1cf480f05dc8",
-   "audioSha256": "b9026bc34bca58e94d3945205236e6d861dc6531024e27a7ef32d01b590c19a6"
+   "audioSha256": "9dc8284c076bfd1a0c2ec1a9b0497633bb36b94942785059d09729ec3ff46f83",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "4b",
-   "spokenSha256": "b8cb4096e86a9ffb2708ff6efef94def987e4838ef638f05259786e3e4571f46",
-   "audioSha256": "13dc73cb0bb5a2829d05698e30d306409623fc913202bad35adb97f39840cf82"
+   "spokenSha256": "af4836368285f6f92d133614de0d7eb8c7e51fdc6a08976eba976cc70f3a01a5",
+   "audioSha256": "f0de6e1eac2eb6b1a1041d951ac56f64d1a6963968bc09e2ba16965285a37c4d",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "4c",
    "spokenSha256": "4cdbcda5275c69f55078f9ad8e3eac47ed79e734212be9f784e0cae5d80c6040",
-   "audioSha256": "4a9da3ec238988ac640963d48bc7b6717b64de67743de51ec236b4fec2c795fe"
+   "audioSha256": "581cedd80910f918fc5d66f5c6adf62bd190ee3b93f78d2720bf2d3d1a54a6da",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "p5",
    "spokenSha256": "b6acd555b4ab4ff4d2ab250fc19dc522f6358d1ea8cd33292a5fbc9f160e7d10",
-   "audioSha256": "3224346fea39b78e02ac54fa045359dc137cce30e22ef1e5421c8dbc394b01f8"
+   "audioSha256": "338bd0e2ad9859d6208cc6b3734a3f4207ae5db1408ba5b1b21572fa12501d6b",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "5a",
    "spokenSha256": "eab5a0148689cf47afb69e98a11216f543c4903d95b212858029cb5643a59017",
-   "audioSha256": "5aa3c472e644b975cae8fdde3d7010ceca9dc016c07c40c568e0fd1a06cbb5e9"
+   "audioSha256": "a9f5756843335cf11addc36713d10b0e93dac603ac1ae271097111dad48aff27",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "5c",
    "spokenSha256": "34a94192fa6b84b9d6eec9761f789fe6679bb3cde3b5d5cd0dcde5f18831f00a",
-   "audioSha256": "6f96210267f667fb1688f796a02ad0e4e695c678154858d6c19dc814041cf30e"
+   "audioSha256": "db9ef62dd94abcded472e0bf20a333c41752b7de7c74e9e16dbe6b5ed3eda552",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "5d",
    "spokenSha256": "97b226fc258d484e2c935cb1e81b896879d1b55484f111583580eab3df4e0b09",
-   "audioSha256": "7c03012d8ff97a63457dbcf552929afaf7291275984c0b00a7b69fd919b3142e"
+   "audioSha256": "2d930486e300082b1508df8ca780653ad2dc155cf33ec7a6141153f1b41e401d",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "5e",
    "spokenSha256": "e74cc89d617459406ec8b156719f902d65aee217152042087628b8d87a52ca26",
-   "audioSha256": "02c5607c184e315afe61af0a73f86557ee26cf5a797622e04f66316c577155e2"
+   "audioSha256": "01362fbf3724175c9c981ec582173fc039e22e3d44893e5c3b87bceb434e1a0b",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "5b",
    "spokenSha256": "514e7ad82ee507419fff62bc4fb03b8ce61f50f510dd55a4537213d23976dffc",
-   "audioSha256": "d072ab1a7f5e5bc293ab9ca73aa9a01df19a1aeb96d20df92a1ffb157a236e6a"
+   "audioSha256": "06e468baccb43918f872081d68c4e42c6cdb6d642075d7ea5382fabd2b320dd8",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "5f",
    "spokenSha256": "f5d19024402b53fcb13eb5092bc69a44a5cff505819f9604578ab41b35c6a643",
-   "audioSha256": "a5248de977907416b61e98900422e8f5af5ab354e2669211c3d5cec757b39864"
+   "audioSha256": "f8700a4fbb6f48f8000054b215ee216e215a985380972c19ca60725c9662f1eb",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "5g",
    "spokenSha256": "d6ed4b90d993a9091aec70a1c04684ea0b6f778275ff183231eadafd3c4c774b",
-   "audioSha256": "510057734b39a6feb8c3d21295630ceae80380614a8667f1ad48fb3e23e2aafe"
+   "audioSha256": "03089ced5621c179be59c743e1b8e54dcd38e24b55bbdb0e470ae655dd1af6e9",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "p6",
    "spokenSha256": "46f537263d444a29c2431f487874a353fb11cbc05af67d6628adc5eb22fe3eae",
-   "audioSha256": "63c47721cf910e5ec2350638cbc7a22dc235e6281d725a4d2c6491c5b7d249c9"
+   "audioSha256": "67989d47991c2fd2045b8875ba8d4380a903dec5889a041b508af6c28faa5b77",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "6a",
    "spokenSha256": "504a066cdf1a4adc020b1cd25603d624f2ec5d4ee0c815f9783cb694d942b34e",
-   "audioSha256": "b1c42c8539633036256eb68d83cce326043e6075c884bc05db39884fc873d0b7"
+   "audioSha256": "31d7a624e4ac8c61f24dbf737ca9a43f4746acf5f5b412daea13da7fd8da3c04",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "4d",
    "spokenSha256": "7d45fa968b61718cf1200f337dbacebacdb4f652657c0268c891d60bf7374150",
-   "audioSha256": "f0c592d024c1ffc2886992f513bcbbfbc94e20d3fcb2d685094a03a63ea2acf8"
+   "audioSha256": "b9e323249e6d0d3b5f38f5e2ea2dc905f4f26eb31ffb0df985397309688ee7a7",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "6b",
    "spokenSha256": "fcac2c9ac7926f09f18abbe0fd741a61b9a32ac414b7579285e7fc2a7db940f6",
-   "audioSha256": "3e45d925bfb87877c3ddfb65482c8517b3d2c07ffb39a8286007013a790db521"
+   "audioSha256": "ff1187798658d4a143a87f942f7ebee3b8460c89c6ef3a92d2f0c620feace5e1",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "6b-tool",
    "spokenSha256": "5fa048f3591a7ce8bb39b4470ff5d50a56d68bd15cf2ae51a2e8835621e96bbe",
-   "audioSha256": "96ad8dd952781d85516ddaf5d684e3972b1bfba38828b4fd4ee2e66590206537"
+   "audioSha256": "427909158406729e13bb88970c79a8926b2a5e64c459b01dfaaa41aa3b661775",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "6c",
    "spokenSha256": "71b10e985e562dccf67f5a1464f3303ca50e4006a58a3540e9d6914a19da9f41",
-   "audioSha256": "c9541e64b24a1c146bca7ffd9c3376e8d708d15db8ee72da0186a34ad20f4211"
+   "audioSha256": "c1fd62684cb8a0f47b0221a9906ecdd3990cb7a25da228fa88e1d328df6d5574",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "6c-draft",
    "spokenSha256": "dc33ab5753fa5bd1e6dcd96d8b24c9da132b9b820d08d44271a0a0d84843fa63",
-   "audioSha256": "d20fc04067cc60c7cedbf0abf33ca792aaa985fdb9656c5e15283d5f8ad20cee"
+   "audioSha256": "c000d56d327db475d2cfb44eafa1fd0cd2564968ffaf272246272ff5e4b7685d",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "6d",
    "spokenSha256": "5f2d58896065947fcb3728798046cd432a090213811959790cc37437b25a3956",
-   "audioSha256": "66b87699fbcebc6dc30a94b4e79426c0ef028ff62c8f9eb3daa2e1d39ae05ef5"
+   "audioSha256": "093880a1ed7f680f2b48668231499593f910f9e807613581eae3e88e4b10a0fe",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "6e",
    "spokenSha256": "b21f715c63c2937a75a67f691fceb8838a3360e42022ad259428c52dcb724969",
-   "audioSha256": "5aa27b2b09c03828f5d045b8be349ab2c1f90fcd132fd157f097d9169640bd69"
+   "audioSha256": "fb307d299f580bfc180ae6327574dc06b1cea006a722bc2c85fd5375fdce75b5",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "p7",
    "spokenSha256": "f0c7dd3d59d141e1c05a3769b0cef91e8fa4625f3675701b94684a2e5f6d6522",
-   "audioSha256": "f77e77785f74e61bd2d8e499cb301e56919409af86bc8a7ad94058a02db3f9c5"
+   "audioSha256": "64e3b4cfb91ade4ce98ca4afaa0b4a475eb77b641906e6e8136243d365545ad0",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "7a",
    "spokenSha256": "8ca3b0f1ee88e6a29560f1a9151fe5404c01db9e670641aef5db620701725d03",
-   "audioSha256": "40c6e5ad0ee775cc9992763cafd4601cbbc84494374219737dcfb7978d538484"
+   "audioSha256": "bb858c1cd5845448e901957cb447beedcac0791f15b85fd03f1dbc25903560eb",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "7b",
    "spokenSha256": "66fc7d38a742ea5bb10aad52e0e976c296e8ae640d2a3dfa7c9bd4884485d5d9",
-   "audioSha256": "0a7dd694dad03f659f96b142ec1fc2c9feb75568bec4c835098d8af120e217f0"
+   "audioSha256": "ca7b6d5e964d879864061d86eb381286e2449df31f773ba6757cc30f24fe2c95",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "7c",
    "spokenSha256": "1734a38b7e13555b5fc9e027ebe6d34f23a8bbf48f23cd2d3574f63f877136b8",
-   "audioSha256": "e1e1f803715024612fa7681f7e5943ff355b7249bfe9f5cd038924c622ea32c4"
+   "audioSha256": "1242037f6f02faed1a119276fd413ba1d5fc9c53a8df9c15d37d4a1b547da80d",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "7d",
    "spokenSha256": "1ed66ab2a45c80855df956ea0da9daeee3f8eecd45383cf3b7d1df1e3a2eeee7",
-   "audioSha256": "1eaf24fb0b6748219530b2a41a119064db56a97728b5744c90078e3899d777d8"
+   "audioSha256": "c4b24a9aabc143b7729b00a9e2792405ac6b493af0f81aca656ad83012a4db6d",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "7e",
    "spokenSha256": "bda674bf4e7841c8fa2bbb32ccac24933d78b11c9f1d1bb687c1a7506fa6d9e5",
-   "audioSha256": "b0ba405b70e0e38ba10881d90c5872b6d59c1f42c3c0f5ab1c59d0690e3f67d6"
+   "audioSha256": "1b0cd00bd9cc6e95e25a12aaeaafb6bbcb6787459ffb580a0d1e4d6cf724de07",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "f1",
    "spokenSha256": "ace63115a9757229852749cc90a037e80bb53b6ece437f69f9ed4ad0f8e8c84a",
-   "audioSha256": "fcadb7c7783307b6ae5eb60cd27b62fa356ef785f6b6c06050557036fe6a198f"
+   "audioSha256": "b8efa8bec93fcb9dba4c2fa04251bc6880544c1d5dbbabdaff861f2823e66272",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "deep",
    "id": "ledger",
    "spokenSha256": "6026501f319f55fa07dca29d0b1a37befc228f26c6a50988e386cff151939b1c",
-   "audioSha256": "44a7792ecbbaadcbc054535d2d92a1179272a36e5d1fe88e7b565f4157ef1815"
+   "audioSha256": "f86b8c9573827ac8facce3fc9e0240c7eb5fecea024ac10cb8f97ce535659829",
+   "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
    "track": "everyday",
    "id": "00-intro",
    "spokenSha256": "33ece62d03bf897711263dde9e8766c10da341a1f70a9179d92b2ee032f7d2cf",
-   "audioSha256": "d12ce0b96fac3daaef756f04a0bf737564007a4215134e36d75d53e0ac275c31"
+   "audioSha256": "8ca00f33e6e0c6d613af176e2f9edf2224cb18b92b78c3fde5be547ee37ca4cd",
+   "voice": "elevenlabs/eleven_v4/HUhzc6T3O7ac6SwrrqL2@everyday"
   },
   {
    "track": "everyday",
    "id": "01-pieces",
    "spokenSha256": "b890d4f5fdaab79674a6fc713e09015b72d5fe2bda6b6ef04190d670deb91286",
-   "audioSha256": "2f2dc7361244c374e02a94fa1e381931973ccb3f3e08d4bdffcd8b1e258bb828"
+   "audioSha256": "12135ce20693a79eb6c6c940e5e971e0a81dc214f66eda6e9731ebed8c96950b",
+   "voice": "elevenlabs/eleven_v4/HUhzc6T3O7ac6SwrrqL2@everyday"
   },
   {
    "track": "everyday",
    "id": "02-practice",
    "spokenSha256": "1f129b1d769eb0a350b098a7b7de39f9cda9099addb5edc2d7da1c83711cd456",
-   "audioSha256": "2531b7055d8a16e89f2cbe251c9bb5deb1e3b3b895fd4784ceaff3e230c98aed"
+   "audioSha256": "049752322131184d7764d12aa62b4505f650e221a126fdeb026ba48428c0445f",
+   "voice": "elevenlabs/eleven_v4/HUhzc6T3O7ac6SwrrqL2@everyday"
   },
   {
    "track": "everyday",
    "id": "03-clues",
-   "spokenSha256": "1ef81a4e9337f4a7682e55a9f1f2275b798fe30850ba1ea7ec917a5509d4d9a5",
-   "audioSha256": "9d67c5cc9c3d03f49cecfd5badbca9f1fe0f12f932be2e72f93d797b0acf17b9"
+   "spokenSha256": "e7e028825b7c666617226e8bf842a3f174525790c301fc6fb944456d0d628c22",
+   "audioSha256": "385b237f749df042fec1aaa77f8d8d185a3fc0bff7810467c6283d9e1033dee6",
+   "voice": "elevenlabs/eleven_v4/HUhzc6T3O7ac6SwrrqL2@everyday"
   },
   {
    "track": "everyday",
    "id": "04-helpers",
    "spokenSha256": "a66ebe8298dece32b6facc2182310db5849b463ddd6607c4c80bbdd4ee8abe7b",
-   "audioSha256": "45b8fa0db7398cbaca2574af5e2915447603e40befee17d5c7fddea1b5ed06f0"
+   "audioSha256": "9bc91d06359581e6a3b983f63d0cb4f4dff0e79cc143596d02a0a642e2e37101",
+   "voice": "elevenlabs/eleven_v4/HUhzc6T3O7ac6SwrrqL2@everyday"
   },
   {
    "track": "everyday",
    "id": "05-reply",
    "spokenSha256": "46045adf1abd0311c41c53f15f3f692c93d19bab4209a057d51346be2be1af58",
-   "audioSha256": "2789937009deb108dccbcb0affa1b13b6e228c6e7ccbd70c3818b3340652f059"
+   "audioSha256": "f0ab8f765cede9d987285fbb7734323e91f0381709ab8278346b9d64299e6727",
+   "voice": "elevenlabs/eleven_v4/HUhzc6T3O7ac6SwrrqL2@everyday"
   }
  ],
  "pendingRerecord": {

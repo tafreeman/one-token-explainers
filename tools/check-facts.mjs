@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { drift, readLock, pendingStale, mixedVoices } from './narration-lock.mjs';
 import { modelSpec, staleClips, recordedText } from './narration-templates.mjs';
+import { build as buildDeepTech, render as renderDeepTech, equationStops, OUT_PATH as DEEP_TECH_PATH } from './build-deep-tech.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -228,6 +229,26 @@ check('pending re-record ids are not already re-recorded', pendingStale().length
 check('pending re-record ids name real clips', pending.every((id) => lockIds.has(id)), pending.filter((id) => !lockIds.has(id)).join(', '));
 const voiceMix = mixedVoices();
 check('each narrated track speaks with one voice (record whole tracks with one profile)', voiceMix.length === 0, voiceMix.join('; '));
+
+// 10b. Deep's optional Technical reading: cut from the drawer's prose, spoken forms plain, nothing recorded or pinned yet.
+let techData = null;
+let techError = '';
+try { techData = buildDeepTech(); } catch (err) { techError = err.message; }
+check('technical reading builds from the drawer prose (node tools/build-deep-tech.mjs)', techData !== null, techError);
+if (techData) {
+  const deepScript = JSON.parse(read('shared/narration/scripts/deep.json'));
+  const deepDetails = createRequire(import.meta.url)(join(ROOT, 'shared', 'engine', 'deep-details.js'));
+  const eqIds = Object.values(deepDetails.steps).filter((st) => st.eq).map((st) => st.id).sort();
+  const techIds = Object.values(techData.clips).flatMap((c) => c.stepIds).sort();
+  const cues = Object.values(techData.clips).flatMap((c) => c.cues);
+  check('technical reading is current (node tools/build-deep-tech.mjs)', existsSync(DEEP_TECH_PATH) && read('shared/narration/tech-deep.js') === renderDeepTech(techData));
+  check('technical reading covers every equation step exactly once', JSON.stringify(eqIds) === JSON.stringify(techIds), `${eqIds.join(' ')} vs ${techIds.join(' ')}`);
+  check('technical reading sits on real Deep clips that carry the step', Object.entries(techData.clips).every(([id, c]) => deepScript.clips.some((k) => k.id === id && c.stepIds.every((sid) => (k.stepIds || [k.stepId]).includes(sid)))));
+  check('technical spoken forms are letters, commas, periods and apostrophes only', cues.every((c) => /^[A-Za-z ,.']+$/.test(c.s)), cues.filter((c) => !/^[A-Za-z ,.']+$/.test(c.s)).map((c) => c.s.slice(0, 40)).join('; '));
+  check('technical cue times start at 0, rise, and fit inside the clip duration', Object.values(techData.clips).every((c) => c.cues[0].t === 0 && c.cues.every((q, k) => k === 0 || q.t > c.cues[k - 1].t) && c.dur > c.cues[c.cues.length - 1].t));
+  check('narration scripts carry no technical block (nothing is recorded or pinned for it)', deepScript.clips.every((k) => !('tech' in k)));
+  check('every technical clip is a stop that opens the drawer (not a lead or phase stop)', equationStops({ steps: deepDetails.steps, clips: deepScript.clips }).size === Object.keys(techData.clips).length);
+}
 // A KL-penalty sentence with no hedge (can, may, V4) states a recipe V4 never gives. Queuing it for re-record is not
 // enough, because the old audio and caption still play: no spoken line or caption may carry one.
 const flatKL = [...recordedText()].filter(([, t]) => t.split(/(?<=[.!?])\s+/).some((s) => /K ?L penalty/.test(s) && !/\b(?:can|may|might)\b|V4|DeepSeek/.test(s))).map(([k]) => k);

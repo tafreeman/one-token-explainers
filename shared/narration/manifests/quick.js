@@ -7,28 +7,28 @@
   "token": "sat",
   "voice": {
     "profile": "journey",
-    "name": "Jade / Zephyr",
+    "name": "Alice (ElevenLabs eleven_v4)",
     "note": "Forward-only Quick path; re-recordable in Audio Studio"
   },
-  "totalDuration": 195.08,
+  "totalDuration": 180.4,
   "clips": [
     {
       "id": "00-intro",
       "from": "00-intro",
       "title": "Intro",
       "src": "shared/narration/audio/quick/00-intro.mp3",
-      "dur": 14.08,
+      "dur": 14.16,
       "cues": [
         {
           "t": 0,
           "s": "Follow one token through a frontier model."
         },
         {
-          "t": 3.04,
+          "t": 2.891,
           "s": "The token is \"sat\", with its leading space, in the sentence: the cat sat on the mat."
         },
         {
-          "t": 9.72,
+          "t": 9.99,
           "s": "The model is DeepSeek V4 Pro, whose design is published."
         }
       ]
@@ -39,14 +39,14 @@
       "title": "Sources from everywhere",
       "stop": 0,
       "src": "shared/narration/audio/quick/01-sources.mp3",
-      "dur": 13.84,
+      "dur": 13.36,
       "cues": [
         {
           "t": 0,
           "s": "Chapter one: data and tokens."
         },
         {
-          "t": 2.47,
+          "t": 2.894,
           "s": "Web pages, code, books, math and synthetic reasoning traces are pooled into a single stream, thirty-three trillion tokens of it.",
           "d": "Web pages, code, books, math and synthetic reasoning traces are pooled into a single stream, 33T tokens of it."
         }
@@ -58,14 +58,14 @@
       "title": "Byte-pair encoding cuts the sentence",
       "stop": 2,
       "src": "shared/narration/audio/quick/key-03-bpe.mp3",
-      "dur": 8.97,
+      "dur": 8.64,
       "cues": [
         {
           "t": 0,
           "s": "Common words become one token, and the leading space travels with the word."
         },
         {
-          "t": 5.14,
+          "t": 5.472,
           "s": "So our token is \"sat\", space included."
         }
       ]
@@ -76,14 +76,14 @@
       "title": "Score the guess, send gradients down",
       "stop": 5,
       "src": "shared/narration/audio/quick/key-06-loss.mp3",
-      "dur": 13.15,
+      "dur": 11.52,
       "cues": [
         {
           "t": 0,
           "s": "After \"the cat\", the model spreads probability over the whole vocabulary."
         },
         {
-          "t": 6.45,
+          "t": 5.132,
           "s": "The loss measures how surprised it was by \"sat\", alongside a multi-token prediction term."
         }
       ]
@@ -94,7 +94,7 @@
       "title": "Draw a group of attempts",
       "stop": 9,
       "src": "shared/narration/audio/quick/key-10-attempts.mp3",
-      "dur": 6.67,
+      "dur": 6.64,
       "cues": [
         {
           "t": 0,
@@ -108,14 +108,14 @@
       "title": "Grade against the group",
       "stop": 10,
       "src": "shared/narration/audio/quick/11-grade.mp3",
-      "dur": 10.88,
+      "dur": 10.64,
       "cues": [
         {
           "t": 0,
           "s": "Verifiers grade code and math, and rubrics grade open-ended answers."
         },
         {
-          "t": 4.64,
+          "t": 4.353,
           "s": "Each score is compared with the group's average, so no separate value model is needed."
         }
       ]
@@ -125,18 +125,18 @@
       "from": "release-gate",
       "title": "Release gate",
       "src": "shared/narration/audio/quick/release-gate.mp3",
-      "dur": 7.68,
+      "dur": 8.64,
       "cues": [
         {
           "t": 0,
           "s": "Post-training is done."
         },
         {
-          "t": 1.8,
+          "t": 1.575,
           "s": "The weights pass the release gate and freeze."
         },
         {
-          "t": 4.85,
+          "t": 5.221,
           "s": "From here on, the model only answers."
         }
       ]
@@ -147,14 +147,14 @@
       "title": "An ID becomes a vector",
       "stop": 12,
       "src": "shared/narration/audio/quick/key-13-embed.mp3",
-      "dur": 11.14,
+      "dur": 10.48,
       "cues": [
         {
           "t": 0,
           "s": "The token ID picks one row of the embedding table, a lookup, not a calculation."
         },
         {
-          "t": 6.52,
+          "t": 5.844,
           "s": "Out comes a vector of seven thousand, one hundred and sixty-eight numbers.",
           "d": "Out comes a vector of 7,168 numbers."
         }
@@ -166,7 +166,7 @@
       "title": "Normalize, then look back",
       "stop": 13,
       "src": "shared/narration/audio/quick/key-14-attention.mp3",
-      "dur": 12.71,
+      "dur": 10.72,
       "cues": [
         {
           "t": 0,
@@ -180,7 +180,7 @@
       "title": "The router picks 6 of 384",
       "stop": 16,
       "src": "shared/narration/audio/quick/key-17-router.mp3",
-      "dur": 11.72,
+      "dur": 9.84,
       "cues": [
         {
           "t": 0,
@@ -195,7 +195,7 @@
       "title": "Sixty-one distinct layers",
       "stop": 17,
       "src": "shared/narration/audio/quick/key-18-layers.mp3",
-      "dur": 6.54,
+      "dur": 6.64,
       "cues": [
         {
           "t": 0,
@@ -210,7 +210,7 @@
       "title": "Score the whole vocabulary",
       "stop": 18,
       "src": "shared/narration/audio/quick/key-19-vocab.mp3",
-      "dur": 7.48,
+      "dur": 7.36,
       "cues": [
         {
           "t": 0,
@@ -224,7 +224,7 @@
       "title": "Inference: the same tower, frozen",
       "stop": 20,
       "src": "shared/narration/audio/quick/key-21-inference.mp3",
-      "dur": 6.29,
+      "dur": 6.32,
       "cues": [
         {
           "t": 0,
@@ -239,7 +239,7 @@
       "title": "Prefill: read it all at once",
       "stop": 23,
       "src": "shared/narration/audio/quick/key-24-prefill.mp3",
-      "dur": 7.26,
+      "dur": 6,
       "cues": [
         {
           "t": 0,
@@ -253,7 +253,7 @@
       "title": "Decode: one token per tick",
       "stop": 24,
       "src": "shared/narration/audio/quick/key-25-decode.mp3",
-      "dur": 7.8,
+      "dur": 7.28,
       "cues": [
         {
           "t": 0,
@@ -267,7 +267,7 @@
       "title": "Sample, check, stream",
       "stop": 25,
       "src": "shared/narration/audio/quick/key-26-sample.mp3",
-      "dur": 9.99,
+      "dur": 8.88,
       "cues": [
         {
           "t": 0,
@@ -281,7 +281,7 @@
       "title": "The model stops with a tool call",
       "stop": 26,
       "src": "shared/narration/audio/quick/key-27-toolcall.mp3",
-      "dur": 9.28,
+      "dur": 7.68,
       "cues": [
         {
           "t": 0,
@@ -295,7 +295,7 @@
       "title": "Your app or an MCP server runs it",
       "stop": 27,
       "src": "shared/narration/audio/quick/key-28-runtool.mp3",
-      "dur": 10.88,
+      "dur": 9.2,
       "cues": [
         {
           "t": 0,
@@ -310,7 +310,7 @@
       "title": "Prefix cache: prefill only what's new",
       "stop": 29,
       "src": "shared/narration/audio/quick/key-30-prefixcache.mp3",
-      "dur": 10.78,
+      "dur": 9.68,
       "cues": [
         {
           "t": 0,
@@ -323,7 +323,7 @@
       "from": "31-outro",
       "title": "Outro",
       "src": "shared/narration/audio/quick/key-31-outro.mp3",
-      "dur": 7.94,
+      "dur": 6.72,
       "cues": [
         {
           "t": 0,
