@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {createHash} = require('node:crypto');
 const THREE = require('../shared/vendor/three-r160.min.js');
-const {stops} = require('../one-token/stops-manifest.js');
+const {stops} = require('../shared/engine/stops-manifest.js');
 
 function representation(view = 'spatial', width = 390, clock, specPatch, windowExtras = {}) {
   const drawing = new Proxy({}, {get: (_, key) => key === 'measureText'
@@ -17,7 +17,7 @@ function representation(view = 'spatial', width = 390, clock, specPatch, windowE
   const context = vm.createContext({window, document, console, innerWidth: width, ...windowExtras,
     ...(clock ? {performance: {now: () => clock.now}} : {})});
   const files = ['shared/model-spec.js', 'shared/theme-tokens.js', ...(view === 'spatial'
-    ? ['one-token/spatial-models.js', 'one-token/spatial-materials.js'] : []), 'one-token/scene-' + view + '.js'];
+    ? ['shared/engine/spatial-models.js', 'shared/engine/spatial-materials.js'] : []), 'shared/engine/scene-' + view + '.js'];
   for (const file of files) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);
     if (specPatch && file === 'shared/model-spec.js') window.OneTokenModelSpec = window.OneTokenModelSpec.with(specPatch);

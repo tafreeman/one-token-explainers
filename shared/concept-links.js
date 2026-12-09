@@ -19,14 +19,14 @@
   const EDITION_ORDER = ['story', 'reader', 'swiss', 'beamline', 'tour', 'obs'];
 
   const FORMAT_INFO = {
-    everyday: ['4 min', 'Paris'], reader: ['7–20+ min', 'Paris'], story: ['7–10 min', 'sat'],
+    everyday: ['3 min', 'Paris'], reader: ['12 min', 'Paris'], story: ['8 min', 'sat'],
     swiss: ['5 min', 'Paris'], beamline: ['10 min', 'Paris'], tour: ['7 min', 'sat'], obs: ['20+ min', 'sat']
   };
   // Track 01 Everyday, Track 02 the Journey in plain mode, Track 03 the Reader in depth.
   const GOALS = [
-    { name: 'Everyday', page: 'everyday', time: '4 min · 5 beats' },
-    { name: 'Guided Story', page: 'story', time: '7–10 min · 6 chapters', depth: 'basic', hash: '#ch1' },
-    { name: 'Deep Dive', page: 'reader', time: '20+ min · 31 assemblies', depth: 'deep' }
+    { name: 'Everyday', page: 'everyday', time: '3 min · 5 beats' },
+    { name: 'Guided Story', page: 'story', time: '8 min · 6 chapters', depth: 'basic', hash: '#ch1' },
+    { name: 'Deep Dive', page: 'reader', time: '12 min · 31 assemblies', depth: 'deep' }
   ];
 
   // Swiss lays out 12 stations at zero-based indices 0..11 with lead A0=0.06 and equal step widths.
@@ -63,12 +63,12 @@
     '4.1': '3a', '4.2': '3b', '4.3': '3c', '4.4': '3c',
     '5.1': '3e', '5.2': '3e', '5.3': '3f',
     '6.1': '4a', '6.2': '4b', '6.3': '4b', '6.4': '4c',
-    '7.1': '5a', '7.2': '5d', '7.3': '5e', '7.4': '5b', '7.5': '5g',
+    '7.1': '5a', '7.2': '5c', '7.3': '5e', '7.4': '5b', '7.5': '5g',
     '8.1': '6a', '8.2': '6a', '8.3': '4d',
     '9.1': '6b', '9.2': '6b', '9.3': '6b',
     '10.1': '6c', '10.2': '6d', '10.3': '6c', '10.4': '6d',
     '11.1': '6e', '11.2': '6e', '11.3': '6e',
-    '12.1': '7a', '12.2': '7c', '12.3': '7d', '12.4': '7e'
+    '12.1': '7a', '12.2': '7b', '12.3': '7d', '12.4': '7e'
   };
 
   const BEAM_TO_STEP = {
@@ -98,7 +98,7 @@
     '6':    { reader: '6.1',  swiss: stepToSwissG('6.1'),  beam: '4a', story: 'ch5',     tour: 22, obsRealm: 'INFERENCE', obsFocus: 'IN-1,IN-2' },
     '7':    { reader: '7.1',  swiss: stepToSwissG('7.1'),  beam: '5a', story: 'step-13', tour: 13, obsRealm: 'MODEL',     obsFocus: 'MD-1' },
     '7.1':  { reader: '7.1',  swiss: stepToSwissG('7.1'),  beam: '5a', story: 'step-13', tour: 13, obsRealm: 'MODEL',     obsFocus: 'MD-1' },
-    '7.2':  { reader: '7.2',  swiss: stepToSwissG('7.2'),  beam: '5d', story: 'step-15', tour: 15, obsRealm: 'MODEL',     obsFocus: 'MD-2b,MD-2c,MD-2d' },
+    '7.2':  { reader: '7.2',  swiss: stepToSwissG('7.2'),  beam: '5c', story: 'step-15', tour: 15, obsRealm: 'MODEL',     obsFocus: 'MD-2b,MD-2c,MD-2d' },
     '7.3':  { reader: '7.3',  swiss: stepToSwissG('7.3'),  beam: '5e', story: 'step-17', tour: 17, obsRealm: 'MODEL',     obsFocus: 'MD-2g,MD-2h' },
     '7.4':  { reader: '7.4',  swiss: stepToSwissG('7.4'),  beam: '5b', story: 'step-16', tour: 16, obsRealm: 'MODEL',     obsFocus: 'MD-2e,MD-2f,MD-2i' },
     '7.5':  { reader: '7.5',  swiss: stepToSwissG('7.5'),  beam: '5g', story: 'step-19', tour: 19, obsRealm: 'MODEL',     obsFocus: 'MD-3,MD-4' },
@@ -107,7 +107,7 @@
     '10':   { reader: '10.2', swiss: stepToSwissG('10.2'), beam: '6c', story: 'step-25', tour: 25, obsRealm: 'INFERENCE', obsFocus: 'IN-8' },
     '11':   { reader: '11.1', swiss: stepToSwissG('11.1'), beam: '6e', story: 'step-26', tour: 26, obsRealm: 'INFERENCE', obsFocus: 'IN-9,IN-10' },
     '12':   { reader: '12.1', swiss: stepToSwissG('12.1'), beam: '7a', story: 'ch6',     tour: 27, obsRealm: 'INFERENCE', obsFocus: 'IN-11' },
-    '12.2': { reader: '12.2', swiss: stepToSwissG('12.2'), beam: '7c', story: 'step-30', tour: 30, obsRealm: 'INFERENCE', obsFocus: 'IN-11,IN-12' }
+    '12.2': { reader: '12.2', swiss: stepToSwissG('12.2'), beam: '7b', story: 'step-30', tour: 30, obsRealm: 'INFERENCE', obsFocus: 'IN-11,IN-12' }
   };
 
   function stageFromStop(stopNum) {

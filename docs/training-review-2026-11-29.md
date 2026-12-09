@@ -531,3 +531,30 @@ Note also: " Paris"=11111 itself is documented elsewhere as an illustrative, tri
 - Mixtral paper Sec 5 (Routing analysis): "Surprisingly, we do not observe obvious patterns in the assignment of experts based on the topic. For instance, at all layers, the distribution of expert assignment is very similar for ArXiv papers, for biology (PubMed Abstracts), and for Philosophy (PhilPapers)"; router shows "structured syntactic behavior" (e.g. 'self' in Python, 'Question' in English routed to the same expert). https://arxiv.org/abs/2401.04088
 - OLMoE Sec 5: experts show "domain and vocabulary specialization" (coarse domains such as code/arXiv/GitHub; and specific token IDs), but Mixtral "exhibits little domain specialization" (hypothesis: upcycling from Mistral). Coarse domains, not topics like travel/cooking/music. https://arxiv.org/abs/2409.02060
 - Net: subject-named teams (travel/cooking/music) are not supported by any source; real routing is per token per layer, token/syntax-level with some coarse domain skew in from-scratch models. Verdict for EVERYDAY-2: REFUTED as a literal claim; UNSETTLED only for DeepSeekMoE (not fetched; its claim is about fine-grained expert specialization via ablation, not named topics).
+
+## Suspects settled (2026-12-05)
+
+Checked against primary sources: arXiv 2606.19348 (HTML), the DeepSeek-V4-Pro model card and
+config.json, and Anthropic's API docs. This settles the "unverified" notes above.
+
+- **Context schedule: confirmed.** Paper Sec. 4.2.2 gives 4K -> 16K -> 64K -> 1M. Sparse attention
+  starts at 64K for V4-Flash, and the paper says V4-Pro uses "the same" strategy after a longer
+  dense stage. config.json has YaRN factor 16 over 65,536, which gives 1,048,576.
+- **Gate scores: confirmed for Max mode.** The card's "Comparison across Modes" table and the
+  paper's Table 7 give SWE-bench Verified (Resolved) 80.6 and MRCR 1M (MMR) 83.5. These are now
+  cited on the sources page, and the drawing uses the full benchmark names.
+- **GRPO KL: not stated.** Sec. 5.1.1 names GRPO, with settings "closely aligned" to DeepSeek's
+  earlier work, and says nothing about a KL term. That earlier GRPO did include one. The only
+  explicit KL in the report is the reverse KL of on-policy distillation. Site copy now says
+  "unstated for V4's GRPO", not "states none".
+- **Anthropic claims: confirmed.**
+  - Fable 5.2 costs $8 / $40 per MTok. Cache reads are $0.20, and a 5-minute write is $10
+    (1.25x input).
+  - The minimum cacheable prefix is 512 tokens, and output is capped at 128K.
+  - Compaction is beta and opt-in, with a 150K default trigger.
+  - Effort levels are low, medium, high, xhigh and max.
+  - The 3D price labels now carry "Fable 5.2, Nov 2026", and the compaction label says opt-in.
+- **Re-record queued:** deep/3c is in `pendingRerecord`. Proposed spoken line, replacing
+  "A K L penalty to the frozen reference model, the outline on the left, discourages drift.":
+  "In RLHF-style training, a K L penalty to the frozen reference model, the outline on the left,
+  discourages drift. V4's report doesn't say whether its GRPO runs use one."

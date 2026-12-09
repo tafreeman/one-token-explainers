@@ -57,6 +57,11 @@
   }
 
   function loadCatalog(onReady) {
+    const unified = window.OneTokenNarration && window.OneTokenNarration.everyday;
+    if (unified && Array.isArray(unified.clips)) {
+      onReady(unified.clips.map(c => ({ ...c, src: '../' + c.src })));
+      return;
+    }
     if (window.EverydayNarration && Array.isArray(window.EverydayNarration.clips)) {
       onReady(window.EverydayNarration.clips);
       return;

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const THREE = require('../shared/vendor/three-r160.min.js');
-const {stops} = require('../one-token/stops-manifest.js');
+const {stops} = require('../shared/engine/stops-manifest.js');
 
 function spatial() {
   const drawing = new Proxy({}, {get: (_, key) => key === 'measureText'
@@ -14,8 +14,8 @@ function spatial() {
   const document = {documentElement: {style: {setProperty() {}}},
     createElement: () => ({width: 1, height: 1, getContext: () => drawing})};
   const context = vm.createContext({window, document, console});
-  for (const file of ['shared/model-spec.js', 'shared/theme-tokens.js', 'one-token/spatial-models.js',
-    'one-token/spatial-materials.js', 'one-token/scene-spatial.js']) {
+  for (const file of ['shared/model-spec.js', 'shared/theme-tokens.js', 'shared/engine/spatial-models.js',
+    'shared/engine/spatial-materials.js', 'shared/engine/scene-spatial.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);
   }
   return {api: window.ReaderSpatial.create(THREE, window.ReaderTheme), colors: window.ReaderTheme.colors};

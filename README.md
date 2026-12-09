@@ -4,13 +4,13 @@ Interactive web pages that follow one token through a large language model (LLM)
 
 **Open it online:** <https://tafreeman.github.io/one-token-explainers/>
 
-A *token* is a small piece of text, such as a word or part of a word. A model reads and writes text one token at a time. These pages pick one token (for example " sat" or " Paris", with its leading space) and follow it all the way through.
+A *token* is a small piece of text, such as a word or part of a word. A model reads and writes text one token at a time. These pages pick one token (" sat" or " Paris", with its leading space) and follow it all the way through.
 
 ## Who it is for
 
-- **Curious non-technical readers.** Start with **How AI Writes One Word** (`everyday/`). It uses plain language and small demos.
-- **Engineers, students and technical leads** who want the real mechanics. Start with the **Reader** (`one-token/`) or the **Journey** home page.
-- **Teachers and presenters.** Most pages have recorded narration, captions, and a guided tour or presenter mode.
+- **Curious non-technical readers.** Open the **Plain-Language Guide** (`everyday/`). It has no jargon, no equations, and small demos.
+- **Engineers, students and technical leads** who want the real mechanics. Start with **Story**, then go on to **Deep**.
+- **Teachers and presenters.** Every path has recorded narration and captions, and can be paused and stepped with the keyboard.
 
 ## What you will learn
 
@@ -19,37 +19,45 @@ A *token* is a small piece of text, such as a word or part of a word. A model re
 - **Inside the model:** embeddings, attention, the mixture of experts (MoE, where a router sends each token to a few specialist sub-networks), the residual stream and the output head.
 - **Serving a request:** batching, prompt caching, prefill (reading the whole prompt at once), decode (writing one token at a time), sampling, streaming and tool calls.
 
-The model internals follow **DeepSeek-V4-Pro**, an open model whose design is published. Its key numbers live in one file, [`shared/model-spec.js`](shared/model-spec.js): 61 layers, 384 routed experts with 6 active per token, and 1 shared expert. Where a commercial provider does not publish its internals, the pages say the drawing is a representative design.
+The model internals follow **DeepSeek-V4-Pro**, an open model whose design is published. Its key numbers live in one file, [`shared/model-spec.js`](shared/model-spec.js): 61 layers, 384 routed experts with 6 active per token, and 1 shared expert. Where a commercial provider does not publish its internals, the pages say the drawing is illustrative.
 
-## The explainers
+## How it works
 
-All pages are plain HTML files. They use [Three.js](https://threejs.org/), a JavaScript 3D library, on top of WebGL, the browser's 3D graphics feature. There is no build step.
+The home page ([`index.html`](index.html)) opens on one calm entry with **three narrated paths** and an **Appendix** drawer. Pick a path, press play, and it walks you through the stops. All three are pages of the same file, reached by `#quick`, `#story` and `#deep`.
 
-| Page | Folder | What it is | Narration |
+| Path | Token (DeepSeek-V4 ID) | Length | What you see |
 |---|---|---|---|
-| **One Token's Journey** (home page) | [`index.html`](index.html) | Six chapters follow the token " sat": data and tokens, pretraining, post-training, inside the model, serving a request, and agents and tool calls. Includes 3D rooms you can turn and inspect. Add `?tour=key` for a 24-stop key tour of about four minutes. | 32 clips, 8:35 |
-| **One Token, End to End** (Reader) | [`one-token/`](one-token/) | One continuous lesson: 12 stages and 43 steps, from training data to the streamed reply. Each step has a matching figure with a **Diagram** view and a 3D **Spatial** view. It has a **Basic** or **Deep** detail toggle (or add `?depth=deep`), a **Present** mode, a **Steps** list, and **Try it** panels with small interactive labs. | Full walkthrough 12:16, or quick summary 5:15 |
-| **Swiss edition** | [`end-to-end-swiss/`](end-to-end-swiss/) | The original twelve-stage illustrated lesson. The token " Paris" moves along one line. | 14 clips, 5:15 |
-| **Beamline edition** | [`end-to-end-beamline/`](end-to-end-beamline/) | The same lifecycle drawn as eleven physical stations in a hall, with **Watch** and **Study** modes. | 45 clips, 11:32 |
-| **How AI Writes One Word** | [`everyday/`](everyday/) | Five short sections for non-technical readers, each with a small demo and a 3D scene, plus a narrated **Play** tour. | 6 recorded clips, 2:28; falls back to the device's own voice |
-| **Guided Tour** | [`journey-tour/`](journey-tour/) | Thirty stops through the same model, with a chapter rail and a 31-item component index. | Same 32 clips as the home page |
-| **3D Observatory** | [`shared/obs-core.html`](shared/obs-core.html?rm=1) | The shared 3D model scene. Other pages embed it, and it also opens on its own. | None |
+| **Quick** (`#quick`) | " sat" (`3825`) | ~3 min, 20 stops | Flat animated diagrams from raw text to the reply, forward only. At the end it offers **Continue to Story** or **Jump to Deep**. |
+| **Story** (`#story`) | " sat" (`3825`) | ~8 min, 33 stops in 6 chapters | Chapter-colored diagrams, plus live 3D scenes in chapters 4 to 6. On a phone, a **3D** / **2D** button flips between them. At the end it offers **Continue to Deep**. |
+| **Deep** (`#deep`) | " Paris" (`11111`) | ~11 min, 48 stops in 12 stages | Diagram and 3D **Spatial** views of the same step, side by side. Each step has a **Math, specs & lab** drawer, closed at first, with equations (hover a symbol for its meaning), sourced specifications, and links to hands-on labs. |
 
-Some folders have their own README with controls, sources and known limits: [Swiss](end-to-end-swiss/README.md), [Beamline](end-to-end-beamline/README.md), [Journey](journey-story/README.md), [Guided Tour](journey-tour/README.md) and [shared files](shared/README.md). The Reader and Everyday folders do not have one yet.
+Every path marks where **Training** ends and **Inference** begins: a **Training → Weights freeze (`θ*`) → Inference** divider, a phase badge, and a `θ*` marker on the progress track. The training token stays in the weights, while a fresh prompt token runs through the frozen model.
 
-### Interactive labs
+**Controls.** A quiet top bar has **Pause** (`Space`) and **Mute** (`m`). The arrow keys (`←` and `→`) or a click on the progress track move between stops. Add `?rm=1` to the address, or turn on reduced motion in your operating system, to remove animation.
 
-These links open a page with one lab already open. `rm=1` turns on reduced motion.
+**Technical reading (Deep only).** Deep's spoken pass is plain language. A **Technical** switch in the top bar, off by default, adds a second pass over the 16 steps that have an equation. The text is taken word for word from the Math, specs & lab drawers, with letters and numbers spelled out. This pass has no recording yet: it is shown as captions, timed at 150 words a minute, and adds about five and a half minutes. Your choice is remembered in the browser. The design is in [`docs/deep-technical-track.md`](docs/deep-technical-track.md).
 
-- **Guided Tour:** [byte-pair merges](journey-tour/index.html?rm=1&lab=bpe#stop-3), [expert routing](journey-tour/index.html?rm=1&lab=moe#stop-17), [the GB200 roofline](journey-tour/index.html?rm=1&lab=roof#stop-24) (a chart of compute speed against memory speed on one NVIDIA GB200 GPU), and [UTF-8 streaming](journey-tour/index.html?rm=1&lab=stream#stop-26). Each lab opens under **More detail** at its stop.
-- **Home page:** [the KL penalty](index.html?rm=1&lab=kl), [causal attention](index.html?rm=1&lab=attention), [rotary position encoding](index.html?rm=1&lab=rope), [KV cache sizes](index.html?rm=1&lab=kv), and [the four residual streams](index.html?rm=1&lab=mix).
-- **Beamline Study mode:** labs sit beside the related steps, including expert routing, the roofline and UTF-8 streaming.
+### Appendix
+
+Everything that goes deeper than the three paths lives in the Appendix drawer:
+
+| Page | What it is |
+|---|---|
+| [`labs/index.html`](labs/index.html) | **Interactive Labs.** All 23 hands-on probes, grouped by the five stages of a model's life. Links such as `labs/index.html#<lab>` open one lab directly. |
+| [`everyday/index.html`](everyday/index.html) | **Plain-Language Guide.** Five short, jargon-free sections that follow " Paris", each with a small demo and a 3D scene, plus a narrated **Play** tour (6 clips, ~2.5 min). |
+| [`shared/obs-core.html`](shared/obs-core.html) | **3D Observatory.** A cutaway of 31 parts of the model that you can orbit and inspect. [`?mode=flythrough`](shared/obs-core.html?mode=flythrough) starts a guided camera tour. |
+| [`sources/index.html`](sources/index.html) | **Sources & Glossary.** Which facts are documented (Anthropic API, DeepSeek-V4-Pro) and which are illustrative teaching models, with every primary citation and a filterable glossary. |
+
+### Tokens and narration
+
+- **Swapping the token.** The two tracked tokens, " sat" and " Paris", are set through `window.OneTokenSpec` in [`shared/token-spec.js`](shared/token-spec.js). Any other token string, ID, sentence or palette can be swapped in once, and it updates the diagrams, progress track and 3D labels together.
+- **Narration.** All 107 clips live in [`shared/narration/`](shared/narration/): scripts and caption timing in `scripts/`, compiled offline-safe manifests in `manifests/` (rebuild with `node tools/build-narration-manifests.mjs`), and the 107 pinned MP3 clips in `audio/`. Each path is recorded in one voice.
+
+You need a modern browser with WebGL for the 3D scenes.
 
 ## Open it online
 
-Go to <https://tafreeman.github.io/one-token-explainers/>. The site is hosted on GitHub Pages. Each folder has its own address, for example `.../one-token/` for the Reader.
-
-You need a modern browser with WebGL. If WebGL is missing, or the graphics card drops it, the 3D scene pauses and shows a one-line text note instead.
+Go to <https://tafreeman.github.io/one-token-explainers/>. The site is hosted on GitHub Pages. Every page has its own address, for example `.../labs/` for the labs.
 
 ## Run it on your computer
 
@@ -62,7 +70,7 @@ cd one-token-explainers
 
 Then pick one of these three options.
 
-**1. Open the files directly.** Double-click `index.html`, or any folder's `index.html`. Pages work from disk as long as the sibling folders stay in place.
+**1. Open the files directly.** Double-click `index.html`, or the `index.html` in any folder. Pages work from disk as long as the sibling folders stay in place.
 
 **2. Use the Node.js server (recommended).** This needs [Node.js](https://nodejs.org/). The CI workflow uses Node.js 24.
 
@@ -93,11 +101,7 @@ Then open <http://localhost:8000/>. Every lesson page works this way. Only the n
 
 ### Offline use
 
-Each page loads a bundled copy of Three.js from `shared/vendor/`, so the 3D views work offline. If that file is missing, [`shared/three-loader.js`](shared/three-loader.js) tries three content delivery networks in order: cdnjs, unpkg, then jsDelivr. Each download is checked with a subresource integrity hash, a fingerprint of the bundled file, so a changed file is refused. Fonts come from Google Fonts, so offline pages fall back to system fonts.
-
-### Keyboard
-
-Arrow keys, Home, End and Escape move through the lessons. Keys 1 to 6 jump between chapters on the home page and the Guided Tour. These keys still work when focus is inside an embedded 3D view.
+Each page loads a bundled copy of Three.js from `shared/vendor/` (r160 for the main pages, r128 for the Observatory), so the 3D views work offline. If that file is missing, [`shared/three-loader.js`](shared/three-loader.js) tries three content delivery networks in order: cdnjs, unpkg, then jsDelivr. Each download is checked with a subresource integrity hash, a fingerprint of the expected file. Fonts are bundled in `shared/fonts/`, with system fonts as the fallback.
 
 ## Check your changes
 
@@ -115,29 +119,30 @@ npm run verify:browser
 | Command | What it does |
 |---|---|
 | `npm run lint` | Checks the syntax of the JavaScript files and of the inline scripts in each page, then runs the fact check. |
-| `node tools/check-facts.mjs` | The fact check alone. It needs no installed packages. It confirms that model numbers, labels and narration text across the pages match [`shared/model-spec.js`](shared/model-spec.js) and the recorded audio. |
-| `npm test` | Runs the unit tests with Node's built-in test runner (`node --test`). |
-| `npm run build` | Runs the syntax, fact and lab checks. It does not create a bundle. |
-| `npm run verify:browser` | Starts a local server and drives the pages in headless Chromium with [Playwright](https://playwright.dev/), a browser automation tool. It checks desktop, tablet and phone layouts, keyboard and focus behavior, narration controls, and fallbacks without JavaScript or WebGL. It also runs [axe-core](https://github.com/dequelabs/axe-core) accessibility checks. Any console error fails the run. |
-| `npm run verify:warp` | Windows only. Renders the Reader and the home page's router drawer with Microsoft WARP (software rendering, no graphics card) and checks draw calls and frame time. The default frame-time budget is 160 ms; CI sets `WARP_P95_BUDGET_MS=150`. |
+| `node tools/check-facts.mjs` | The fact check alone. It needs no installed packages. It confirms that model numbers, labels and narration text across the pages match [`shared/model-spec.js`](shared/model-spec.js) and the recorded audio, that the real DeepSeek token IDs are used, that the Everyday guide stays free of jargon, that narration has not drifted from its recording across all 107 clips, and that each path is recorded in one voice. |
+| `npm test` | Runs the unit, server, narration, lab and engine tests (`tools/*.test.cjs`) with Node's built-in test runner (`node --test`). |
+| `npm run build` | Runs the syntax, fact, lab and entry-page checks. It does not create a bundle. |
+| `npm run verify:browser` | Starts a local server and drives the pages in headless Chromium with [Playwright](https://playwright.dev/), a browser automation tool. It checks the entry page, the three paths, the Appendix pages, redirects, loading from disk with no network, keyboard and focus behavior, and the pause control, on desktop, tablet and phone sizes. It also runs [axe-core](https://github.com/dequelabs/axe-core) accessibility checks and confirms the pages log no console errors. |
+| `npm run verify:warp` | Windows only. Renders the 3D scenes with Microsoft WARP (software rendering, no graphics card) and checks draw calls, idle frames and frame time. The default frame-time budget is 160 ms; CI sets `WARP_P95_BUDGET_MS=150`. |
 
 Useful options:
 
-- Run part of the browser check: `npm run verify:browser -- --only=reader,keyboard,focus`. Section names are listed near the top of [`tools/verify-browser.cjs`](tools/verify-browser.cjs).
+- Run part of the browser check: `npm run verify:browser -- --only=paths,layout`. The section names (`paths`, `layout`, `legacy`, `observatory`, `offline`, `everyday`, `simple`) are used near the top of [`tools/verify-browser.cjs`](tools/verify-browser.cjs).
 - Keep the layout screenshots: set `JOURNEY_SCREENSHOTS` to a folder path.
 
 The browser check is not a full accessibility audit. It runs in desktop Chromium with phone-sized windows, not on real phones.
 
 ### Narration lock
 
-The fact check also ties each narration clip's spoken text to its MP3 file through [`tools/narration-lock.json`](tools/narration-lock.json). If you edit a script or caption without re-recording the clip, the check fails. After you re-record a clip in its original voice, run `node tools/narration-lock.mjs --write` and remove the clip from `pendingRerecord` in that file.
+The fact check ties each narration clip's spoken text and voice to its MP3 file through [`tools/narration-lock.json`](tools/narration-lock.json). If you edit a script or caption without re-recording the clip, the check fails. After you re-record a clip, run `node tools/narration-lock.mjs --write` to pin the new file. A path may not mix voices, so re-record a whole path in one voice, or a single clip in that path's voice.
 
 ## Narration studio (for maintainers)
 
 The recorded voices come from text-to-speech (TTS) services. The repo includes tools to make new recordings:
 
-- **Studio page:** [`audio-studio/`](audio-studio/) lets you audition voices and record clips. It calls the `/api/tts` routes in `server.js`, so it only works with the Node.js server, not on GitHub Pages or a static server.
-- **Batch tool:** `node tools/generate-narration.mjs --track=all --dry-run` previews the planned clips without calling any API. Remove `--dry-run` to record. Other options are listed at the top of [`tools/generate-narration.mjs`](tools/generate-narration.mjs).
+- **Studio page:** [`audio-studio/`](audio-studio/) lets you audition voices and record clips. It calls the `/api/tts` routes in `server.js`, so it only works with the Node.js server, not on GitHub Pages or a static server. Without an API key its record and audition buttons stay disabled.
+- **Batch tool:** `node tools/generate-narration.mjs --track=all --dry-run` previews the planned clips without calling any API. Remove `--dry-run` to record. `--provider=elevenlabs --model=<id> --voice=<voice id>` picks the ElevenLabs model and voice, and `--clip=<id>` records a single clip. Other options are listed at the top of [`tools/generate-narration.mjs`](tools/generate-narration.mjs).
+- **Importer:** `node tools/import-narration.mjs --dir=<folder> --track=<track> --provider=elevenlabs --voice=<voice id>` takes recordings made elsewhere (named `<track>-<clip id>.mp3`), levels them to the same loudness, re-times the captions and updates the lock.
 - **API keys:** copy `.env.example` to `.env` and add `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, or both.
 - **Audio tools:** recording uses `ffmpeg` and `ffprobe`, which must be on your `PATH`.
 - **Access:** the TTS routes answer only requests from the same machine. To open them, for example in a hosted dev environment, set `TTS_ALLOW_REMOTE=1` in the server's environment. It is not read from `.env`.
@@ -150,50 +155,52 @@ Earlier paths still work. They forward to the new page and keep the query string
 
 | Old path | Now |
 |---|---|
-| `one-token-end-to-end/` | `end-to-end-swiss/` |
-| `one-tokens-journey/`, `one-tokens-journey/one-token-journey-3d.html` | the home page, through `journey-story/` |
-| `journey-story/` | the home page (`index.html`) |
-| `one-tokens-journey/tour-v4.html` | `journey-tour/` |
+| `simple/` | `index.html` |
+| `journey-story/`, `one-tokens-journey/`, `one-tokens-journey/one-token-journey-3d.html` | `index.html#story` |
+| `one-token/`, `end-to-end-swiss/`, `end-to-end-beamline/`, `one-token-end-to-end/` | `index.html#deep` |
+| `journey-tour/`, `one-tokens-journey/tour-v4.html` | `shared/obs-core.html?mode=flythrough` |
 | `one-tokens-journey/obs-core.html` | `shared/obs-core.html` |
 
-Keep `one-token-end-to-end/` and `one-tokens-journey/` as redirect stubs only. `journey-story/` also holds `component-math.js`, which the home page, the Tour and the Reader all use.
+Keep these folders as redirect stubs only.
 
 ## Limitations
 
 - **Teaching models, not live systems.** Labs such as the BPE vocabulary, router history and roofline use teaching examples. The pages say which parts are measured and which are illustrative.
-- **Facts can go out of date.** Model details were checked against sources in November 2026 (see below). If a page disagrees with current official docs, trust the docs.
-- **Some captions differ from the recorded voice.** Where a fact was corrected after recording, the caption shows the correction but the audio keeps its original wording.
+- **Facts can go out of date.** Model details were checked against sources in November and December 2026. If a page disagrees with current official docs, trust the docs.
+- **Some captions differ from the recorded voice.** Where a fact was corrected after recording, the caption shows the correction but the audio may keep its original wording.
+- **The Technical reading has no audio yet.** It is captions only.
 - **Not tested on real devices yet.** Touch on real phones and real screen readers have not been checked. The plan is in [`docs/real-device-verification-2026-11-27.md`](docs/real-device-verification-2026-11-27.md).
 - **The browser check needs Chromium.** `npm run verify:browser` cannot run without Playwright's Chromium download.
 
 ## Project status
 
-Active. The package version is 1.0.0 (`package.json`). Changes land through pull requests, which must pass the CI workflow above.
+Active. The package version is 2.0.0 (`package.json`). Changes land through pull requests, which must pass the CI workflow above.
 
 ## More documentation
 
 - [`shared/README.md`](shared/README.md): shared files, the 3D Observatory, and test results for the journey pages.
+- [`docs/deep-technical-track.md`](docs/deep-technical-track.md): the Technical reading for Deep.
 - [`docs/content-and-math-review-2026-11-23.md`](docs/content-and-math-review-2026-11-23.md): content and math corrections to the lessons.
 - [`docs/training-review-2026-11-29.md`](docs/training-review-2026-11-29.md): accuracy review of the training material.
-- [`docs/reader-storyboard.md`](docs/reader-storyboard.md): what each of the Reader's 43 steps shows and says.
+- [`docs/reader-storyboard.md`](docs/reader-storyboard.md): what each of the 43 explanation steps shows and says.
 - [`docs/audit-remediation-plan-2026-11-22.md`](docs/audit-remediation-plan-2026-11-22.md): audit findings and the fix plan (historical record).
 - [`DESIGN.md`](DESIGN.md) and [`PRODUCT.md`](PRODUCT.md): design and product notes.
 - `_audit/`: working notes and measurement scripts from past sessions. They are historical and may not match the current pages.
 
 ## Credits
 
-- **Narration:**
-  - [ElevenLabs](https://elevenlabs.io/) `eleven_v4`, on a paid plan: voice Jade (home page and Guided Tour), Sylvie (Beamline), and voice `TYKLc7ViOIGE13dSZYlK` (Swiss). The Reader reuses the Beamline and Swiss recordings.
-  - Google Gemini TTS (`gemini-3.8-flash-tts`): the Everyday clips and three extra Reader clips.
-- **3D:** [Three.js](https://threejs.org/). The Swiss edition and the 3D Observatory use the bundled r128 build. All other pages use the bundled r160 build. The Three.js MIT license is in [`shared/vendor/THREE-LICENSE.txt`](shared/vendor/THREE-LICENSE.txt).
-- **Fonts:** [Google Fonts](https://fonts.google.com/).
+- **Narration:** [ElevenLabs](https://elevenlabs.io/) `eleven_v4`. Quick, Story and Deep use the voice Alice (`Xb7hH8MSUJpSbSDYk0k2`), and the Plain-Language Guide uses voice `HUhzc6T3O7ac6SwrrqL2`. Google Gemini TTS (`gemini-3.8-flash-tts`) is supported for new recordings.
+- **3D:** [Three.js](https://threejs.org/), bundled as r160 (main pages) and r128 (Observatory). The Three.js MIT license is in [`shared/vendor/THREE-LICENSE.txt`](shared/vendor/THREE-LICENSE.txt).
+- **Fonts:** Martian Mono and Roboto Flex, bundled as WOFF2 in `shared/fonts/` under the SIL Open Font License (the license text is in the same folder).
 
 ## Fact sources
 
 The lessons cite primary sources, including:
 
 - The DeepSeek-V4 paper, [arXiv 2606.19348](https://arxiv.org/abs/2606.19348), and the [DeepSeek-V4-Pro model card and config](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro) on Hugging Face.
-- [Anthropic's Claude API docs](https://platform.claude.com/docs). Checked 21 November 2026 for the Swiss and journey pages, and 22 November 2026 for Beamline.
+- [Anthropic's Claude API docs](https://platform.claude.com/docs).
+
+The full list, with what each source supports, is in [`sources/index.html`](sources/index.html).
 
 ## License
 

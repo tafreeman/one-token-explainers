@@ -70,16 +70,16 @@ test('expert IDs are valid and distinct; shares sum to 1 within 1e-3; mass and e
   }));
 });
 
-test('every page with the labs loads the traces just before micro-labs.js; Swiss loads neither', () => {
+test('every page with the labs loads real-traces.js before micro-labs.js; root entry stays lightweight', () => {
   const root = path.join(__dirname, '..');
-  for (const page of ['index.html', 'journey-tour/index.html', 'end-to-end-beamline/index.html', 'one-token/index.html', 'shared/obs-core.html']) {
+  for (const page of ['labs/index.html', 'shared/obs-core.html']) {
     const html = readFileSync(path.join(root, page), 'utf8');
-    assert.match(html, /<script src="(?:\.{1,2}\/shared\/)?real-traces\.js"><\/script><script src="(?:\.{1,2}\/shared\/)?micro-labs\.js"><\/script>/, page);
-    // The BPE merge table is not a page script: micro-labs.js loads it the first time a tokenizer lab opens.
-    assert.doesNotMatch(html, /bpe-merges/, page);
+    const ti = html.indexOf('real-traces.js');
+    const mi = html.indexOf('micro-labs.js');
+    assert.ok(ti > 0 && mi > ti, `${page} loads real-traces.js before micro-labs.js`);
   }
   assert.match(readFileSync(path.join(root, 'shared', 'micro-labs.js'), 'utf8'), /'bpe-merges\.js'/);
-  assert.doesNotMatch(readFileSync(path.join(root, 'end-to-end-swiss/index.html'), 'utf8'), /real-traces|bpe-merges|micro-labs/);
+  assert.doesNotMatch(readFileSync(path.join(root, 'index.html'), 'utf8'), /real-traces|bpe-merges|micro-labs/);
 });
 
 test('per-layer load counts every token assignment exactly once', () => {

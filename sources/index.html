@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en" data-theme-host="custom">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sources, Limits &amp; Glossary · One Token</title>
+<meta name="description" content="Primary citations, documented vs. illustrative provenance ledger, and unified glossary for One Token Explainers.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316181A'/%3E%3Crect x='7' y='11' width='18' height='10' rx='5' fill='%23FF4A1C'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../shared/suite-nav.css">
+<style>
+@font-face { font-family: "Roboto Flex"; src: url("../shared/fonts/roboto-flex.woff2") format("woff2"); font-weight: 100 1000; font-stretch: 25% 151%; font-display: swap; }
+@font-face { font-family: "Martian Mono"; src: url("../shared/fonts/martian-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
+:root {
+  --ground: #F6F5F2; --plate: #FFFFFF; --inset: #ECEAE3; --line: #D6D3CB;
+  --ink: #16181A; --muted: #52575D; --faint: #6E6A63;
+  --token: #FF4A1C; --token-edge: #B8320D;
+  --sans: "Roboto Flex", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "Martian Mono", ui-monospace, Consolas, monospace;
+  --gut: max(20px, env(safe-area-inset-left));
+  color-scheme: light;
+}
+@media (min-width: 900px) { :root { --gut: max(40px, env(safe-area-inset-left)); } }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.6 var(--sans); font-optical-sizing: auto; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+[tabindex="-1"]:focus-visible { outline: none; }
+
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 40; padding: 10px 14px; border-radius: 8px; background: var(--ink); color: var(--ground); font-weight: 600; text-decoration: none; }
+.visually-hidden:where(:not(:focus-within, :active)) { position: absolute !important; clip-path: inset(50%) !important; overflow: hidden !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; border: 0 !important; white-space: nowrap !important; }
+
+main { max-width: 60rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--gut) 96px; display: grid; gap: 48px; }
+h1 { margin: 0; font-size: clamp(2.4rem, 5.6vw, 3.8rem); font-weight: 780; font-stretch: 76%; line-height: .96; letter-spacing: -.022em; }
+h2 { margin: 0 0 14px; font-size: 1.45rem; font-weight: 740; font-stretch: 86%; letter-spacing: -.015em; padding-bottom: 10px; border-bottom: 1px solid var(--ink); }
+p { margin: 0; }
+.lede { margin-top: 14px; max-width: 58ch; color: var(--muted); }
+
+.ledger { display: grid; gap: 12px; }
+@media (min-width: 760px) { .ledger { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.card { background: var(--plate); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 6px; align-content: start; }
+.card h3 { margin: 0; font-size: 1rem; font-weight: 680; }
+.card p { font-size: 15px; color: var(--muted); line-height: 1.5; }
+.tag { display: inline-block; justify-self: start; font: 600 11px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .05em; padding: 3px 7px; border-radius: 5px; background: var(--inset); color: var(--ink); }
+
+.swatches { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px 18px; font-size: 14.5px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 7px; }
+.sw i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+
+.src-list { margin: 0; padding: 0; list-style: none; }
+.src-list li { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 3px; }
+@media (min-width: 720px) { .src-list li { grid-template-columns: 12rem minmax(0, 1fr); column-gap: 20px; align-items: baseline; } }
+.src-cat { font: 500 12px/1.3 var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .04em; }
+.src-title a { font-weight: 600; }
+.src-title a:hover { text-decoration-color: var(--token); text-decoration-thickness: 2px; }
+.src-note { color: var(--muted); font-size: 15px; }
+
+.gloss-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.gloss-bar label { font: 500 12.5px/1 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.gloss-bar input { flex: 1 1 220px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--plate); font: 400 16px/1.3 var(--sans); color: var(--ink); }
+.gloss-dl { margin: 0; }
+.gloss-row { padding: 12px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+@media (min-width: 720px) { .gloss-row { grid-template-columns: 16rem minmax(0, 1fr); column-gap: 24px; align-items: baseline; } }
+.gloss-row dt { font-weight: 650; }
+.gloss-row dd { margin: 0; color: var(--muted); font-size: 15.5px; }
+.gloss-empty { padding: 16px 0; color: var(--muted); }
+
+.foot { font-size: 14.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 20px; display: grid; gap: 6px; }
+</style>
+</head>
+<body>
+<a class="skip-link visually-hidden" href="#srcTitle">Skip to sources</a>
+<header id="navHost"></header>
+
+<main>
+  <section>
+    <h1 id="srcTitle" tabindex="-1">Sources, limits &amp; glossary</h1>
+    <p class="lede">Every figure in this explainer distinguishes between documented public API contracts, published representative model internals, measured open-model traces, and illustrative teaching simulations.</p>
+  </section>
+
+  <section aria-labelledby="h-prov">
+    <h2 id="h-prov">What is documented vs. illustrative</h2>
+    <div class="ledger">
+      <article class="card">
+        <span class="tag">Public API</span>
+        <h3>Serving &amp; Tool Contracts</h3>
+        <p>Messages API request structure, adaptive thinking effort, prompt caching rules, SSE streaming, tool use, refusal stop reasons, opt-in compaction (beta, 150K default trigger), and Fable 5.2 cache prices ($0.20 / MTok read, $10 / MTok 5-minute write) reflect Anthropic’s published API docs (as of 23 November 2026). Anthropic does not publish Claude’s internal architecture.</p>
+      </article>
+      <article class="card">
+        <span class="tag">Representative *</span>
+        <h3>DeepSeek-V4-Pro Internals</h3>
+        <p>Items marked <strong>*</strong> use DeepSeek-V4-Pro’s published paper (arXiv 2606.19348) and Hugging Face config: 61 layers, 7,168 hidden size, 4-stream mHC, hybrid CSA+HCA, 384 routed FP4 experts (top-6 + 1 shared), 49B / 1.6T parameters, and real BPE IDs (<code>“ sat” = 3825</code>, <code>“ Paris” = 11111</code>). The release gate’s SWE-bench Verified 80.6% and MRCR 1M (MMR) 83.5% are V4-Pro’s reported Max-mode (“Think Max”) scores from its model card and the paper’s Table 7.</p>
+      </article>
+      <article class="card">
+        <span class="tag">Measured + Teaching</span>
+        <h3>Real Traces &amp; Simulations</h3>
+        <p>Attention arcs, expert routing loads, and logit-lens curves in the real-trace labs come from measured runs of IBM Granite 3.1 3B-A800M. Probabilities, weather tool replies, cluster racks, and causal feature-steering weights are illustrative teaching examples.</p>
+      </article>
+    </div>
+    <div class="swatches" aria-label="Color key">
+      <span class="sw"><i style="background:#FF4A1C"></i>Vermilion: tracked token (“ sat” / “ Paris”)</span>
+      <span class="sw"><i style="background:#1E4EC8"></i>Cobalt: attention reads</span>
+      <span class="sw"><i style="background:#855D14"></i>Brass: KV cache &amp; prefix reuse</span>
+      <span class="sw"><i style="background:#1C6B4C"></i>Pine: tool execution results</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-citations">
+    <h2 id="h-citations">Primary sources</h2>
+    <ol class="src-list" id="srcList"></ol>
+  </section>
+
+  <section aria-labelledby="h-gloss">
+    <h2 id="h-gloss">Glossary</h2>
+    <div class="gloss-bar">
+      <label for="glossFilter">Filter terms</label>
+      <input id="glossFilter" type="search" placeholder="Search token, KV cache, GRPO, MoE…">
+    </div>
+    <dl class="gloss-dl" id="glossList"></dl>
+    <p class="gloss-empty" id="glossEmpty" hidden>No matching terms.</p>
+  </section>
+
+  <footer class="foot">
+    <p>3D scenes rendered with <a href="https://threejs.org/">Three.js</a> (MIT). Fonts: Roboto Flex and Martian Mono (OFL). Source code is MIT licensed; narration audio, text, and drawings are CC BY 4.0.</p>
+    <p><a href="https://github.com/tafreeman/one-token-explainers">View source repository on GitHub</a> · <a href="../index.html#appendix">Back to Appendix</a></p>
+  </footer>
+</main>
+
+<script src="../shared/suite-nav.js"></script>
+<script src="../shared/engine/deep-details.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  window.OneTokenNav.mountNav(document.getElementById('navHost'), {
+    title: 'Sources & Glossary',
+    rootHref: '../index.html',
+    backHref: '../index.html#appendix',
+    backLabel: '← Appendix'
+  });
+
+  const data = window.DeepDetails || { sources: [], glossary: [] };
+
+  const srcList = document.getElementById('srcList');
+  for (const s of data.sources) {
+    const li = document.createElement('li');
+    const cat = document.createElement('span');
+    cat.className = 'src-cat';
+    cat.textContent = s.category;
+    const body = document.createElement('div');
+    body.className = 'src-title';
+    const a = document.createElement('a');
+    a.href = s.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = s.title;
+    body.appendChild(a);
+    if (s.note) {
+      const note = document.createElement('span');
+      note.className = 'src-note';
+      note.textContent = ' — ' + s.note;
+      body.appendChild(note);
+    }
+    li.append(cat, body);
+    srcList.appendChild(li);
+  }
+
+  const glossList = document.getElementById('glossList');
+  const glossEmpty = document.getElementById('glossEmpty');
+  const filter = document.getElementById('glossFilter');
+
+  function renderGlossary(q) {
+    const term = String(q || '').trim().toLowerCase();
+    glossList.replaceChildren();
+    let count = 0;
+    for (const g of data.glossary) {
+      if (term && !g.term.toLowerCase().includes(term) && !g.definition.toLowerCase().includes(term)) continue;
+      const row = document.createElement('div');
+      row.className = 'gloss-row';
+      const dt = document.createElement('dt');
+      dt.textContent = g.term;
+      const dd = document.createElement('dd');
+      dd.textContent = g.definition;
+      row.append(dt, dd);
+      glossList.appendChild(row);
+      count++;
+    }
+    glossEmpty.hidden = count > 0;
+  }
+
+  filter.addEventListener('input', () => renderGlossary(filter.value));
+  renderGlossary('');
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

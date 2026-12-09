@@ -1,0 +1,134 @@
+/* Shared spine stage viewport pool & poster twin styles (extracted from suite-theme.css). */
+:root {
+  --suite-ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+.spine-stage-slot {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+.spine-slot-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 200ms var(--suite-ease);
+}
+.spine-stage-slot.is-live .spine-slot-poster {
+  opacity: 0;
+}
+.spine-pool-host {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 2;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 140ms var(--suite-ease);
+}
+.spine-pool-host.is-visible {
+  opacity: 1;
+}
+.spine-pool-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.spine-pool-leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.spine-pool-leader {
+  stroke: var(--pin-border, #987237);
+  stroke-opacity: 0.78;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  visibility: hidden;
+}
+.spine-pool-leader-dot {
+  fill: var(--pin-border, #987237);
+  stroke: var(--pin-bg, #fbfaf7);
+  stroke-width: 1.4;
+  visibility: hidden;
+}
+.spine-pool-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--pin-bg, #fbfaf7);
+  color: var(--pin-ink, #1e2530);
+  border: 1px solid var(--pin-border, #987237);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  line-height: 1.35;
+  font-weight: 550;
+  text-wrap: balance;
+  box-shadow: 0 6px 18px rgba(14, 20, 30, 0.16);
+}
+.spine-pool-pin[hidden] {
+  display: none;
+}
+.spine-slot-launch {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 6px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--c-line, rgba(128, 138, 156, 0.42));
+  background: color-mix(in srgb, var(--c-bg, #fbfaf7) 88%, transparent);
+  color: var(--c-ink, #1e2530);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(10, 16, 28, 0.12);
+  transition: background-color 150ms var(--suite-ease), border-color 150ms var(--suite-ease);
+}
+.spine-slot-launch:hover,
+.spine-slot-launch:focus-visible {
+  border-color: currentColor;
+  background: var(--c-bg, #fbfaf7);
+}
+.spine-slot-launch:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spine-slot-poster,
+  .spine-pool-host,
+  .spine-slot-launch {
+    transition-duration: 0s;
+  }
+}
+html.rm .spine-slot-poster,
+html.rm .spine-pool-host,
+html.rm .spine-slot-launch {
+  transition-duration: 0s;
+}
