@@ -171,7 +171,8 @@ test('server exposes /audio-studio/, /api/tts/status, /api/tts/plan (107 clips),
     assert.equal(statusRes.status, 200);
     const statusJson = await statusRes.json();
     assert.equal(typeof statusJson.configured, 'boolean');
-    assert.equal(statusJson.profiles.length, 4);
+    const { VOICE_PROFILES } = await import('../lib/gemini-tts.mjs');
+    assert.equal(statusJson.profiles.length, Object.keys(VOICE_PROFILES).length, 'status lists every voice profile');
 
     const planRes = await fetch(`${base}/api/tts/plan`);
     assert.equal(planRes.status, 200);
@@ -226,4 +227,102 @@ test('an edited recording syncs the edited speech, not the script it replaced', 
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('voice records: the sync pins the voice, unknown new audio drops it, and a track may not mix voices', async () => {
+  const { syncClipToManifests } = await import('../lib/narration-sync.mjs');
+  const { mixedVoices } = await import('./narration-lock.mjs');
+  const { voiceSignature } = await import('../lib/gemini-tts.mjs');
+  const zephyr = voiceSignature({ provider: 'gemini', model: 'gemini-3.8-flash-tts', voice: 'Zephyr', profile: 'journey' });
+  assert.equal(zephyr, 'gemini/gemini-3.8-flash-tts/Zephyr@journey');
+  const styled = voiceSignature({ provider: 'gemini', model: 'gemini-3.8-flash-tts', voice: 'Zephyr', profile: 'journey', styleOverride: 'brisk' });
+  assert.match(styled, /^gemini\/gemini-3\.8-flash-tts\/Zephyr@journey\+style:[0-9a-f]{8}$/, 'a style override changes the signature');
+
+  const clips = (voices) => ({ clips: voices.map((voice, i) => (voice ? { track: 'quick', id: `c${i}`, voice } : { track: 'quick', id: `c${i}` })) });
+  assert.deepEqual(mixedVoices(clips([null, null])), [], 'an all-legacy track passes');
+  assert.deepEqual(mixedVoices(clips([zephyr, zephyr])), [], 'one voice passes');
+  assert.equal(mixedVoices(clips([zephyr, null])).length, 1, 'a part re-record leaves the track mixed');
+  assert.equal(mixedVoices(clips([zephyr, styled])).length, 1, 'two signatures in one track fail');
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-sync-voice-'));
+  try {
+    for (const rel of ['tools/narration-lock.json', 'shared/narration/scripts/quick.json']) {
+      const dst = path.join(tmp, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, rel), dst);
+    }
+    const mp3 = path.join(tmp, 'sample.mp3');
+    const spec = { track: 'quick', id: '00-intro', cues: ['Follow one token.'] };
+    const lockClip = () => JSON.parse(fs.readFileSync(path.join(tmp, 'tools/narration-lock.json'), 'utf8')).clips.find((c) => c.track === 'quick' && c.id === '00-intro');
+    fs.writeFileSync(mp3, Buffer.from('ID3-voice-a'));
+    syncClipToManifests({ rootDir: tmp, clipSpec: spec, duration: 3, mp3Path: mp3, voice: zephyr });
+    assert.equal(lockClip().voice, zephyr, 'the lock records the voice that spoke');
+    fs.writeFileSync(mp3, Buffer.from('ID3-voice-b'));
+    syncClipToManifests({ rootDir: tmp, clipSpec: spec, duration: 3, mp3Path: mp3 });
+    assert.equal(lockClip().voice, undefined, 'new audio with no voice record does not inherit the old one');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('applyNaturalDelivery puts a short pause between caption lines unless pauses are off or the speech is hand-shaped', async () => {
+  const { applyNaturalDelivery, cuesFromSpoken } = await import('../lib/narration-sync.mjs');
+  const clip = { cues: ['Take the words apart.', 'Pick a phrase.'], naturalSpoken: 'Take the words apart. Pick a phrase.' };
+  assert.equal(applyNaturalDelivery(clip), 'Take the words apart. <short pause> Pick a phrase.');
+  assert.equal(applyNaturalDelivery(clip, { pauses: false }), 'Take the words apart. Pick a phrase.');
+  assert.equal(applyNaturalDelivery({ ...clip, naturalSpoken: 'Take the words apart... Pick a phrase.' }), 'Take the words apart... Pick a phrase.');
+  assert.equal(applyNaturalDelivery('One. <short pause> Two.', { pauses: false }), 'One. Two.');
+  assert.deepEqual(cuesFromSpoken('Take the words apart. <short pause> Pick a phrase.'), ['Take the words apart.', 'Pick a phrase.']);
+});
+
+test('eleven_v4 prompts carry the same delivery tags as the connector takes', async () => {
+  const { toElevenV4Prompt, profileVoiceSignature } = await import('../lib/gemini-tts.mjs');
+  const { applyNaturalDelivery } = await import('../lib/narration-sync.mjs');
+  const clip = { cues: ['Part one: make the data.', 'Months before your request, text is gathered.', 'Images follow their own path.'] };
+  assert.equal(
+    toElevenV4Prompt(applyNaturalDelivery(clip)),
+    '[warmly] Part one: make the data. [pause] Months before your request, text is gathered. [short pause] Images follow their own path.',
+    'a title line gets the long pause, other caption breaks the short one'
+  );
+  assert.equal(toElevenV4Prompt('One. <long pause> Two.'), '[warmly] One. [pause] Two.');
+  assert.equal(toElevenV4Prompt('<breath> One. <cough> Two.'), '[warmly] One. Two.', 'Gemini-only tags are dropped');
+  assert.equal(toElevenV4Prompt('[whispering] Already shaped.'), '[whispering] Already shaped.', 'a leading delivery tag is kept as is');
+  assert.equal(
+    toElevenV4Prompt('RLHF-style training adds a KL penalty; the LM head scores. LMs and HELMET stay.'),
+    '[warmly] R L H F-style training adds a K L penalty; the L M head scores. LMs and HELMET stay.',
+    'initialisms the model may read as words are spelled out, whole words only'
+  );
+
+  assert.equal(
+    profileVoiceSignature('beamline', 'elevenlabs', { model: 'eleven_v4', voice: 'Xb7hH8MSUJpSbSDYk0k2' }),
+    'elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline',
+    'overrides produce the signature the importer writes, so --resume skips imported takes'
+  );
+  assert.match(profileVoiceSignature('beamline', 'elevenlabs'), /^elevenlabs\/eleven_multilingual_v2\//, 'no override keeps the old default');
+});
+
+test('synthesizeElevenLabsAudio sends eleven_v4 the tagged prompt and the chosen voice', async () => {
+  const { synthesizeElevenLabsAudio } = await import('../lib/gemini-tts.mjs');
+  const savedFetch = global.fetch;
+  const savedKey = process.env.ELEVENLABS_API_KEY;
+  const calls = [];
+  global.fetch = async (url, init) => {
+    calls.push({ url: String(url), body: JSON.parse(init.body) });
+    return { ok: true, arrayBuffer: async () => new ArrayBuffer(4) };
+  };
+  process.env.ELEVENLABS_API_KEY = 'test-only-not-a-key';
+  try {
+    await synthesizeElevenLabsAudio({ text: 'Chapter six: tools. <short pause> The model stops.', modelId: 'eleven_v4', voiceIdOverride: 'VOICE123' });
+    await synthesizeElevenLabsAudio({ text: 'One. <short pause> Two.' });
+  } finally {
+    global.fetch = savedFetch;
+    if (savedKey === undefined) delete process.env.ELEVENLABS_API_KEY;
+    else process.env.ELEVENLABS_API_KEY = savedKey;
+  }
+  assert.match(calls[0].url, /\/text-to-speech\/VOICE123\?/);
+  assert.equal(calls[0].body.model_id, 'eleven_v4');
+  assert.equal(calls[0].body.text, '[warmly] Chapter six: tools. [pause] The model stops.');
+  assert.equal(calls[0].body.voice_settings, undefined, 'v4 uses the voice defaults, as the connector takes did');
+  assert.equal(calls[1].body.model_id, 'eleven_multilingual_v2');
+  assert.equal(calls[1].body.text, 'One. … Two.', 'older models keep the ellipsis pacing');
 });
