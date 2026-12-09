@@ -86,7 +86,7 @@ async function verifyObservatoryControls(browser, base) {
       const pose = () => page.evaluate(() => {
         const p = window.obs.getPose();
         const d = [0, 1, 2].map((i) => p.pos[i] - p.target[i]);
-        return { r: Math.hypot(d[0], d[1], d[2]), theta: Math.atan2(d[0], d[2]) };
+        return { r: Math.hypot(d[0], d[1], d[2]), theta: Math.atan2(d[0], d[2]), moving: p.moving };
       });
       // Software rendering can take several hundred ms per frame, so wait until three reads in a row agree.
       const settle = async () => {
@@ -96,7 +96,7 @@ async function verifyObservatoryControls(browser, base) {
         for (let i = 0; i < 80 && calm < 3; i += 1) {
           await page.waitForTimeout(250);
           const cur = await pose();
-          calm = Math.abs(cur.r - prev.r) + Math.abs(cur.theta - prev.theta) < 1e-4 ? calm + 1 : 0;
+          calm = !cur.moving && Math.abs(cur.r - prev.r) + Math.abs(cur.theta - prev.theta) < 1e-4 ? calm + 1 : 0; // a stalled frame is not a settled camera
           prev = cur;
         }
         return prev;
