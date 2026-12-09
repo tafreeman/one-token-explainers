@@ -68,6 +68,98 @@ async function verifyObservatoryFlythroughAndContext(browser, base) {
   }
 }
 
+// The Observatory's orbit and zoom must stay proportionate: a normal wheel notch feels as before, a line-mode wheel (Firefox)
+// matches it, sub-pixel jitter is ignored, an inertial flick cannot run the zoom away, and one jumpy pointer event cannot
+// spin the view. Pose comes from the public window.obs.getPose(), so this reads the camera the page really drew with.
+async function verifyObservatoryControls(browser, base) {
+  const ZOOM_OUT_NOTCH = [1.10, 1.17];          // 0.95 ** -2.5 = 1.137 for a 100 px notch
+  const FLICK_FLOOR = 0.95 ** 15;               // the queue holds at most 15 steps
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
+    try {
+      const errors = [];
+      page.on('console', (msg) => { if (failsGate(msg)) errors.push(msg.text()); });
+      page.on('pageerror', (err) => errors.push(err.message));
+      await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
+      await page.goto(base + 'shared/obs-core.html', { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__ready && window.obs && window.obs.getPose, null, { timeout: 60000 });
+      const pose = () => page.evaluate(() => {
+        const p = window.obs.getPose();
+        const d = [0, 1, 2].map((i) => p.pos[i] - p.target[i]);
+        return { r: Math.hypot(d[0], d[1], d[2]), theta: Math.atan2(d[0], d[2]) };
+      });
+      // Software rendering can take several hundred ms per frame, so wait until three reads in a row agree.
+      const settle = async () => {
+        await page.waitForTimeout(600);
+        let prev = await pose();
+        let calm = 0;
+        for (let i = 0; i < 80 && calm < 3; i += 1) {
+          await page.waitForTimeout(250);
+          const cur = await pose();
+          calm = Math.abs(cur.r - prev.r) + Math.abs(cur.theta - prev.theta) < 1e-4 ? calm + 1 : 0;
+          prev = cur;
+        }
+        return prev;
+      };
+      const burst = (deltaY, deltaMode, n) => page.evaluate(({ deltaY, deltaMode, n }) => {
+        const c = document.getElementById('threeCanvas');
+        for (let i = 0; i < n; i += 1) c.dispatchEvent(new WheelEvent('wheel', { deltaY, deltaMode, bubbles: true, cancelable: true, clientX: 720, clientY: 450 }));
+      }, { deltaY, deltaMode, n });
+      const tag = `Observatory controls (${reducedMotion})`;
+
+      await page.mouse.move(720, 450);
+      await page.mouse.wheel(0, 1); // a first input hands the camera over from any opening flight
+      let base0 = await settle();
+      assert.ok(base0.r > 9 && base0.r < 100, `${tag}: opening distance ${base0.r.toFixed(1)} leaves room to zoom both ways`);
+
+      await page.mouse.wheel(0, 100);
+      let now = await settle();
+      assert.ok(now.r / base0.r > ZOOM_OUT_NOTCH[0] && now.r / base0.r < ZOOM_OUT_NOTCH[1], `${tag}: one 100 px notch zooms out by ${(now.r / base0.r).toFixed(3)}`);
+
+      let before = now;
+      await burst(3, 1, 1); // Firefox reports 3 lines for a notch
+      now = await settle();
+      assert.ok(now.r / before.r > ZOOM_OUT_NOTCH[0] && now.r / before.r < ZOOM_OUT_NOTCH[1], `${tag}: a 3-line notch matches a pixel notch (${(now.r / before.r).toFixed(3)})`);
+
+      before = now;
+      await burst(0.2, 0, 100);
+      now = await settle();
+      assert.ok(Math.abs(now.r / before.r - 1) < 0.002, `${tag}: sub-pixel wheel jitter does not zoom (${(now.r / before.r).toFixed(4)})`);
+
+      before = now;
+      await burst(-240, 0, 40); // an inertial flick delivered inside one frame
+      now = await settle();
+      const floor = Math.max(4.0, before.r * FLICK_FLOOR);
+      assert.ok(now.r >= floor * 0.98, `${tag}: a 40-event flick stops at ${now.r.toFixed(2)}, not below ${floor.toFixed(2)}`);
+      assert.ok(now.r < before.r * 0.9, `${tag}: the flick still zooms in (${(now.r / before.r).toFixed(3)})`);
+
+      before = now;
+      await page.mouse.move(720, 450);
+      await page.mouse.down();
+      await page.mouse.move(820, 450, { steps: 10 });
+      await page.mouse.up();
+      now = await settle();
+      const turn = Math.abs(Math.atan2(Math.sin(now.theta - before.theta), Math.cos(now.theta - before.theta)));
+      assert.ok(turn > 0.5 && turn < 0.75, `${tag}: a 100 px drag turns the view ${turn.toFixed(2)} rad`);
+
+      before = now;
+      const startX = await page.evaluate(() => [100, 200, 300, 400].find((x) => document.elementFromPoint(x, 450)?.id === 'threeCanvas'));
+      assert.ok(startX, `${tag}: the canvas is reachable at the left of the viewport`);
+      await page.mouse.move(startX, 450);
+      await page.mouse.down();
+      await page.mouse.move(startX + 1000, 450, { steps: 1 }); // one jumpy 1000 px event
+      await page.mouse.up();
+      now = await settle();
+      const jump = Math.abs(Math.atan2(Math.sin(now.theta - before.theta), Math.cos(now.theta - before.theta)));
+      assert.ok(jump > 0.9 && jump < 1.1, `${tag}: a 1000 px single-event jump turns the view ${jump.toFixed(2)} rad, capped`);
+      assert.deepEqual(errors, [], `${tag} errors: ${errors.join('; ')}`);
+    } finally {
+      await page.close();
+    }
+  }
+  console.log('Observatory orbit and zoom stayed proportionate (normal and reduced motion)');
+}
+
 async function verifyEverydayTour(browser, base) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   try {
@@ -113,6 +205,7 @@ async function main() {
       if (runs('paths') || runs('simple') || runs('legacy')) await verifyDeepWithoutBundledThree(browser, base);
       if (runs('offline') || runs('simple')) await verifyOfflineFileMode(browser);
       if (runs('observatory') || runs('simple')) await verifyObservatoryFlythroughAndContext(browser, base);
+      if (runs('observatory') || runs('simple')) await verifyObservatoryControls(browser, base);
       if (runs('everyday') || runs('simple')) await verifyEverydayTour(browser, base);
     }
     console.log(warp ? 'verify:warp PASSED' : 'verify:browser PASSED');
