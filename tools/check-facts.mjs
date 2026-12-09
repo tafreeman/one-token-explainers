@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { drift, readLock, pendingStale } from './narration-lock.mjs';
+import { drift, readLock, pendingStale, mixedVoices } from './narration-lock.mjs';
 import { modelSpec, staleClips, recordedText } from './narration-templates.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -226,6 +226,8 @@ const lockIds = new Set(readLock().clips.map((c) => `${c.track}/${c.id}`));
 const pending = Object.entries(readLock().pendingRerecord || {}).flatMap(([track, ids]) => (ids || []).map((id) => `${track}/${id}`));
 check('pending re-record ids are not already re-recorded', pendingStale().length === 0, pendingStale().slice(0, 6).join('; '));
 check('pending re-record ids name real clips', pending.every((id) => lockIds.has(id)), pending.filter((id) => !lockIds.has(id)).join(', '));
+const voiceMix = mixedVoices();
+check('each narrated track speaks with one voice (record whole tracks with one profile)', voiceMix.length === 0, voiceMix.join('; '));
 // A KL-penalty sentence with no hedge (can, may, V4) states a recipe V4 never gives. Queuing it for re-record is not
 // enough, because the old audio and caption still play: no spoken line or caption may carry one.
 const flatKL = [...recordedText()].filter(([, t]) => t.split(/(?<=[.!?])\s+/).some((s) => /K ?L penalty/.test(s) && !/\b(?:can|may|might)\b|V4|DeepSeek/.test(s))).map(([k]) => k);

@@ -55,6 +55,20 @@ export function drift(lock = readLock(), current = snapshot()) {
   return out;
 }
 
+// Each track speaks with one voice. A clip recorded before voice records began has none; a track
+// may be all unrecorded (legacy) or all one signature, never a mix (`voice` comes from voiceSignature).
+export function mixedVoices(lock = readLock()) {
+  const byTrack = new Map();
+  for (const c of lock.clips || []) {
+    const voices = byTrack.get(c.track) || new Map();
+    const v = c.voice || 'no voice record';
+    voices.set(v, (voices.get(v) || 0) + 1);
+    byTrack.set(c.track, voices);
+  }
+  return [...byTrack].filter(([, voices]) => voices.size > 1)
+    .map(([track, voices]) => `${track}: ${[...voices].map(([v, n]) => `${n}× ${v}`).join(', ')}; re-record the whole track with one profile`);
+}
+
 export function pendingStale(lock = readLock(), current = snapshot()) {
   const now = new Map(current.map((c) => [key(c), c.audioSha256]));
   const listed = lock.pendingAudioSha256 || {};
@@ -71,7 +85,12 @@ function write(captionsOnly) {
     for (const line of textOnly) console.error('  ' + line);
     process.exit(1);
   }
-  const current = snapshot();
+  const pinned = new Map((lock.clips || []).map((c) => [key(c), c]));
+  // A voice record stays only while the audio it describes is unchanged.
+  const current = snapshot().map((c) => {
+    const p = pinned.get(key(c));
+    return p && p.voice && p.audioSha256 === c.audioSha256 ? { ...c, voice: p.voice } : c;
+  });
   const next = {
     version: 3,
     clips: current,

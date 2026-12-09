@@ -245,6 +245,7 @@ function createApp({ allowRemoteTts = process.env.TTS_ALLOW_REMOTE === '1' } = {
         clipSpec: sync.withEditedSpeech(clipSpec, spokenOverride),
         duration: gen.duration,
         mp3Path: outPath,
+        voice: gen.voice,
       });
       res.json({
         ok: true,
