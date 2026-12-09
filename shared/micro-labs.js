@@ -68,7 +68,7 @@
     const pending = end - enc.encode(prefix).length, delivered = prefix.endsWith('\n\n');
     return {prefix, pending, length: wire.length, delivered, corrupted: false, value: delivered ? JSON.parse(prefix.slice(6, -2)).text : null};
   }
-  const tokens = ['The', 'cat', 'sat', 'down'], queries = [[1, 0], [.6, 1], [1.5, -.5], [0, 1.2]], keys = [[.8, .2], [-.4, 1], [1.1, -.3], [.1, .9]];
+  const tokens = ['The', 'cat', 'sat', 'on'], queries = [[1, 0], [.6, 1], [1.5, -.5], [0, 1.2]], keys = [[.8, .2], [-.4, 1], [1.1, -.3], [.1, .9]];
   function attention(q = queries, k = keys) {
     return q.map((v, i) => {
       const l = k.map((key, j) => j > i ? -Infinity : v.reduce((s, x, d) => s + x * key[d], 0) / Math.sqrt(v.length));
@@ -136,8 +136,8 @@
     return {ridge, ep: epGroup, peakPflops: peak / 1e15, nvlinkCeiling, prefill: pt(prompt * batch), decode: pt(batch)};
   }
   // GB200 figures for the residency and sharding read-outs (NVIDIA GB200 NVL72 spec and multi-node tuning guide).
-  // Grace's LPDDR5X (512 GB/s) is shared by the superchip's two GPUs over one 900 GB/s NVLink-C2C, so a GPU
-  // fetching while its sibling does gets 256 GB/s. Recompute uses the roofline's assumed 5 PF/s and V4-Pro's
+  // Grace's LPDDR5X (512 GB/s) is shared by the superchip's two GPUs over NVLink-C2C (900 GB/s), so a GPU
+  // fetching while its sibling does gets 256 GB/s on an even split. Recompute uses the roofline's assumed 5 PF/s and V4-Pro's
   // 49B active parameters, linear FLOPs only (attention excluded), so it is a lower bound on recompute time.
   const GB200 = {hbm: 8e12, host: 256e9, nvlink: 900e9, pflops: 5e15, active: 49e9, layers: 61};
   function kvTiers(len) {
@@ -452,7 +452,7 @@
       const topIdx = weights.indexOf(Math.max(...weights));
       info.textContent = 'Query “' + p.tokens[p.focus].replace(/^ /, '␣') + '” at L' + (T.layers[st.l] + 1) +
         ' (' + (st.mode === 'peak' ? 'H' + rec.peakHead : 'mean') + ') · strongest visible key: “' +
-        vis[topIdx].replace(/^ /, '␣') + '” (' + (weights[topIdx] * 100).toFixed(1) + '%) · BOS sink ' + (rec.bos * 100).toFixed(1) + '%';
+        vis[topIdx].replace(/^ /, '␣') + '” (' + (weights[topIdx] * 100).toFixed(1) + '%) · BOS sink ' + (rec.bos * 100).toFixed(1) + '% (no BOS token in this trace; the first token can still act as the sink)';
     }
   }
 
@@ -531,7 +531,7 @@
     });
     table.append(body); box.append(table, info);
     const src = el('a', 'NVIDIA GB200 NVL72 specifications'); src.href = 'https://www.nvidia.com/en-us/data-center/gb200-nvl72/';
-    const tiers = el('p', 'Where the cache lives: HBM3e is 8 TB/s per GPU. Grace’s LPDDR5X (512 GB/s) serves the superchip’s two GPUs over one 900 GB/s NVLink-C2C link, so 256 GB/s each. Recompute re-prefills at the roofline’s assumed 5 PF/s with 49B active parameters, attention excluded, so it is a lower bound. ', 'ml-note'); tiers.append(src); box.append(tiers);
+    const tiers = el('p', 'Where the cache lives: HBM3e is 8 TB/s per GPU. Grace’s LPDDR5X (512 GB/s) serves the superchip’s two GPUs over NVLink-C2C (900 GB/s), so an even split is 256 GB/s each. Recompute re-prefills at the roofline’s assumed 5 PF/s with 49B active parameters, attention excluded, so it is a lower bound. ', 'ml-note'); tiers.append(src); box.append(tiers);
     note(box, 'Illustrative average layer, MiB/sequence (log₂ bar scale). MHA/GQA: 128/8 KV heads, width 128, BF16. MLA toy baseline: 768 B/token, excluding metadata. The hybrid curve keeps 128 local tokens and fits the reported 1M ratio; it is not a V4 memory simulator.');
     function update() {
       const len = 2 ** ctl.value, v = kvFootprints(len);
@@ -680,7 +680,7 @@
 
   function cacheLab(box, options) {
     let edited = null;
-    const bustBtn = btn('Break: Edit the first token', 'ml-break', false), strip = el('div', undefined, 'ml-prefix');
+    const bustBtn = btn('Break: Edit the first block', 'ml-break', false), strip = el('div', undefined, 'ml-prefix');
     const fig = graphic(box, '0 0 292 64', 'Prefix KV cache hit ratio and illustrative time to first token');
     svg('text', {x: 2, y: 14}, fig, 'Prefix KV'); svg('rect', {x: 78, y: 4, width: 158, height: 12, rx: 2, class: 'ml-idle'}, fig);
     const hitBar = svg('rect', {x: 78, y: 4, width: 150, height: 12, rx: 2, class: 'ml-active', 'data-live': ''}, fig);
@@ -698,7 +698,7 @@
     function paint() {
       const s = prefixCache(edited), wHit = Math.round(158 * s.hitRate);
       bustBtn.setAttribute('aria-pressed', String(edited != null));
-      bustBtn.textContent = edited == null ? 'Break: Edit the first token' : 'Restore warm prefix (95% hit)';
+      bustBtn.textContent = edited == null ? 'Break: Edit the first block' : 'Restore warm prefix (95% hit)';
       const tiles = PREFIX_TOKENS.map((tok, i) => {
         const b = btn(i === edited ? tok + '*' : tok, undefined, i === edited);
         b.dataset.state = i === edited ? 'edited' : (i < s.matched ? 'warm' : 'cold');
@@ -782,7 +782,7 @@
     note(box, 'GB200: dense NVFP4 10 PFLOP/s, HBM3e 8 TB/s, NVLink 5 900 GB/s unidirectional (1.8 TB/s bidirectional) per GPU. EP All-to-All ceiling is an illustrative top-6 BF16 dispatch/combine model.');
     note(box, '1 GPU models a 7,168² GEMM. EP models top-6 SwiGLU experts (width 3,072), balanced work per GPU and 384/EP resident experts; each active expert’s FP4 weights are read once. BF16 inputs/outputs cross HBM; NVLink bytes count one direction across dispatch and combine. Ideal bounds omit attention/KV-cache reads, metadata, intermediate traffic, imbalance and overlap.');
     const source = el('a', 'DeepSeek-V4 report'); source.href = 'https://arxiv.org/html/2606.19348v1#S1';
-    const assumption = el('p', 'EP assumes a 5 PF/s FP4×FP8 compute ceiling from the report’s FP8-throughput equivalence; this is not measured performance. ', 'ml-note'); assumption.append(source); box.append(assumption);
+    const assumption = el('p', 'The roof drops from 10 to 5 PF/s once the EP group passes 1 GPU: a modeling switch (dense NVFP4 peak vs FP4×FP8 compute), not an effect of expert parallelism. EP assumes a 5 PF/s FP4×FP8 compute ceiling from the report’s FP8-throughput equivalence; this is not measured performance. ', 'ml-note'); assumption.append(source); box.append(assumption);
     function update() {
       const r = roofline(2 ** length.value, 2 ** batch.value, 2 ** epExp.value);
       setA(curve, {d: 'M40 ' + y(.008) + ' L' + x(r.ridge) + ' ' + y(r.peakPflops) + ' H278'});
@@ -795,7 +795,7 @@
         setA(nvLine, {y1: ny, y2: ny, opacity: '1'}); setA(nvLbl, {y: Math.max(22, ny - 4), opacity: '1'});
         nvLbl.textContent = 'NVLink EP ' + r.nvlinkCeiling.toFixed(1) + ' PF/s';
       } else { setA(nvLine, {opacity: '0'}); setA(nvLbl, {opacity: '0'}); }
-      info.textContent = (r.ep === 1 ? 'Dense GEMM' : 'EP SwiGLU · assumed 5 PF/s compute') + ' · per GPU\n● Prefill ' + r.prefill.intensity.toFixed(1) + ' FLOP/B · ' + r.prefill.pflops.toFixed(2) + ' PF/s · ' + r.prefill.bound +
+      info.textContent = (r.ep === 1 ? 'Dense GEMM · ' + r.peakPflops + ' PF/s dense NVFP4 peak' : 'EP SwiGLU · assumed ' + r.peakPflops + ' PF/s compute') + ' · per GPU\n● Prefill ' + r.prefill.intensity.toFixed(1) + ' FLOP/B · ' + r.prefill.pflops.toFixed(2) + ' PF/s · ' + r.prefill.bound +
         '\n■ Decode ' + r.decode.intensity.toFixed(1) + ' FLOP/B · ' + r.decode.pflops.toFixed(2) + ' PF/s · ' + r.decode.bound;
       const c = shardComm(2 ** batch.value, tp, r.ep);
       tpRow.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.tp) === tp)));
@@ -851,7 +851,7 @@
     bpe: ['Trace a BPE merge', b => bpeLab(b, false), 'Click “ Paris” or type your own words, then open Show merge order.', 'The model reads these pieces, not letters, so unusual words split into more of them.'],
     stream: ['Step through the UTF-8 stream', b => bpeLab(b, true), 'Drag Bytes received through the emoji, then switch the UTF-8 buffer off.', 'A network chunk can end in the middle of a character, so the stream must wait for the rest.'],
     attention: ['Inspect causal attention', attentionLab, 'Click each word to see which earlier words it reads.', 'Attention is how a token pulls in context, and the mask stops it peeking at future words.'],
-    rope: ['Rotate a query and key', ropeLab, 'Move both sliders by the same amount: q · k stays put.', 'Position is a rotation, so only the gap between two tokens matters.'],
+    rope: ['Rotate a query and key', ropeLab, 'Move both sliders by the same amount: q · k stays put.', 'Position is a rotation, so only the gap between two tokens matters. This toy shows one frequency of many.'],
     kv: ['Compare KV cache sizes', kvLab, 'Slide the context length up and watch each cache grow.', 'The KV cache is what limits how much context fits in GPU memory.'],
     moe: ['Adjust the expert router', moeLab, 'Drag Load correction to 0 and watch the busiest experts take over.', 'Balanced routing keeps every expert useful; without it a few overflow and drop work.'],
     cache: ['Test prefix cache busting', cacheLab, 'Click a token tile to edit it: everything after it must be recomputed.', 'A prefix cache only helps while the start of the prompt stays identical.'],

@@ -222,7 +222,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       cams:[{t:0,c:cam(-11.2,0,-4.9,10.2,6.9,5.2,-24,20)}],
       labels:[
         ['byte-level BPE',V(BX,3.7,0),0.04,0.36],
-        [SPEC.render('vocabulary · {vocab|fmt} tokens*'),V(-1.8,6.4,-4.6),0.36,0.68],
+        [SPEC.render('vocabulary · {vocab|fmt} tokens (V4-Pro)'),V(-1.8,6.4,-4.6),0.36,0.68],
         ['ID 11111 (DeepSeek-V4)',cell.clone().add(V(0.3,0.1,0)),0.42,0.68],
         ['image → patches → vectors',V(IX+2.2,2.4,IZ),0.68,0.98],
         ...[0,1,2,3,4,6].map(i=>[WORDS[i],t=>{const p=C.piece(i,cOf(t));return p?p.add(V(0,0.8+(i%2)*0.32,0)):V(-99,-99,0);},0.18,0.66])
@@ -252,10 +252,10 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       shape:shp([[0,CUBE],[0.04,V(0.62,0.62,0.62)],[0.29,V(0.62,0.62,0.62)],[0.33,CUBE]]),
       cams:[{t:0,c:cam(-11.6,0,-5.6,5.6,15,5.6,-28,16)},{t:0.29,c:cam(-5.6,0,-5.6,5.6,15.4,5.6,-28,16)},{t:0.76,c:cam(-6,0,-3.5,7,8,5.2,-24,20)}],
       labels:[
-        [SPEC.render('tower · {layers} layers*'),V(-3.2,9.5,0),0.05,0.29],
+        [SPEC.render('tower · {layers} layers (V4-Pro)'),V(-3.2,9.5,0),0.05,0.29],
         ['loss = −log p(“ Paris”)',V(0.9,T.top+1.5,0),0.29,0.52],
         ['gradients flow through active computation',V(GX+0.3,8,0),0.52,0.76],
-        ['1,048,576 · YaRN ×16*',t=>V(-5+Lr(t),0.9,4.6),0.76,1],
+        ['1,048,576 · YaRN ×16 (V4-Pro)',t=>V(-5+Lr(t),0.9,4.6),0.76,1],
         ['65,536 (staged from 4K)',V(-5,0.9,4.6),0.76,0.88],
         ['causal mask: position n sees ≤ n',V(-3.2,5.0,0),0.12,0.29],
         ['accelerator cluster',V(-5,0.2,5),0,0.24]
@@ -526,20 +526,20 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       shape:shp([[0,CUBE],[0.16,CUBE],[0.22,V(0.42,1.5,0.42)],[0.79,V(0.42,1.5,0.42)],[0.812,V(0.7,0.7,0.7)],[0.97,CUBE]]),
       cams:[{t:0,c:cam(-11,0,-5.6,3.4,T.top+0.4,3.4,-30,18)},{t:0.23,c:cam(-13,yA-1.6,-0.8,5.4,yA+3.4,3.8,-26,24)},{t:0.434,c:cam(-5.6,yM-0.6,-5.6,5.6,yM+2.0,5.6,-30,34)},{t:0.622,c:cam(-3.4,0,-3.4,3.4,T.top+1,3.4,-30,16)},{t:0.81,c:cam(-4.6,T.top-4,-2.6,4.6,T.top+4.3,2.6,-28,16)}],
       labels:[
-        [SPEC.render('embedding table · {vocab|fmt} × {width|fmt}*'),V(EX,6.6,EZ),0,0.22],
+        [SPEC.render('embedding table · {vocab|fmt} × {width|fmt} (V4-Pro)'),V(EX,6.6,EZ),0,0.22],
         [SPEC.render('E[11111] → float[{width|fmt}]'),V(-3.6,4.3,-1.2),0.06,0.23],
         [()=>KV_MODE==='dense'?'dense: attend stored history':'CSA: selected + recent KV',V(-9.6,yA-1.0,AZ),0.24,0.43],
         ['RMSNorm + RoPE, then attention',V(0.6,yA+1.9,0),0.24,0.43],
-        [SPEC.render('router · top-{experts.active} of {experts.routed}* (layer 18)'),V(0.8,yM+1.4,0),0.434,0.62],
+        [SPEC.render('router · top-{experts.active} of {experts.routed} (V4-Pro, e.g. layer 18)'),V(0.8,yM+1.4,0),0.434,0.62],
         ['6 routed experts + weighted sum',epos(120).add(V(0.3,0.9,0)),0.48,0.62],
-        [SPEC.render('{streams}-stream mHC × {layers} layers*'),V(3.2,9.5,0),0.622,0.805],
+        [SPEC.render('{streams}-stream mHC × {layers} layers (V4-Pro)'),V(3.2,9.5,0),0.622,0.805],
         [SPEC.render('LM head → {vocab|fmt} logits'),V(-4.6,yH+0.7,0),0.81,1],
         ['p(“ right”) = 0.31 (illustrative)',topBar.clone().add(V(0.4,0.4,0)),0.81,1],
         [()=>KV_MODE==='dense'?'all historical KV slabs attended':'older context, compressed',V(-11.4,yA+1.1,AZ),0.28,0.43],
         [SPEC.render('{model.name} · {window}-token window'),V(-4.7,yA+1.0,AZ),0.31,0.43],
         ['future: masked',V(4.1,yA+1.15,AZ),0.34,0.43],
         ['shared expert · always on',V(0.2,yM+1.1,-3.4),0.46,0.62],
-        ['MTP head: token after next',V(-2.4,yH+1.6,-1.4),0.84,1]
+        ['draft module (MTP head in the preview): token after next',V(-2.4,yH+1.6,-1.4),0.84,1]
       ]
     };
   });
@@ -573,7 +573,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
         ['KV cache · keys + values per layer',V(5,13.7,0),0.3,0.95],
         ['“ Paris” lives here now',slotW.clone().add(V(0.6,0.8,0)),0.62,0.95],
         ['illustrative continuous batching',V(-8.6,1.9,2.4),0.66,0.98],
-        ['time to first token grows with prompt length',V(TX-3.6,T.top+1.2,0),0.2,0.36]
+        ['time to first token tends to grow with uncached prompt length',V(TX-3.6,T.top+1.2,0),0.2,0.36]
       ]
     };
   });
@@ -635,7 +635,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       labels:[
         ['often memory-bound: weights + selected cached history',V(-0.6,13.8,0),0.05,0.29],
         ['sampler · selects from probability distribution',V(TX-1.2,T.top+3.1,0),0.29,0.52],
-        ['MTP draft, verified next step',V(5.2,2.1,0),0.52,0.76],
+        ['draft module (MTP in the preview), verified next step',V(5.2,2.1,0),0.52,0.76],
         ['“Paris” ≠ “ Paris”: different IDs',V(slot[TI],2.3,0),0.76,1],
         [t=>PARTS.filter((_,k)=>t>tk(k)+0.02).join('')||'…',V(slot[0]-W[0]/2,2.6,0),0.36,0.52]
       ]

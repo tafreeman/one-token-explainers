@@ -20,7 +20,7 @@
     'MD-2b': { name: 'Q/K/V Split',            lesson: '7.2' },
     'MD-2c': { name: 'RoPE Order',             lesson: '7.2' },
     'MD-2d': { name: 'Attention + Cache',      lesson: '7.2' },
-    'MD-2e': { name: 'Merge Bus 1',            lesson: '7.4' },
+    'MD-2e': { name: 'mHC Update 1',           lesson: '7.4' },
     'MD-2f': { name: 'Normalize 2',            lesson: '7.4' },
     'MD-2g': { name: 'MoE Router',             lesson: '7.3' },
     'MD-2h': { name: 'Experts (FFN)',          lesson: '7.3' },

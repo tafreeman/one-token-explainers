@@ -332,7 +332,7 @@ const JourneyMath = (() => {
         : 0;
       const st = {p: defaultPromptIdx, li: T.lensLayers.length - 1};
       realHost.innerHTML = `
-        <p class="ml-try"><b>Try this</b> Step through the measured checkpoints to see the residual norm ‖h‖₂ grow and the top-3 next-token guesses sharpen.</p>
+        <p class="ml-try"><b>Try this</b> Step through the measured checkpoints to see the residual norm ‖h‖₂ grow, early layers echo the current token, and the top-3 guesses change with depth.</p>
         <label class="lens-pick">Prompt <select data-real-prompt></select></label>
         <label class="lens-slider">Layer <span data-real-layer></span> of ${T.numLayers} · token <strong data-real-tok></strong>
           <input type="range" min="0" max="${T.lensLayers.length - 1}" step="1" value="${st.li}" data-real-range aria-label="Measured logit lens checkpoint layer">
@@ -406,7 +406,7 @@ const JourneyMath = (() => {
           row.querySelector('i').style.width = Math.min(100, pct).toFixed(1) + '%';
           setText(row.querySelector('[data-percent]'), pct.toFixed(1) + '%');
         });
-        rCap.textContent = `Next-token entropy at L${layerIdx + 1}: ${rec.h.toFixed(2)} bits · residual norm ‖h‖₂ = ${norms[layerIdx].toFixed(2)}.`;
+        rCap.textContent = `Lens entropy at L${layerIdx + 1}: ${rec.h.toFixed(2)} bits · residual norm ‖h‖₂ = ${norms[layerIdx].toFixed(2)}. Early layers still echo the current token; entropy peaks mid-network.`;
       }
 
       const showReal = on => {

@@ -280,7 +280,7 @@
     const eq = el('p', null, 'learning-equation learning-eq-compact');
     const scaleEl = el('strong'), totalEl = el('strong');
     eq.append('65,536 × ', scaleEl, ' = ', totalEl, ' positions');
-    const note = el('p', 'Illustrative rotary curve; DeepSeek-V4-Pro extends 65,536 × 16 to 1,048,576 tokens.', 'learning-note');
+    const note = el('p', 'Illustrative rotary curve; bar length is log-scaled (log₂ s) and the wave is decorative. DeepSeek-V4-Pro extends 65,536 × 16 to 1,048,576 tokens.', 'learning-note');
 
     function update() {
       const s = scales[Number(input.value)] || 16;
@@ -425,7 +425,7 @@
     update();
     body.append(ctl, fig, eq, note);
     intro(body, 'Slide the spread: a low value lets “' + items[0][0] + '” dominate, a high one flattens the choices.',
-      'This is the temperature-style knob that trades predictable text for varied text.');
+      'An illustration of how sampling reshapes a distribution: a flatter spread trades predictable text for varied text.');
     lab.append(body);
     return lab;
   }
@@ -442,7 +442,7 @@
     ['h ∈ ℝ⁴ˣ⁷¹⁶⁸', 'embed → 4 streams ×61 layers → merge → logits', 'FORWARD · θ*'],
     ['KV cache entry', 'parallel prefill → paged compressed KV', 'PREFILL · KV'],
     ['reasoning ctx', 'adaptive thinking steps read cached KV', 'THINK · KV'],
-    ['sampled token', 'memory-bound step + MTP draft/verify', 'DECODE · NEXT'],
+    ['sampled token', 'memory-bound step + optional draft/verify', 'DECODE · NEXT'],
     ['UTF-8 SSE', 'detokenize bytes → content_block_delta', 'STREAM · WIRE'],
     ['reply screen', 'tool_result → warm prefix reuse → end_turn', 'AGENT · LOOP']
   ];
@@ -589,7 +589,7 @@
         weights: 'updating (∇θ L)',
         occurrence: `corpus “ ${token}”`,
         state: 'optimizer moments',
-        caption: `During pretraining and RL, “ ${token}” is a scored target: gradients flow down the tower and nudge weights Δθ.`
+        caption: `During pretraining, “ ${token}” is a scored target; in RL, sampled tokens are reinforced by advantage. Gradients flow down the tower and nudge weights Δθ.`
       },
       {
         id: 'freeze',
@@ -602,7 +602,7 @@
       {
         id: 'infer',
         btn: '3 · Fresh prompt uses θ*',
-        weights: 'frozen (∇θ = 0)',
+        weights: 'frozen · no updates',
         occurrence: `new prompt “ ${token}”`,
         state: 'temporary KV + reply',
         caption: `A brand-new occurrence arrives in ${promptText}, rides upward through frozen θ*, fills KV state, and completes ${replyText}.`
@@ -637,7 +637,7 @@
     svg('text', {x: 248, y: 34, class: 'lh-zone-title'}, zFreeze, '2 · RELEASE GATE');
     svg('rect', {x: 274, y: 48, width: 84, height: 48, rx: 6, class: 'lh-seal'}, zFreeze);
     svg('text', {x: 316, y: 71, 'text-anchor': 'middle', class: 'lh-seal-main'}, zFreeze, 'θ* FROZEN');
-    svg('text', {x: 316, y: 87, 'text-anchor': 'middle', class: 'learning-svg-muted'}, zFreeze, '∇θ = 0');
+    svg('text', {x: 316, y: 87, 'text-anchor': 'middle', class: 'learning-svg-muted'}, zFreeze, 'no updates');
     svg('text', {x: 248, y: 122}, zFreeze, 'evals + classifiers');
     svg('text', {x: 248, y: 138, class: 'learning-svg-muted'}, zFreeze, 'training text gone');
 
