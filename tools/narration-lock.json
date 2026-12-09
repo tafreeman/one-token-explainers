@@ -389,8 +389,8 @@
   {
    "track": "deep",
    "id": "1a",
-   "spokenSha256": "fe32057f6d16099106be84dc74505a36bb41dc37805a11e8b25bb30a9488e731",
-   "audioSha256": "353ae05fbd2e9359f33eaf1721868bc5129c7309f43477088ff6ae48a6808ec7",
+   "spokenSha256": "b6586560ae450a2ec82136be4d54f957379a254b2a320aa67fc08ae3ba76f803",
+   "audioSha256": "9a8d9bdcaa65e0df6eec12fc88e9872f37a1935361d4750c0d9ee21bbe5f1f5c",
    "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {
@@ -487,8 +487,8 @@
   {
    "track": "deep",
    "id": "3e",
-   "spokenSha256": "4a599cc6a6d061fed84319e1cbd726c2b0d212f40a360af760f39550a90156a6",
-   "audioSha256": "769b5877868d1222ddd3dc5cae7faacccc755aac9636e550b3dd93f5ac3c2575",
+   "spokenSha256": "ddf6b57bebfea44515fe2a921538808402be429da3eff1407b6dbb2d4fe075c6",
+   "audioSha256": "d7040db146df84a5db0a371cdc8200b7b3bde961b472c2a3255dd6892403256b",
    "voice": "elevenlabs/eleven_v4/Xb7hH8MSUJpSbSDYk0k2@beamline"
   },
   {

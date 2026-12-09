@@ -79,14 +79,14 @@
       "engine": "diagram",
       "beat": "1a",
       "src": "shared/narration/audio/deep/1a.mp3",
-      "dur": 17.68,
+      "dur": 17.28,
       "cues": [
         {
           "t": 0,
-          "s": "Many sources become one stream: public web pages, licensed data, labeled examples, data from users who opted in, and data Anthropic generates itself."
+          "s": "Many sources become one stream: public web pages, licensed data, labeled examples, data from users who opted in, and data the lab generates itself."
         },
         {
-          "t": 10.637,
+          "t": 10.551,
           "s": "Our token starts here, inside a web page that says the Eiffel Tower is in Paris."
         }
       ]
@@ -437,19 +437,19 @@
       "engine": "diagram",
       "beat": "3e",
       "src": "shared/narration/audio/deep/3e.mp3",
-      "dur": 13.84,
+      "dur": 12.64,
       "cues": [
         {
           "t": 0,
           "s": "Before release, the model is tested for dangerous capabilities and for alignment."
         },
         {
-          "t": 5.417,
+          "t": 4.948,
           "s": "Each lamp on the gate is one family of evaluations."
         },
         {
-          "t": 9.833,
-          "s": "Anthropic's Responsible Scaling Policy ties deployment to the results."
+          "t": 8.981,
+          "s": "The lab's safety policy ties deployment to the results."
         }
       ]
     },
