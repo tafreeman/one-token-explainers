@@ -160,6 +160,74 @@ async function verifyObservatoryControls(browser, base) {
   console.log('Observatory orbit and zoom stayed proportionate (normal and reduced motion)');
 }
 
+// Deep's Technical reading: the switch is off and remembered per browser, the extra paragraph shows only when it is on,
+// and a stop with it runs its plain clip and then the technical cues before the next stop (no audio: the silent reader).
+async function verifyTechnicalSwitch(browser, base) {
+  const deep = require('../shared/narration/scripts/deep.json');
+  const tech = require('../shared/narration/tech-deep.js');
+  const at = deep.clips.findIndex((c) => c.id === '1b');
+  const clip = deep.clips[at];
+  const plain = clip.dur;
+  const extra = tech.clips['1b'].dur;
+  assert.ok(at >= 0 && extra > 0, 'clip 1b carries a technical reading');
+  const open = async (ctx, query) => {
+    const page = await ctx.newPage();
+    const errors = [];
+    // The aborted audio logs one failed load per clip; that is the point of the route, anything else still fails.
+    page.on('console', (msg) => { if (failsGate(msg) && !/Failed to load resource: net::ERR_FAILED/.test(msg.text())) errors.push(msg.text()); });
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
+    await page.route('**/shared/narration/audio/**', (r) => r.abort()); // no audio: the silent reader sets the pace
+    await page.goto(base + query, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready && window.__oneToken && window.__oneToken.route === 'deep', null, { timeout: 60000 });
+    return { page, errors };
+  };
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    // Off by default; the switch is there on Deep and the technical paragraph is not shown.
+    let { page, errors } = await open(ctx, `?rm=1&at=${at}#deep`);
+    assert.equal(await page.locator('#techBtn').isVisible(), true, 'Technical switch shows on Deep');
+    assert.equal(await page.locator('#techBtn').getAttribute('aria-pressed'), 'false', 'Technical is off by default');
+    assert.equal(await page.locator('.stop.is-here p.spoken.tech').isVisible(), false, 'technical paragraph hidden while off');
+    // On: the paragraph shows with the step's own prose, and the choice is remembered after a reload.
+    await page.locator('#techBtn').click();
+    assert.equal(await page.locator('#techBtn').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.stop.is-here p.spoken.tech').isVisible(), true, 'technical paragraph shows while on');
+    assert.match(await page.locator('.stop.is-here p.spoken.tech').innerText(), /MinHash signatures/);
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready && window.__oneToken && window.__oneToken.route === 'deep', null, { timeout: 60000 });
+    assert.equal(await page.locator('#techBtn').getAttribute('aria-pressed'), 'true', 'Technical stays on after a reload');
+    assert.deepEqual(errors, [], `Technical errors: ${errors.join('; ')}`);
+    await page.close();
+
+    // Timing, on a fake clock: with it on, the stop outlasts its plain clip by the technical duration; off, it does not.
+    for (const on of [true, false]) {
+      const timed = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+      try {
+        await timed.addInitScript((v) => { try { localStorage.setItem('ot-tech', v); } catch {} }, on ? '1' : '0');
+        const run = await open(timed, `?rm=1&at=${at}#deep`);
+        await run.page.clock.install();
+        await run.page.evaluate(() => window.__oneToken.setPaused(false));
+        await run.page.clock.runFor((plain + 2) * 1000);
+        const here = await run.page.evaluate(() => window.__oneToken.stopIndex);
+        assert.equal(here, on ? at : at + 1, on ? 'with Technical on the stop is still reading after its plain clip' : 'with Technical off the next stop follows the plain clip');
+        if (on) {
+          assert.equal(await run.page.locator('.stop.is-here p.spoken.tech .cue.is-now').count(), 1, 'a technical cue is the current one');
+          await run.page.clock.runFor((extra + 1) * 1000);
+          assert.equal(await run.page.evaluate(() => window.__oneToken.stopIndex), at + 1, 'the next stop follows the technical cues');
+        }
+        assert.deepEqual(run.errors, [], `Technical timing errors: ${run.errors.join('; ')}`);
+        await run.page.close();
+      } finally {
+        await timed.close();
+      }
+    }
+    console.log('Deep Technical switch passed');
+  } finally {
+    await ctx.close();
+  }
+}
+
 async function verifyEverydayTour(browser, base) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   try {
@@ -206,6 +274,7 @@ async function main() {
       if (runs('offline') || runs('simple')) await verifyOfflineFileMode(browser);
       if (runs('observatory') || runs('simple')) await verifyObservatoryFlythroughAndContext(browser, base);
       if (runs('observatory') || runs('simple')) await verifyObservatoryControls(browser, base);
+      if (runs('paths') || runs('simple')) await verifyTechnicalSwitch(browser, base);
       if (runs('everyday') || runs('simple')) await verifyEverydayTour(browser, base);
     }
     console.log(warp ? 'verify:warp PASSED' : 'verify:browser PASSED');

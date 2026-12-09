@@ -306,6 +306,10 @@ html.rm .stage-focus { transition-duration: 0s; }
 .stop p.spoken { color: var(--muted); transition: color .4s; text-wrap: pretty; cursor: pointer; }
 .stop.lead p.spoken { font-size: 1.22rem; line-height: 1.5; font-stretch: 96%; }
 .stop.is-here h3, .stop.is-here p.spoken { color: var(--ink); }
+/* Technical reading: a second paragraph under the plain one, off until the bar's Technical switch is on. The cue marker works as in the plain text. */
+.stop p.spoken.tech { display: none; margin-top: .7em; padding-left: 12px; border-left: 2px solid var(--line); }
+#text.tech-on .stop p.spoken.tech { display: block; }
+.stop.is-here p.spoken.tech { color: var(--muted); }
 .stop.is-here h3 .hd { background-position: 0 100%; background-size: 100% 2px; transition: background-size .6s var(--ease) .05s; }
 /* The spoken cue is a reading head. A marker sweeps in along the line while the rule under it and the ink firm up, and the
    type thickens a hair (a 0.3px text-stroke, ramped through a registered property because the stroke itself will not
@@ -435,6 +439,11 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       <svg class="i-def" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/><path d="M13 7.2a4 4 0 0 1 0 5.6M15.2 5a7 7 0 0 1 0 10"/></svg>
       <svg class="i-alt" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/><path d="M13.5 7.5l4.5 5M18 7.5l-4.5 5"/></svg>
       <span id="muteLbl">Mute</span>
+    </button>
+    <button type="button" class="ctrl" id="techBtn" aria-pressed="false" aria-label="Technical reading" hidden>
+      <svg class="i-def" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5h12M4 10h12M4 14.5h7"/></svg>
+      <svg class="i-alt" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5h12M4 10h12M4 14.5h7"/></svg>
+      <span>Technical</span>
     </button>
   </div>
 </header>
@@ -627,6 +636,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       './shared/concept-map.js',
       './shared/concept-registry.js',
       './shared/engine/deep-details.js',
+      './shared/narration/tech-deep.js',
       './shared/narration/manifests/deep.js'
     ]
   };
@@ -661,6 +671,8 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   const clipNum = id => { const m = /^(?:key-)?(\d{2})-/.exec(id || ''); return m ? +m[1] : null; };
   const readSess = (k, def = '') => { try { return sessionStorage.getItem(k) ?? def; } catch { return def; } };
   const writeSess = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
+  const readLocal = (k, def = '') => { try { return localStorage.getItem(k) ?? def; } catch { return def; } };
+  const writeLocal = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
   const tokenOverride = qs.get('token');
   const tokenFor = (key) => TS.resolve(tokenOverride || key || 'sat');
@@ -755,6 +767,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
         url: './' + c.src,
         dur: c.dur,
         cues: c.cues,
+        tech: (window.DeepTech && window.DeepTech.clips[c.id]) || null,
         stepIds: c.stepIds || [c.stepId],
         pos: intro ? -1 : s,
         chapter: intro ? null : STAGES[s],
@@ -1419,12 +1432,22 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
         sec.append(headBtn);
       }
       const p = el('p', 'spoken');
-      cueEls.push(s.cues.map((c, k) => { const span = el('span', 'cue', c.d || c.s); p.append(span, k < s.cues.length - 1 ? ' ' : ''); return span; }));
-      p.addEventListener('click', () => {
+      const spans = s.cues.map((c, k) => { const span = el('span', 'cue', c.d || c.s); p.append(span, k < s.cues.length - 1 ? ' ' : ''); return span; });
+      const readStop = () => {
         if (window.getSelection && String(window.getSelection()).trim()) return;
         go(i, { manual: true });
-      });
+      };
+      p.addEventListener('click', readStop);
       sec.append(p);
+      if (s.tech) {
+        // The Technical reading: a second paragraph after the plain one, shown only while the switch is on. Its cues follow the plain ones in cueEls.
+        const tp = el('p', 'spoken tech');
+        tp.setAttribute('aria-label', 'Technical reading');
+        s.tech.cues.forEach((c, k) => { const span = el('span', 'cue', c.d || c.s); tp.append(span, k < s.tech.cues.length - 1 ? ' ' : ''); spans.push(span); });
+        tp.addEventListener('click', readStop);
+        sec.append(tp);
+      }
+      cueEls.push(spans);
 
       if (path.key === 'deep' && s.stepIds && !s.lead && !/^p\d$/.test(s.id) && s.id !== 'f1') {
         const freshIds = s.stepIds.filter(id => !seenDetails.has(id));
@@ -1529,7 +1552,11 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     if (list[k]) { list[k].classList.add('is-now'); if (!state.paused) keepVisible(list[k]); }
   }
 
-  const cueAt = (s, t) => { let k = 0; s.cues.forEach((c, j) => { if (t >= c.t) k = j; }); return k; };
+  // With the Technical switch on, a stop that has a technical reading runs its plain narration, then the technical cues with no audio (the silent reader).
+  const techOn = (s) => Boolean(state.tech && s.tech);
+  const cuesOf = (s) => techOn(s) ? s.cues.concat(s.tech.cues.map((c) => ({ ...c, t: c.t + s.dur }))) : s.cues;
+  const durOf = (s) => techOn(s) ? s.dur + s.tech.dur : s.dur;
+  const cueAt = (s, t) => { let k = 0; cuesOf(s).forEach((c, j) => { if (t >= c.t) k = j; }); return k; };
 
   /* ---------- Playback: Pause + Mute controls, zero-idle-RAF ---------- */
 
@@ -1538,6 +1565,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   const state = {
     path: null, i: -1, cue: -1, gen: 0,
     muted: readSess('ot-muted') === '1',
+    tech: readLocal('ot-tech') === '1', // Deep's optional Technical reading: off unless the reader turned it on, remembered per browser
     paused: false, finished: false,
     timer: 0, silentGen: -1, silentStart: null, silentOffset: 0
   };
@@ -1633,7 +1661,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       const t = (performance.now() - state.silentStart) / 1000;
       setCue(cueAt(s, t));
       if (isReduced()) kickFrame(); // reduced motion draws static frames on demand, like the audio timeupdate path
-      if (t >= s.dur) go(state.i + 1); else state.timer = setTimeout(tick, 200);
+      if (t >= durOf(s)) go(state.i + 1); else state.timer = setTimeout(tick, 200);
     };
     tick();
   }
@@ -1645,7 +1673,10 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     }
   });
   audio.addEventListener('ended', () => {
-    if (state.path && !state.finished && !state.paused && state.i >= 0 && state.i < state.path.stops.length) go(state.i + 1);
+    if (!(state.path && !state.finished && !state.paused && state.i >= 0 && state.i < state.path.stops.length)) return;
+    const s = state.path.stops[state.i];
+    if (techOn(s)) runWithoutAudio(s, state.gen, s.dur); // the plain clip is done: read the technical cues on the same timeline
+    else go(state.i + 1);
   });
   audio.addEventListener('error', () => {
     if (state.path && !state.finished && state.i >= 0 && state.i < state.path.stops.length && audio.getAttribute('src') && !state.paused) runWithoutAudio(state.path.stops[state.i], state.gen, 0);
@@ -1683,8 +1714,18 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     $('mute').setAttribute('aria-label', state.muted ? 'Unmute narration' : 'Mute narration');
     $('muteLbl').textContent = state.muted ? 'Unmute' : 'Mute';
   }
+  function syncTech() {
+    $('techBtn').setAttribute('aria-pressed', String(state.tech));
+    textEl.classList.toggle('tech-on', state.tech);
+  }
+  function setTech(on) {
+    state.tech = Boolean(on);
+    writeLocal('ot-tech', state.tech ? '1' : '0');
+    syncTech();
+  }
   $('pauseBtn').addEventListener('click', () => setPaused(!state.paused));
   $('mute').addEventListener('click', () => setMuted(!state.muted));
+  $('techBtn').addEventListener('click', () => setTech(!state.tech));
   $('begin').addEventListener('click', () => startNarration());
   function startNarration() {
     if (!state.path) return;
@@ -1868,6 +1909,12 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     $('appendix').hidden = true;
     $('path').hidden = false;
     $('barActions').hidden = false;
+    const techBtn = $('techBtn');
+    techBtn.hidden = !path.stops.some((s) => s.tech);
+    if (!techBtn.hidden) {
+      techBtn.title = 'Also read the equation steps aloud (' + fmt(window.DeepTech.total) + ' more)';
+      syncTech();
+    }
     $('barPath').hidden = false;
     document.title = `${path.name} · One Token Explainers`;
     $('path').setAttribute('aria-label', `${path.name} path`);

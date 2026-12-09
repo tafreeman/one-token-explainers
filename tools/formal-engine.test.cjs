@@ -519,7 +519,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     }
 
     const ids = [
-      'bar', 'barPath', 'barActions', 'pauseBtn', 'pauseLbl', 'mute', 'muteLbl',
+      'bar', 'barPath', 'barActions', 'pauseBtn', 'pauseLbl', 'mute', 'muteLbl', 'techBtn',
       'mainContent', 'entry', 'entryTitle', 'specimenTok', 'paths', 'loadError',
       'path', 'pathH1', 'figure', 'figHead', 'figRealm', 'figChapter', 'figTitle', 'figProv', 'figProvLbl', 'figProvNote', 'figProvRow', 'figProv2', 'figProvLbl2',
       'mobFlip', 'begin', 'stage', 'stage2d', 'stageBridge', 'bridgeCap', 'slot3d',

@@ -62,9 +62,9 @@
 <div class="stage" role="img" aria-label="Inside the tower, the newest piece looks back across the pieces before it."><div class="spine-stage-slot" data-slot-id="ev-clues" data-engine="spatial" data-skin="light" data-camera="director" data-step="7.2" data-spatial-beat="5c" data-local-t="0"></div></div>
 <div class="story"><p class="time">Beat 3 · 50 seconds</p><h2 id="clues-title">Glance back for clues.</h2>
 <p>You read “Paris” differently in a weather question than on a dinner menu. As the assistant reads a piece, it can give different amounts of attention to the pieces already on the page.</p>
-<p>Pick an underlined word. The ribbon shows its share of attention in a real reading by a small open model called Granite, just as it reached the first piece of “Paris.” This is its first layer, averaged over its attention heads. The word “today” still lies ahead, so it gets no share. Early layers lean on nearby pieces, so a bigger share doesn’t mean a word matters more.</p></div>
+<p>Pick an underlined word. The ribbon shows its share of attention in a real reading by a small open model called Granite, just as it reached the first piece of “Paris.” This is its first layer, averaged over its attention heads. Only pieces already read can get a share. Early layers lean on nearby pieces, so a bigger share doesn’t mean a word matters more.</p></div>
 <div class="workbench">
-<p class="question">What's the <button data-clue=" weather" aria-pressed="false">weather</button> <button data-clue=" in" aria-pressed="true">in</button> <button data-clue=" Par" aria-pressed="false">Paris</button> today?</p>
+<p class="question">What's the <button data-clue=" weather" aria-pressed="false">weather</button> <button data-clue=" in" aria-pressed="true">in</button> <button data-clue=" Par" aria-pressed="false">Paris</button>?</p>
 <div class="ribbon" id="ribbon" aria-hidden="true"></div><p class="note" role="status" id="clue-note"></p>
 </div>
 <a class="bridge" href="../labs/index.html#attention">Curious how engineers build this? →</a>

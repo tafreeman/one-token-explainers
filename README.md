@@ -11,7 +11,7 @@ The root page ([`index.html`](index.html)) opens on a calm single entry with **t
 | Path | Token (DeepSeek-V4 ID) | Length | Visuals & depth |
 |---|---|---|---|
 | **Quick** (`#quick`) | `" sat"` (`3825`) | ~3 min · 20 forward-only beats | Flat 2D animated diagrams (`shared/journey-drawings.js`), one clear arc from raw text to reply. Offers **Continue to Story** or **Jump to Deep** at the finish. |
-| **Story** (`#story`) | `" sat"` (`3825`) | ~9 min · 33 stops · 6 chapters | Chapter-colored 2D diagrams paired with pooled 3D `Diagram` stages (`shared/spine-stage-pool.js`) on Chapters 4–6, with mobile `3D` / `2D` flip. Offers **Continue to Deep** at the finish. |
+| **Story** (`#story`) | `" sat"` (`3825`) | ~8 min · 33 stops · 6 chapters | Chapter-colored 2D diagrams paired with pooled 3D `Diagram` stages (`shared/spine-stage-pool.js`) on Chapters 4–6, with mobile `3D` / `2D` flip. Offers **Continue to Deep** at the finish. |
 | **Deep** (`#deep`) | `" Paris"` (`11111`) | ~12 min · 48 beats · 12 stages | Synchronized 3D `Diagram` and `Spatial` assemblies (`shared/engine/`), plus collapsed-by-default **Math, specs & lab** disclosures (`shared/engine/deep-details.js`) containing equations with interactive symbol tooltips, sourced `<dl>` specs, and links to hands-on labs. |
 
 Every path separates **Training** from **Inference** with an explicit **Training → Weights freeze (`θ*`) → Inference** divider, a dynamic phase badge, and a baked `θ*` weight marker on the track so the training token stays in the weights while a fresh inference prompt token runs against the frozen model.

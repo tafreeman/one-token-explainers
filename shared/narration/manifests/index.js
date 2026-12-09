@@ -4,22 +4,22 @@
   const index = {
   "quick": {
     "count": 20,
-    "totalDuration": 195.08,
+    "totalDuration": 180.4,
     "token": "sat"
   },
   "story": {
     "count": 33,
-    "totalDuration": 523.264,
+    "totalDuration": 481.44,
     "token": "sat"
   },
   "deep": {
     "count": 48,
-    "totalDuration": 729.696,
+    "totalDuration": 689.92,
     "token": "paris"
   },
   "everyday": {
     "count": 6,
-    "totalDuration": 148.349,
+    "totalDuration": 141.36,
     "token": "paris"
   }
 };
