@@ -1,6 +1,6 @@
-# Deep technical track: proposal (not built)
+# Deep technical track
 
-Status: design and one sample, 2026-12-07. Nothing here is wired in. Needs the owner's yes before ~48 clips of copy are written or recorded.
+Status: built and merged in PR #38 (2026-12-09), captions only. The 16 equation steps have a Technical reading, cut from the drawer prose by `tools/build-deep-tech.mjs`, switched on from the top bar and off by default. There is no audio for it yet. The rest of this page is the original proposal, kept as the design record.
 
 ## What was lost
 Deep's old narration carried the engineering detail (optimizers, precisions, shapes). The current 48 clips are the plain-language pass; the engineering lives only in `shared/engine/deep-details.js` and shows in the `details.deep-more` drawer (equation, spec rows, lab link). Its `prose` field is not rendered anywhere and is not voiced.

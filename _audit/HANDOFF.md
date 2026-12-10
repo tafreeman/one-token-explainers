@@ -1,5 +1,7 @@
 # Handoff: One Token reader smoothness (2026-11-26)
 
+> **Historical note (added 2026-12-05):** this is a session handoff from 26 November 2026. It is kept as a record and is out of date. For example, it says the Reader is `/index.html`; today the root `index.html` is the One Token's Journey home page and the Reader is `one-token/index.html`. See the main [README](../README.md) for the current layout.
+
 Branch `fix/spatial-scroll-and-suite-nav` at `8cd4986`. All rules below come from the owner; follow them.
 
 ## Rules for this work
