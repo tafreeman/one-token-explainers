@@ -1,0 +1,38 @@
+version: 2
+updates:
+  # Same cadence as the portfolio's other repos: monthly, with a 7-day
+  # cooldown (30 days for majors) so a release superseded within days never
+  # opens a PR, and a cap on open PRs. Minor and patch bumps arrive as one
+  # grouped PR; majors stay separate so each gets a deliberate review.
+  # Cooldown and limits apply to version updates only; security PRs still
+  # open as soon as an advisory lands.
+
+  # npm dependencies (package-lock.json).
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+      semver-major-days: 30
+    open-pull-requests-limit: 3
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # Playwright majors change the browser build that verify:browser and
+      # the WARP timing budget were measured against; take them deliberately.
+      - dependency-name: "playwright"
+        update-types: ["version-update:semver-major"]
+
+  # Keeps the SHA-pinned actions in .github/workflows/ current, as one PR.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns: ["*"]
