@@ -8,6 +8,11 @@
   const HF = 'DeepSeek-V4-Pro Hugging Face model card and config (README citations)';
   const DATA = {
     model: { name: { value: 'DeepSeek-V4-Pro', provenance: 'documented', source: HF } },
+    params: {
+      total: { value: '1.6T', provenance: 'documented', source: HF + '; sources page "49B / 1.6T parameters"' },
+      active: { value: '49B', provenance: 'documented', source: HF + '; sources page "49B / 1.6T parameters"' },
+    },
+    context: { value: '1M', provenance: 'documented', source: 'DeepSeek-V4 paper (arXiv 2606.19348); deep-details "V4-Pro stored KV at 1M"' },
     layers: { value: 61, provenance: 'documented', source: HF + '; concept-map MD-2i "Stack x61"' },
     experts: {
       routed: { value: 384, provenance: 'documented', source: HF + '; check-facts MOE_N === 384' },

@@ -1,146 +1,94 @@
 # One Token Explainers
 
-Scroll-driven 3D explainers that follow one token through a large language model: how the model is built, and what happens between your prompt and the reply. Standalone HTML pages with Three.js, no build step.
+Guided 2D and 3D explainers that follow one token through a large language model: how the model is built during training, how its weights freeze (`θ*`), and what happens between your prompt and the streamed reply. Standalone HTML pages with Three.js and offline-safe UMD manifests — no build step required.
 
 **Live site:** <https://tafreeman.github.io/one-token-explainers/>
 
-The root page (`index.html`) is the **One Token's Journey** hub: six chapters follow one
-token (" sat") from raw text to the next token through DeepSeek-V4-Pro, with learning
-panels, 3D rooms you can orbit and inspect, and links to the other paths.
-[`index.html?tour=key`](index.html?tour=key) plays the **key tour**, a 24-stop, roughly
-four-minute version of the narrated walkthrough. Its trimmed clips and the re-record script
-live in [`shared/journey-narration/key/`](shared/journey-narration/key/script.md), and
-`node tools/build-key-tour.mjs` rebuilds them from the full recordings without changing those.
+## How it works
 
-The unified **One Token, End to End** Continuous Reader lives at
-[`one-token/index.html`](one-token/index.html): all 43 written explanation steps across 12
-stages with their technical details and specifications visible without extra disclosure
-clicks, paired with a synchronized 3D figure (**Diagram** and **Spatial** views on one
-WebGL context), a **Present** mode, dual narration tracks (12:16 full walkthrough and 5:15
-quick summary), and an inline **Component Inspector** with interactive micro-labs and lazy
-3D Observatory cutaways. Use **Steps** to jump within the lesson, or **Views** to switch to
-a classic edition, a deep dive, or a component lab. **Other views** also appears at the
-end of the lesson.
-The factual, API, keyboard and focus corrections from PR #7 remain in place.
+The root page ([`index.html`](index.html)) opens on a calm single entry with **three narrated paths** and an **Appendix** drawer:
 
-The November 23 [content and math review](docs/content-and-math-review-2026-11-23.md)
-updates the written lessons and simulations. Original narration voices are retained;
-some spoken descriptions still need matching updates in those voices.
+| Path | Token (DeepSeek-V4 ID) | Length | Visuals & depth |
+|---|---|---|---|
+| **Quick** (`#quick`) | `" sat"` (`3825`) | ~3 min · 20 forward-only beats | Flat 2D animated diagrams (`shared/journey-drawings.js`), one clear arc from raw text to reply. Offers **Continue to Story** or **Jump to Deep** at the finish. |
+| **Story** (`#story`) | `" sat"` (`3825`) | ~8 min · 33 stops · 6 chapters | Chapter-colored 2D diagrams paired with pooled 3D `Diagram` stages (`shared/spine-stage-pool.js`) on Chapters 4–6, with mobile `3D` / `2D` flip. Offers **Continue to Deep** at the finish. |
+| **Deep** (`#deep`) | `" Paris"` (`11111`) | ~12 min · 48 beats · 12 stages | Synchronized 3D `Diagram` and `Spatial` assemblies (`shared/engine/`), plus collapsed-by-default **Math, specs & lab** disclosures (`shared/engine/deep-details.js`) containing equations with interactive symbol tooltips, sourced `<dl>` specs, and links to hands-on labs. |
 
-## What is here
+Every path separates **Training** from **Inference** with an explicit **Training → Weights freeze (`θ*`) → Inference** divider, a dynamic phase badge, and a baked `θ*` weight marker on the track so the training token stays in the weights while a fresh inference prompt token runs against the frozen model.
 
-Root `index.html` hosts the Journey hub; `one-token/` holds the unified Reader with its
-scripts, styles and fonts. Each classic or deep-dive explainer also keeps its own folder: open its `index.html`, and read its `README.md` for controls, sources, lineage
-and known limits. A file sits in `shared/` only when more than one explainer uses it.
+Path controls stay focused: a quiet top bar with **Pause** (`Space`) and **Mute** (`m`), arrow keys (`←` / `→`) or track clicks to seek, and full reduced-motion support (`?rm=1` or OS preference).
 
-| Path | Title | What it is | Narration | Design |
-|---|---|---|---|---|
-| [`index.html`](index.html) | **One Token's Journey (hub)** | Six chapters take one token (" sat") from raw text to the next token through DeepSeek-V4-Pro, with learning panels and 3D rooms you can orbit and inspect. | 32 clips, 8:35 (shared) | Blueprint sheets plus the shared 3D engine |
-| [`one-token/`](one-token/) | **One Token, End to End (Unified Reader)** | One continuous twelve-stage lesson pairing Swiss's written structure with Diagram and Spatial 3D views, Present mode, and an inline Component Inspector. | full walkthrough 12:16 + 14-clip 5:15 quick summary | Unified mineral paper, Roboto Flex & Martian Mono, `shared/theme-tokens.js`, Three.js 0.160 |
-| [`end-to-end-swiss/`](end-to-end-swiss/) | **One Token, End to End (Swiss)** | Classic Swiss edition: " Paris" crosses twelve stages on one line, from training data to the streamed reply. | 14 clips, 5:15 | Swiss: orthographic 3D figures, Martian Mono, Three.js r128 |
-| [`end-to-end-beamline/`](end-to-end-beamline/) | **One Token, End to End (Beamline)** | Classic Beamline edition: eleven physical stations in a pale hall, with Watch and Study modes. | 45 clips, 11:32 | Beamline: Archivo, one floor track, Three.js 0.160 |
-| [`everyday/`](everyday/) | **How AI Writes One Word** | Five plain-language beats for non-technical readers, each with a small demo and a 3D stage, plus a narrated Play tour. | Device voice reads the page text | Light skin plus the shared 3D engine |
-| [`journey-story/`](journey-story/) | Redirect | Forwards to the root Journey hub; `component-math.*` here is shared by the hub, the Tour and the Reader. | n/a | n/a |
-| [`journey-tour/`](journey-tour/) | **Guided Tour** | Thirty stops through the same model, with a chapter rail and a 31-component index. | 32 clips, 8:35 (shared) | Same engine as the story |
-| [`shared/`](shared/) | Shared files | `theme-tokens.js`, `obs-core.html` (the shared 3D Observatory), `micro-labs.js`, `concept-map.js` (the one table mapping lesson steps to Observatory codes and Inspect panels), `concept-links.js`, and `journey-narration/`. | n/a | n/a |
+### Appendix surfaces
 
-### Old URLs
+Everything that deepens a mechanism lives in the Appendix rather than crowding the main lesson:
 
-Earlier paths are kept as redirect stubs so shared links still work. They forward the query string and `#hash`.
+| Path | Title | What it is |
+|---|---|---|
+| [`labs/index.html`](labs/index.html) | **Interactive Labs** | All 23 hands-on probes (11 `MicroLabs`, 5 `LearningPanels`, handover lab, 2 `JourneyMath` calculators, and 4 Concept Checks) organized across 5 lifecycle phases, with `#<lab>` and `#concept=<slug>` deep-links plus Observatory and Deep cross-links. |
+| [`everyday/index.html`](everyday/index.html) | **Plain-Language Guide** | Five jargon-free, equation-free beats following `" Paris"` with small demos, a 3D stage, and narrated Play tour (6 clips, ~2.5 min). |
+| [`shared/obs-core.html`](shared/obs-core.html) | **3D Observatory** | Standalone 31-assembly architectural cutaway scene (also opens in automated camera tour mode via [`shared/obs-core.html?mode=flythrough`](shared/obs-core.html?mode=flythrough)). |
+| [`sources/index.html`](sources/index.html) | **Sources & Glossary** | Provenance ledger separating documented Anthropic API / DeepSeek-V4-Pro facts from illustrative teaching models, all 18 primary citations, and a live-filtered 26-term glossary. |
 
-| Old path | Now |
+### Design-system tokens (`shared/token-spec.js`)
+
+Tracked tokens (`" sat"` and `" Paris"`) are parameterized via `window.OneTokenSpec`, allowing any arbitrary token string, ID, sentence, and styling palette to be swapped consistently across 2D diagrams, progress tracks, and 3D callouts without corrupting callout labels.
+
+### Unified narration & Voice Studio
+
+All 107 narration clips live under [`shared/narration/`](shared/narration/):
+
+- `shared/narration/scripts/{quick,story,deep,everyday}.json` — canonical scripts and timing cues.
+- `shared/narration/manifests/{quick,story,deep,everyday}.js` — compiled offline-safe UMD JS modules (`node tools/build-narration-manifests.mjs`) that work over HTTP, `file://`, and Node with zero `fetch()` calls.
+- `shared/narration/audio/{quick,story,deep,everyday}/` — 107 pinned MP3 clips tracked in `tools/narration-lock.json`.
+- `audio-studio/index.html` (served at `/audio-studio/` via `npm run dev`) — audition existing narration tracks and pre-rendered Gemini voice samples side by side, and re-record clips atomically once `GEMINI_API_KEY` or `ELEVENLABS_API_KEY` is configured in `.env`.
+
+### Legacy URLs
+
+Earlier paths remain as single-hop `file://`-safe redirect stubs forwarding query strings and hashes cleanly:
+
+| Old path | Redirects to |
 |---|---|
-| `one-token-end-to-end/` | `end-to-end-swiss/` |
-| `one-tokens-journey/`, `one-tokens-journey/one-token-journey-3d.html` | `journey-story/`, which forwards to the root hub |
-| `journey-story/` | `index.html` (Journey hub at the root) |
-| `one-tokens-journey/tour-v4.html` | `journey-tour/` |
+| `simple/` | `index.html` |
+| `journey-story/`, `one-tokens-journey/`, `one-tokens-journey/one-token-journey-3d.html` | `index.html#story` |
+| `one-token/`, `end-to-end-swiss/`, `end-to-end-beamline/`, `one-token-end-to-end/` | `index.html#deep` |
+| `journey-tour/`, `one-tokens-journey/tour-v4.html` | `shared/obs-core.html?mode=flythrough` |
 | `one-tokens-journey/obs-core.html` | `shared/obs-core.html` |
-
-Don't add anything else to those two folders.
 
 ## Run locally
 
-Local copies of these pages can open directly from disk with their sibling folders in place. To serve all pages over HTTP from the current working tree, use any one of these:
+Local copies of these pages open directly from disk (`file://`) with their sibling folders in place. To serve all pages (including `/audio-studio/`) over HTTP:
 
 - **VS Code:** Run and Debug → **Run app** (F5). **Run app (pull latest)** runs `git pull --ff-only` first.
 - **Explorer:** double-click `start.cmd`.
-- **Terminal:** `./start.ps1` (`-Pull`, `-Port 8080`, `-NoBrowser`).
+- **Terminal:** `./start.ps1` (`-Pull`, `-Port 8080`, `-NoBrowser`) or `npm run dev`.
 
-The launchers stop listeners on the selected port (3000 by default) and any
-other copy of this repo's `server.js`, install dependencies when needed, and open
-the site. If another app uses port 3000, choose a different port with
-`./start.ps1 -Port 8080`. Without Node, `python -m http.server 8000` serves the
-same files at <http://localhost:8000/>.
+Without Node, `python -m http.server 8000` serves the static pages at <http://localhost:8000/>.
 
-Every page loads its bundled Three.js build first, so the 3D views work offline. If that file is missing, `shared/three-loader.js` tries cdnjs, then unpkg, then jsDelivr, each pinned to the bundled bytes with a subresource-integrity hash. The pages use system fallback fonts offline. If the GPU drops the WebGL context, the scene pauses, shows a one-line text fallback, and redraws when the context comes back.
+Every page loads its bundled Three.js build (`shared/vendor/three-r160.min.js` for the main engine; `shared/vendor/three-r128.min.js` for the Observatory) first, with SRI-pinned CDN mirrors (`shared/three-loader.js`) as fallback and system fonts offline.
 
-Keys pressed inside an embedded 3D view still drive the page around it: arrows, Home, End and Escape, plus 1–6 for chapters.
-
-### Verify
+## Verify
 
 ```powershell
 npm ci
 npm run lint
 npm test
+npm run build
 npm exec -- playwright install chromium
 npm run verify:browser
 ```
 
-`npm run lint` checks script syntax (including inline scripts) and runs the fact
-gate. `npm test` runs the Node test suite. `npm run build` runs syntax, fact and
-micro-lab checks; it does not produce a bundle.
+- `npm run lint` — syntax-checks every JS/MJS module and inline `<script>` block, and runs `tools/check-facts.mjs` (factual accuracy, real DeepSeek BPE IDs, jargon-free Everyday gate, narration lock drift across all 107 clips).
+- `npm test` — runs the Node unit, server, narration, math/micro-lab, layout, and formal-methods engine verification tests (`tools/*.test.cjs`).
+- `npm run build` — runs syntax, fact, micro-lab, and root-entry structural checks (does not emit a bundle).
+- `npm run verify:browser` — starts a local server and tests the root Entry/Quick/Story/Deep flows, Appendix pages (`labs/`, `sources/`, `everyday/`, `shared/obs-core.html`), single-hop redirects, offline `file://` loading, keyboard/focus/WCAG 2.2.2 Pause controls, automated axe checks, WebGL context recovery, and zero console/PMREM errors across desktop, tablet, and phone viewports.
+- `npm run verify:warp` (Windows) — validates Microsoft WARP software rendering budgets (`< 150` draw calls, `0` idle frames, `0` idle RAF, median p95 latency under `WARP_P95_BUDGET_MS`, default `160 ms`, CI `150 ms`).
 
-The fact gate also pins each narration clip's spoken text to its MP3
-(`tools/narration-lock.json`), so a script or caption edit that was not
-re-recorded fails. After re-recording a clip in its original voice, run
-`node tools/narration-lock.mjs --write` and remove the clip from
-`pendingRerecord`.
+## Credits & Fact Sources
 
-`npm run verify:browser` starts a local server and checks the root Reader and the
-classic/deep-dive views. Reader coverage includes desktop, tablet and phone
-layouts; Diagram and Spatial switching; seeking; keyboard and focus behavior;
-narration controls; Inspector cutaways over HTTP and `file://`; and fallbacks
-without JavaScript or WebGL. Classic-view coverage includes layout and automated
-axe checks, iframe keyboard bridging, Swiss playback, context recovery, and
-Three.js mirror order and integrity, and Observatory zone headers staying clear of
-the stage index and screen edges (`--only=zones`). Console errors, and Three.js
-PMREM blur-clipping warnings, fail every page. These checks are not a complete
-accessibility audit. To run selected sections, use, for example,
-`npm run verify:browser -- --only=reader,keyboard,focus`. Set
-`JOURNEY_SCREENSHOTS` to keep the layout screenshots.
-
-On Windows, run `npm run verify:warp` for Microsoft WARP software rendering.
-It checks the Story router drawer (<140 draw calls) and Reader Diagram and Spatial
-views (<150 each), with no drawing during the measured idle window. The latency
-gate uses the median of five trial p95s. The default budget is 160 ms, and CI
-sets it to 150 ms via `WARP_P95_BUDGET_MS`.
-
-### Component labs
-
-- **Guided Tour** — [byte-pair merges](journey-tour/index.html?rm=1&lab=bpe#stop-3), [expert routing](journey-tour/index.html?rm=1&lab=moe#stop-17), [the GB200 roofline](journey-tour/index.html?rm=1&lab=roof#stop-24), and [UTF-8 streaming](journey-tour/index.html?rm=1&lab=stream#stop-26). Each lab opens under **More detail** at its stop.
-- **Story** — [the KL penalty](journey-story/index.html?rm=1&lab=kl), [causal attention](journey-story/index.html?rm=1&lab=attention), [rotary position encoding](journey-story/index.html?rm=1&lab=rope), [KV cache sizes](journey-story/index.html?rm=1&lab=kv), and [the four residual streams](journey-story/index.html?rm=1&lab=mix).
-- **Beamline Study** — mechanism-focused labs appear alongside the relevant steps, including MoE routing, the roofline and UTF-8 streaming.
-
-The [3D Observatory](shared/obs-core.html?rm=1) also opens on its own.
-
-## Credits
-
-- **Narration** voiced with [ElevenLabs](https://elevenlabs.io/) (`eleven_v4`), on a paid plan. Voices: Sylvie (Beamline), Jade (journey pages), and ElevenLabs voice `TYKLc7ViOIGE13dSZYlK` (Swiss).
-- **3D** by [Three.js](https://threejs.org/):
-  - Swiss and the shared engine use the bundled r128 build.
-  - Beamline uses the bundled r160 build.
-  - All three fall back to cdnjs, unpkg and jsDelivr. The upstream MIT license is in `shared/vendor/THREE-LICENSE.txt`.
-- **Fonts** from [Google Fonts](https://fonts.google.com/).
-
-## Fact sources
-
-The lessons cite primary references including:
-
-- The DeepSeek-V4 paper, [arXiv 2606.19348](https://arxiv.org/abs/2606.19348), and the [DeepSeek-V4-Pro Hugging Face model card and config](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro).
-- [Anthropic's Claude API docs](https://platform.claude.com/docs). The check dates are 21 November 2026 for the Swiss and journey pages, and 22 November 2026 for Beamline.
-
-Model details change. If a page disagrees with the current docs, the docs win.
+- **Primary references:** DeepSeek-V4 paper ([arXiv 2606.19348](https://arxiv.org/abs/2606.19348)), [DeepSeek-V4-Pro model card](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro), and [Anthropic's Claude API docs](https://platform.claude.com/docs). Full bibliography and documented-vs-illustrative provenance notes live in [`sources/index.html`](sources/index.html).
+- **3D:** [Three.js](https://threejs.org/) (MIT license in `shared/vendor/THREE-LICENSE.txt`).
+- **Fonts:** Self-hosted WOFF2 fonts in `shared/fonts/` with system fallbacks.
 
 ## License
 
-Source code is under the [MIT license](LICENSE). Narration audio, text and diagrams are under [CC BY 4.0](LICENSE-CONTENT.md). Third-party libraries and fonts keep their own licenses.
+Source code is under the [MIT license](LICENSE). Narration audio, text, and diagrams are under [CC BY 4.0](LICENSE-CONTENT.md). Third-party libraries and fonts keep their own licenses.

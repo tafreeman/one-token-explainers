@@ -2,14 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Moved: One Token&rsquo;s Journey</title>
-<meta name="robots" content="noindex">
-<link rel="canonical" href="https://tafreeman.github.io/one-token-explainers/">
-<meta http-equiv="refresh" content="0; url=../index.html">
-<script>location.replace(new URL('../index.html', location.href).href + location.search + location.hash);</script>
+<title>One Token Explainers · Story — Redirecting</title>
+<meta http-equiv="refresh" content="0; url=../index.html#story">
+<link rel="canonical" href="../index.html#story">
 </head>
 <body>
-<p>One Token&rsquo;s Journey moved to <a href="../index.html">the root Journey hub</a>.</p>
+<p>Moved to <a href="../index.html#story">One Token Explainers · Story</a>.</p>
+<script>
+(() => {
+  const qs = new URLSearchParams(location.search);
+  const hash = location.hash || '';
+  const LEGACY_STORY_STEPS = 30;
+
+  if (qs.get('tour') === 'key') { location.replace('../index.html' + location.search + '#quick'); return; }
+  if (qs.has('lab')) { location.replace('../labs/index.html?lab=' + encodeURIComponent(qs.get('lab'))); return; }
+  if (hash.startsWith('#concept=')) { location.replace('../labs/index.html' + hash); return; }
+  // Keep the query (rm, token) and any position the entry reads (#chN, #step-N); anything else starts Story.
+  const step = /^#step-(\d{1,3})$/i.exec(hash);
+  const known = /^#ch[1-6]$/i.test(hash) || (step && Number(step[1]) >= 1 && Number(step[1]) <= LEGACY_STORY_STEPS);
+  location.replace('../index.html' + location.search + (known ? hash : '#story'));
+})();
+</script>
 </body>
 </html>

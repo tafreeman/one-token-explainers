@@ -1025,6 +1025,11 @@
       .brand-title { white-space: nowrap; font-size: 13px; }
       .brand-tag { display: block; margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .brand-group { min-width: 0; }
+      /* The return link and the flight control share a row of their own when the brand row runs out of width. */
+      .brand-group { flex-wrap: wrap; row-gap: 4px; }
+      .brand-tag { flex: 1 1 0; text-align: right; }
+      #obsReturnSlot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+      #obsReturnSlot .suite-return { min-height: 32px; margin-left: 0 !important; }
       .top-actions {
         display: flex; align-items: center; gap: 6px; width: 100%;
         overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; overscroll-behavior-x: contain;
@@ -1322,7 +1327,7 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         camOffset: [-7.0, 5.6, 8.6],
         labelY: 3.5,
         assembly: 'Three source chutes, sieve discs and a reject bin',
-        keyFact: "DeepSeek-V4 pretraining corpus: 33T diverse high-quality tokens",
+        keyFact: "DeepSeek-V4 pretraining corpus: more than 32T diverse high-quality tokens",
         keyFactSource: "DeepSeek-V4 paper",
         what: 'Books, web text and code enter a common text-cleaning pipeline. The three chutes are illustrative.',
         doing: "The illustrative pipeline uses hashing to identify duplicate documents, applies quality and privacy filters, and adjusts source weights. Filtering reduces unwanted material but does not guarantee that every duplicate, personal detail or secret is removed. DeepSeek reports continued refinement of its web filtering and long-document curation.",
@@ -1354,13 +1359,13 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         camOffset: [-7.2, 5.8, 8.8],
         labelY: 3.6,
         assembly: 'Dual-Tower Tensor Press Forging Base Weights',
-        keyFact: "DeepSeek-V4-Pro: 33T tokens · Muon + AdamW · FP8 mixed-precision training (FP4 expert QAT comes later, in post-training)",
+        keyFact: "DeepSeek-V4-Pro: more than 32T tokens · Muon + AdamW · FP8 mixed-precision training (FP4 expert QAT comes later, in post-training)",
         keyFactSource: "DeepSeek-V4 paper",
         what: 'The main training press that builds the initial "Base Model"—a giant file of tunable float parameters (weights) forged from trillions of tokens.',
         doing: "The model predicts the next token at each position and backpropagates the cross-entropy loss. Muon uses hybrid Newton–Schulz iterations to bring the singular values of a 2D hidden matrix’s momentum update near one. AdamW scales each coordinate of the embedding table, LM head, RMSNorm gains, and mHC static biases and gating factors using its own gradient history. DeepSeek-V4-Pro also trains a multi-token-prediction objective (`num_nextn_predict_layers: 1`) one token further ahead.",
         narrative: 'Think of pretraining as a gigantic self-grading autocomplete loop. Over trillions of tokens, the model guesses the next word, compares it to the real text, and tweaks billions of floats to reduce its error—compressing grammar, facts, and coding patterns into the Base Model box.',
         equation: "Muon direction ≈ U Vᵀ, for momentum input U Σ Vᵀ\nAdamW update Δθₖ = −η m̂ₖ / (√v̂ₖ + ε) − ηλθₖ",
-        subs: ["Next-Token Guessing (Cross-Entropy)", "Calls Center Core (Fwd + Backprop)", "MTP Extra-Token Objective", "Muon matrix updates", "AdamW coordinate updates", "FP8 Training, FP4 Experts"]
+        subs: ["Next-Token Guessing (Cross-Entropy)", "Calls Center Core (Fwd + Backprop)", "MTP Extra-Token Objective", "Muon matrix updates", "AdamW coordinate updates", "FP8 Training (FP4 QAT in Post-Training)"]
       },
       {
         id: 'TR-4', realm: 'TRAINING', role: 'PIPELINE', realmTitle: 'Training Pipeline',
@@ -1392,7 +1397,7 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         doing: "Stage 1 cultivates separate domain specialists (math, code, agentic, instruction) via SFT and RL with GRPO (using rule verifiers plus rubric-guided self-judging). Stage 2 merges all specialist teachers into one unified student via On-Policy Distillation (OPD).",
         narrative: "The policy samples several answers to one prompt. A verifier scores each attempt, then GRPO compares each score with the group mean. A KL penalty can constrain drift from a reference policy; V4’s documented OPD then aligns the student with specialist teachers using reverse KL.",
         equation: "advantage_i = (score_i - mean(scores)) / (std(scores) + ε_std);  student = on_policy_distill(specialist_teachers)",
-        subs: ["Stage 1: Domain Specialists (SFT + GRPO)", "Rule Verifiers + Rubric Self-Judging", "Group of Attempts (e.g., 8–64)", "Anti-Drift Tether (KL)", "Stage 2: On-Policy Distillation (OPD)"]
+        subs: ["Stage 1: Domain Specialists (SFT + GRPO)", "Rule Verifiers + Rubric Self-Judging", "Group of Attempts (e.g., 8–64)", "OPD Reverse-KL Teacher Tether", "Stage 2: On-Policy Distillation (OPD)"]
       },
       {
         id: 'TR-6', realm: 'TRAINING', role: 'PIPELINE', realmTitle: 'Training Pipeline',
@@ -1503,14 +1508,14 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         keyFact: "GB200 HBM3e peak bandwidth: 8.0 TB/s per GPU (576 TB/s NVL72 rack; example hardware)",
         keyFactSource: "NVIDIA GB200 NVL72 spec",
         what: 'A crossbar switching matrix with sliding brass contacts, a red-trimmed causal wall blocking future columns, and a side rack holding cached past Key/Value cartridges.',
-        doing: "Multi-head: heads attend independently with learnable attention sinks (letting heads abstain when nothing in a 1M context is relevant), scoring selected compressed blocks and a recent uncompressed window while blocking future information, then blending their Value payloads. Real-entry attention weights can sum to less than one because the sink receives the remaining mass. The head outputs are then concatenated. Inference: earlier tokens’ Keys/Values are read from the KV cache instead of recomputed.",
+        doing: "Multi-head: DeepSeek-V4-Pro’s 128 query heads each compute their own attention weights, but all read one shared compressed K=V entry (num_key_value_heads = 1). Learnable attention sinks let heads abstain when nothing in a 1M context is relevant; the heads score selected compressed blocks and a recent uncompressed window while blocking future information, then blend the shared Value payload. Real-entry attention weights can sum to less than one because the sink receives the remaining mass. The head outputs are then concatenated. Inference: earlier tokens’ shared K/V entries are read from the KV cache instead of recomputed.",
         narrative: "Think of Attention as a fuzzy in-memory database join. When the model sees the word \"it\", its Query scans the Keys of earlier tokens, scores high on \"server\", and pulls \"server\"’s Value payload so the current token inherits that context. The KV cache exists only during inference. In training, the core processes all positions in parallel (teacher forcing) under a causal mask, with no KV cache, and stores activations for the backward pass. Some models mix in sliding-window or hybrid local/global attention layers to cut long-context cost.",
-        equation: "per head h: scores = causal_mask( (Q_h @ K_h.T) / sqrt(d_head) );  out_h = softmax_with_sink(scores) @ V_h\nattn_out = concat(out_1 .. out_H)   // inference: past K_h, V_h come from kv_cache",
-        subs: ["Fuzzy Context Lookup", "Independent Heads, Concatenated", "Blocks Future Tokens (Causal)", "Inference: Reads/Writes KV Cache", "Tiled GPU Math (FlashAttention)", "Sliding-Window / Hybrid Variants"]
+        equation: "per query head h: scores = causal_mask( (Q_h @ K.T) / sqrt(d_head) );  out_h = softmax_with_sink(scores) @ V   // K = V: one shared compressed entry\nattn_out = concat(out_1 .. out_H)   // inference: past K, V come from kv_cache",
+        subs: ["Fuzzy Context Lookup", "128 Query Heads, One Shared K=V", "Blocks Future Tokens (Causal)", "Inference: Reads/Writes KV Cache", "Tiled GPU Math (FlashAttention)", "Sliding-Window / Hybrid Variants"]
       },
       {
         id: 'MD-2e', realm: 'MODEL', role: 'CORE', realmTitle: 'Shared Core · 1 Forward Pass (Sub-Process)',
-        shortLabel: 'Merge Bus 1',
+        shortLabel: 'mHC Update 1',
         title: 'Output Projection & mHC Stream Merge',
         pos: [0.0, 9.5, 0.0],
         camOffset: [-6.0, 2.8, 7.2],
@@ -1564,7 +1569,7 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         camOffset: [-5.4, 3.4, 8.6],
         labelY: 2.1,
         assembly: "One shared turbine and a 24 × 16 bank of 384 routed experts",
-        keyFact: "1 shared + 384 routed FP4 experts per MoE layer (`moe_intermediate_size: 3072`)",
+        keyFact: "1 shared + 384 routed FP4 experts per MoE layer (moe_intermediate_size: 3072)",
         keyFactSource: "DeepSeek-V4-Pro config",
         what: "Each cell is one routed FP4 expert. Six cells light together for this token. The separate turbine represents the always-on shared expert.",
         doing: "Processes each token through the always-on shared expert plus the 6 routed FP4 experts selected by the router (SwiGLU gated FFNs, intermediate size 3,072). In DeepSeek-V4-Pro, the first 3 layers use Hash-routed MoE instead of dense FFNs.",
@@ -1612,11 +1617,11 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         camOffset: [-6.6, 3.2, 8.2],
         labelY: 3.1,
         assembly: '12-Piston Logit Organ-Pipe Array',
-        keyFact: "7,168 → 129,280 logits (+1 MTP head for speculative drafting)",
+        keyFact: "7,168 → 129,280 logits (original V4 release has 1 MTP module; V4-Pro-0813 drafts with DSpark)",
         keyFactSource: "DeepSeek-V4-Pro config",
         what: 'A crown of vertical pistons rising to represent unnormalized scores (logits) across candidate next tokens, with the highest-scoring token highlighted in brass.',
         doing: "Projects the final 7,168-float vector against all ~129k vocabulary entries to output a raw score for every possible next token.",
-        narrative: "A separately learned vocabulary projection maps the final state to token scores; DeepSeek-V4-Pro does not tie these weights to its embedding table. During training, cross-entropy compares the output distribution with the target token. An additional Multi-Token Prediction (MTP) module predicts one token further ahead and can support speculative decoding. During inference, the sampler selects from the next-token scores.",
+        narrative: "A separately learned vocabulary projection maps the final state to token scores; DeepSeek-V4-Pro does not tie these weights to its embedding table. During training, cross-entropy compares the output distribution with the target token. An additional Multi-Token Prediction (MTP) module in the original release predicts one token further ahead; DeepSeek-V4-Pro-0813 drafts for speculative decoding with a DSpark module. During inference, the sampler selects from the next-token scores.",
         equation: "logits[0..129279] = final_vec @ LM_HEAD.T   // raw unnormalized scores",
         subs: ["Scores All ~129k Vocab Tokens", "Training: Triggers Error Backprop", "Inference: Feeds Sampler"]
       },
@@ -1806,13 +1811,13 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
         camOffset: [-6.4, 5.8, 8.8],
         labelY: 2.3,
         assembly: 'Paged Tile Grid + Spec Caliper + Quant Rollers + Split Bridge',
-        keyFact: "PD Disaggregation + PagedAttention + FP4/FP8 serving + MTP/EAGLE speculative decode",
+        keyFact: "PD Disaggregation + PagedAttention + FP4/FP8 serving + speculative decode (MTP in original V4; DSpark in V4-Pro-0813)",
         keyFactSource: "vLLM · llm-d · DeepSeek-V4 (2026)",
         what: 'The systems-engineering acceleration bay next to Scheduler/Prefill/Decode: a 4×4 virtual-memory tile grid, a draft-and-verify caliper, bit-shrinking rollers, and a split Prefill/Decode bridge.',
-        doing: "Cuts GPU RAM fragmentation with OS-style memory paging (PagedAttention: near-zero fragmentation), reuses shared prompt prefixes, drafts several tokens ahead and verifies them in one pass (speculative decoding, using a small draft model, EAGLE-style draft heads, or the model’s own MTP heads), shrinks float precision (quantization), and can separate Prefill and Decode onto dedicated GPUs.",
+        doing: "Cuts GPU RAM fragmentation with OS-style memory paging (PagedAttention: near-zero fragmentation), reuses shared prompt prefixes, drafts several tokens ahead and verifies them in one pass (speculative decoding, using a small draft model, EAGLE-style draft heads, or a module shipped with the model: MTP in DeepSeek-V4’s original release, DSpark in V4-Pro-0813), shrinks float precision (quantization), and can separate Prefill and Decode onto dedicated GPUs.",
         narrative: "Running LLMs fast and cheap is pure systems engineering: PagedAttention works like OS virtual memory for the KV cache, Prefix Caching works like Redis for repeated system prompts, Speculative Decoding works like CPU branch prediction, and Quantization compresses 16-bit floats into 8- or 4-bit weights.",
-        equation: "PD_Disagg(PrefillPool, DecodePool) + PagedKV + PrefixCache + SpecDecode(MTP/EAGLE) + FP4/FP8",
-        subs: ["Prefill-Decode Disaggregation (PD)", "OS-Style KV Paging (PagedAttention)", "1M-Context Prefix Caching", "Speculative Decode (MTP / EAGLE)", "FP4 + FP8 Mixed Serving"]
+        equation: "PD_Disagg(PrefillPool, DecodePool) + PagedKV + PrefixCache + SpecDecode(drafter: MTP | DSpark) + FP4/FP8",
+        subs: ["Prefill-Decode Disaggregation (PD)", "OS-Style KV Paging (PagedAttention)", "1M-Context Prefix Caching", "Speculative Decode (MTP · DSpark)", "FP4 + FP8 Mixed Serving"]
       }
     ];
 
@@ -3726,7 +3731,7 @@ let gantryShell=null;
           capRing.position.y = y0 + 2.74;
           grp.add(capRing);
 
-          const reqCapsule = createPrintedSlab(0.88, 0.46, 0.62, 'PROMPT', 'gRPC TLS', '#214c59', '#eefaff', '#4ea5b8', P);
+          const reqCapsule = createPrintedSlab(0.88, 0.46, 0.62, 'PROMPT', 'HTTPS POST', '#214c59', '#eefaff', '#4ea5b8', P);
           grp.add(reqCapsule);
 
           animHooks.push((t) => {
@@ -4347,7 +4352,7 @@ let gantryShell=null;
         }
 
         case 'IN-12': {
-          // Serving Optimizations: Non-contiguous PagedAttention blocks + 4 Draft Tokens verified by Speculative Caliper (3 pass, 1 rejected!) + Quantization compressing thick FP16 into slim INT4 + Disaggregated Prefill->Decode KV transfer!
+          // Serving Optimizations: Non-contiguous PagedAttention blocks + 4 Draft Tokens verified by Speculative Caliper (3 pass, 1 rejected!) + Quantization compressing thick 16-bit into slim FP8/FP4 + Disaggregated Prefill->Decode KV transfer!
           const y0 = addPlinth(5.0, 4.4);
 
           // 1. 4x4 PagedAttention Tile Grid + Dynamic Non-Contiguous Block Allocation
@@ -4389,7 +4394,7 @@ let gantryShell=null;
           const verifyCaliper = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.88, 0.72), P.brass()));
           grp.add(verifyCaliper);
 
-          // 3. Quantization Rollers compressing a thick FP16 slab into a slim INT4 wafer
+          // 3. Quantization Rollers compressing a thick 16-bit slab into a slim FP8/FP4 wafer
           const roller1 = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.24, 18), P.copper()));
           roller1.rotation.z = Math.PI / 2;
           roller1.position.set(1.18, y0 + 0.62, 0.25);
@@ -4424,7 +4429,7 @@ let gantryShell=null;
             const rejectKick = p > 0.72 ? (p - 0.72) / 0.28 : 0;
             draftToks[3].position.set(1.78 + rejectKick * 0.45, y0 + 0.56 - rejectKick * 0.32, -0.92 + rejectKick * 0.35);
 
-            // Quantization roller visibly flattens thick FP16 block into slim INT4 wafer
+            // Quantization roller visibly flattens thick 16-bit block into slim FP8/FP4 wafer
             roller1.rotation.x = t * 2.2;
             roller2.rotation.x = -t * 3.4;
             const qu = (t * 0.42) % 1.0;
@@ -4638,7 +4643,7 @@ let gantryShell=null;
       };
 
       drawZoneBox(-27.0, 0.0, 11.4, 46.5, pal.teal,    'OFFLINE TRAINING', 'TR-1 → TR-6 · READ-WRITE WEIGHTS');
-      drawZoneBox(-37.2, 3.5,  9.8, 16.0, pal.copper,  'INFRA // GB200 NVL72',        'TR-7 · 5D SHARDING + MUON');
+      drawZoneBox(-37.2, 3.5,  9.8, 16.0, pal.copper,  'INFRA // EXAMPLE RACK',       'TR-7 · 5D SHARDING + MUON');
       drawZoneBox( 27.0, 0.0, 11.4, 61.0, pal.emerald, 'ONLINE INFERENCE', 'IN-1 → IN-10 · FROZEN θ* SERVING');
       drawZoneBox( 37.5, 0.0, 10.0, 12.6, pal.teal,    'SUBSTRATE // SERVING OPTS',   'IN-12 · PD DISAGG · PAGED KV · FP4');
       drawZoneBox( 37.5, 11.2, 10.0, 10.2, pal.brass,  'BRANCH // AGENT TOOL LOOP',   'IN-11 · CLIENT / MCP / HOSTED');
@@ -4708,18 +4713,18 @@ let gantryShell=null;
 
       // Agent Tool Loop (IN-8 -> IN-11 -> IN-6)
       drawTrace([[30.8, 14.0], [33.5, 14.0], [35.0, 12.6]], pal.brass, 4.0, 2, 'TOOL_USE', 0, [14, 16]);
-      drawTrace([[35.0, 9.5], [32.2, 6.2], [32.2, 3.8], [30.8, 2.8]], pal.emerald, 4.0, 2, 'NEW REQ (PREFIX HIT)', 1, [74, -10]);
+      drawTrace([[35.0, 9.5], [32.2, 6.2], [32.2, 3.8], [30.8, 2.8]], pal.emerald, 4.0, 2, 'NEW REQ (IF PREFIX HIT)', 1, [74, -10]);
 
       // 5. Silkscreen Component Footprints & Floor Designator Labels beside every Ground Stage
       const floorTags = [
         // Phase 1 Training (printed cleanly along the left outer apron of Track 1)
         [-21.2, -17.5, 'TR-1', 'DATA ETL & DEDUPE', 'left'],
-        [-21.2, -10.5, 'TR-2', 'BPE LEXER + VIT',   'left'],
+        [-21.2, -10.5, 'TR-2', 'BPE · VIT IN VLMS', 'left'],
         [-21.2,  -3.5, 'TR-3', 'PRETRAIN (BASE θ)', 'left'],
         [-21.2,   3.5, 'TR-4', 'MID-TRAIN 1M CTX',  'left'],
         [-21.2,  10.5, 'TR-5', 'GRPO + OPD MERGE',  'left'],
         [-21.2,  17.5, 'TR-6', 'EVAL & SHIP GATE',  'left'],
-        [-37.2,  10.5, 'TR-7', 'GB200 NVL72 RACKS', 'center'],
+        [-37.2,  10.5, 'TR-7', 'EXAMPLE GB200 NVL72', 'center'],
         // Phase 2 Inference (printed cleanly along the inner left apron of Track 2)
         [21.2, -25.2, 'IN-1',  'API INGRESS',       'right'],
         [21.2, -19.6, 'IN-2',  'AUTH & SAFETY',     'right'],
@@ -4761,7 +4766,7 @@ let gantryShell=null;
         ctx.font = '500 11px "Google Sans Code", ui-monospace, monospace';
         ctx.fillStyle = pal.silkMuted;
         ctx.fillText('REF: DEEPSEEK-V4-PRO (1.6T/49B · 61L · CSA+HCA · 384E MoE · 1M)', bx + 12, by + 40);
-        ctx.fillText('SCALE 1:1 ARCHITECTURE · 31 SUB-ASSEMBLIES · DUAL-PHASE', bx + 12, by + 56);
+        ctx.fillText('NOT TO SCALE · 31 SUB-ASSEMBLIES · DUAL-PHASE', bx + 12, by + 56);
       }
 
       const tex = new THREE.CanvasTexture(c);
@@ -5022,16 +5027,16 @@ let gantryShell=null;
     // Tier-0 Major Zone Floating Headers (shown cleanly when panned out so machines are 100% unobstructed)
     const MAJOR_ZONES = [
       { id: 'Z-TRAIN', title: 'Offline Training', sub: 'TR-1 → TR-6 · Data to Release Gate', pos: [-27.0, 5.2, -21.2], cls: 'z-teal',    realm: 'TRAINING' },
-      { id: 'Z-INFRA', title: 'GPU Cluster (GB200 NVL72)',        sub: 'TR-7 · Sharding · Muon + FP8', pos: [-37.2, 5.0,  -3.2], cls: 'z-copper',  compId: 'TR-7' },
+      { id: 'Z-INFRA', title: 'Example Rack (GB200 NVL72)',        sub: 'TR-7 · Sharding · Muon + FP8', pos: [-37.2, 5.0,  -3.2], cls: 'z-copper',  compId: 'TR-7' },
       { id: 'Z-CORE',  title: 'Shared Model Core (×61L)',   sub: 'MD-1 → MD-4 · CSA+HCA · 384E MoE',   pos: [  0.0, 24.4,  0.0], cls: 'z-brass',   realm: 'MODEL' },
       { id: 'Z-INFER', title: 'Online Inference', sub: 'IN-1 → IN-10 · Serving with frozen weights (θ*)',   pos: [ 27.0, 5.2, -28.8], cls: 'z-emerald', realm: 'INFERENCE' },
-      { id: 'Z-OPTS',  title: 'Serving Optimizations',      sub: 'IN-12 · Split prefill/decode · Paged KV · 4-bit',  pos: [ 37.5, 4.4,  -4.6], cls: 'z-teal',    compId: 'IN-12' },
+      { id: 'Z-OPTS',  title: 'Serving Optimizations',      sub: 'IN-12 · Split prefill/decode · Paged KV · FP4/FP8',  pos: [ 37.5, 4.4,  -4.6], cls: 'z-teal',    compId: 'IN-12' },
       { id: 'Z-AGENT', title: 'Agent Tool Loop',            sub: 'IN-11 · Client / MCP / Hosted',      pos: [ 37.5, 4.8,  15.6], cls: 'z-brass',   compId: 'IN-11' }
     ];
 
     // Non-obscuring label offsets & progressive LOD tiers (Tier 1 = mid-zoom landmarks, Tier 2 = close-zoom sub-stages)
     const LABEL_META = {
-      'TR-1':  { tier: 1, dx: -1.6, dy: 4.3, dz: 0,    sub: '33T CORPUS ETL' },
+      'TR-1':  { tier: 1, dx: -1.6, dy: 4.3, dz: 0,    sub: '>32T CORPUS ETL' },
       'TR-2':  { tier: 1, dx: -1.6, dy: 3.7, dz: 0,    sub: '129K BPE · VIT IN VLMS' },
       'TR-3':  { tier: 1, dx: -1.6, dy: 4.4, dz: 0,    sub: 'MUON + ADAMW · FP8' },
       'TR-4':  { tier: 1, dx: -1.6, dy: 3.5, dz: 0,    sub: '4K → 16K → 64K → 1M CTX' },
@@ -5044,19 +5049,19 @@ let gantryShell=null;
       'MD-2b': { tier: 2, dx:  4.6, dy: 1.6, dz: 0.8,  side: 'right', sub: 'CSA 4× / HCA 128×' },
       'MD-2c': { tier: 2, dx: -4.6, dy: 1.2, dz: 0.8,  side: 'left',  sub: '64D DECOUPLED ROPE' },
       'MD-2d': { tier: 1, dx:  4.8, dy: 2.0, dz: -0.6, side: 'right', sub: '10% OF V3.2 KV AT 1M' },
-      'MD-2e': { tier: 2, dx: -4.6, dy: 0.4, dz: 0,    side: 'left',  sub: '4-STREAM mHC MERGE' },
+      'MD-2e': { tier: 2, dx: -4.6, dy: 0.4, dz: 0,    side: 'left',  sub: '4-STREAM mHC UPDATE' },
       'MD-2f': { tier: 2, dx:  4.6, dy: 0.4, dz: 0,    side: 'right', sub: 'PRE-FFN NORM' },
       'MD-2g': { tier: 2, dx: -4.8, dy: 1.0, dz: 0.4,  side: 'left',  sub: 'TOP-6 OF 384' },
       'MD-2h': { tier: 1, dx:  4.8, dy: 1.8, dz: 0.4,  side: 'right', sub: '1 SHARED + 384E FP4' },
       'MD-2i': { tier: 2, dx: -4.8, dy: 0.8, dz: 0,    side: 'left',  sub: '×61 (3 HASH-MOE)' },
       'MD-3':  { tier: 2, dx:  4.6, dy: 0.5, dz: 0,    side: 'right', sub: 'FINAL RMSNORM' },
-      'MD-4':  { tier: 1, dx:  0.0, dy: 3.6, dz: 0,    sub: '7,168 → 129K + MTP' },
+      'MD-4':  { tier: 1, dx:  0.0, dy: 3.6, dz: 0,    sub: '7,168 → 129K LOGITS' },
       // Phase 2 Inference Track
       'IN-1':  { tier: 1, dx:  1.6, dy: 4.0, dz: 0,    sub: 'STATELESS + EFFORT' },
       'IN-2':  { tier: 2, dx:  1.6, dy: 3.5, dz: 0,    sub: 'AUTH · ABUSE · CACHE' },
       'IN-3':  { tier: 2, dx:  1.6, dy: 3.3, dz: 0,    sub: 'CHAT + MCP SCHEMAS' },
       'IN-4':  { tier: 2, dx:  1.6, dy: 3.3, dz: 0,    sub: 'FAST BPE ENCODE' },
-      'IN-5':  { tier: 1, dx:  1.6, dy: 2.9, dz: 0,    sub: 'PD DISAGG BATCHING' },
+      'IN-5':  { tier: 1, dx:  1.6, dy: 2.9, dz: 0,    sub: 'CONTINUOUS BATCHING' },
       'IN-6':  { tier: 1, dx:  1.6, dy: 3.4, dz: 0,    sub: '10K TFLOPS/GPU FP4 · TTFT' },
       'IN-7':  { tier: 1, dx:  1.6, dy: 4.0, dz: 0,    sub: '8.0 TB/S/GPU HBM3E · <THINK>' },
       'IN-8':  { tier: 1, dx:  1.6, dy: 3.7, dz: 0,    sub: 'SOFTMAX · TOP-P · JSON' },
@@ -5311,7 +5316,7 @@ let gantryShell=null;
           break;
         }
         case 'prompt-request': {
-          g.add(mkSlab(0.66, 0.30, 0.46, 'PROMPT', 'gRPC', '#214c59', '#eefaff', '#4ea5b8'));
+          g.add(mkSlab(0.66, 0.30, 0.46, 'PROMPT', 'HTTPS', '#214c59', '#eefaff', '#4ea5b8'));
           break;
         }
         case 'auth-prompt': {
@@ -7666,6 +7671,17 @@ let gantryShell=null;
       let lastY = 0;
       let lastPinchDist = 0;
 
+      // Input shaping. One notch of a normal mouse wheel (100 px, or 3 lines in Firefox) is still 2.5 steps of 0.95x.
+      const WHEEL_NOISE_PX = 0.5;       // sub-pixel trackpad jitter is not a zoom request
+      const WHEEL_LINE_PX = 33;         // deltaMode 1 (lines): 3 lines per notch is about 100 px
+      const WHEEL_STEP_CAP = 3;         // per event
+      const WHEEL_PENDING_CAP = 15;     // steps queued at once, so an inertial flick cannot run the zoom away
+      const WHEEL_STEPS_PER_SEC = 18;   // sustained zoom speed
+      const DRAG_STEP_CAP_PX = 160;     // one pointer event never turns or pans the view by more than this
+      const PINCH_STEP_MIN = 0.8, PINCH_STEP_MAX = 1.25;
+      const clampTo = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      let pendingZoom = 0;              // queued zoom steps; positive zooms in
+
       function syncFromCamera() {
         offset.copy(cam.position).sub(target);
         spherical.setFromVector3(offset);
@@ -7718,15 +7734,15 @@ let gantryShell=null;
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
         if (mode === 1 && activePointers.size === 1) {
-          const dx = e.clientX - lastX;
-          const dy = e.clientY - lastY;
+          const dx = clampTo(e.clientX - lastX, -DRAG_STEP_CAP_PX, DRAG_STEP_CAP_PX);
+          const dy = clampTo(e.clientY - lastY, -DRAG_STEP_CAP_PX, DRAG_STEP_CAP_PX);
           lastX = e.clientX;
           lastY = e.clientY;
           sphericalGoal.theta -= dx * 0.0062;
           sphericalGoal.phi = Math.max(0.08, Math.min(Math.PI * 0.485, sphericalGoal.phi - dy * 0.0062));
         } else if (mode === 2 && activePointers.size === 1) {
-          const dx = e.clientX - lastX;
-          const dy = e.clientY - lastY;
+          const dx = clampTo(e.clientX - lastX, -DRAG_STEP_CAP_PX, DRAG_STEP_CAP_PX);
+          const dy = clampTo(e.clientY - lastY, -DRAG_STEP_CAP_PX, DRAG_STEP_CAP_PX);
           lastX = e.clientX;
           lastY = e.clientY;
           cam.updateMatrixWorld();
@@ -7740,7 +7756,7 @@ let gantryShell=null;
           const cx = (pts[0].x + pts[1].x) * 0.5;
           const cy = (pts[0].y + pts[1].y) * 0.5;
           if (lastPinchDist > 0) {
-            const zoomFactor = lastPinchDist / Math.max(10, dist);
+            const zoomFactor = clampTo(lastPinchDist / Math.max(10, dist), PINCH_STEP_MIN, PINCH_STEP_MAX);
             sphericalGoal.radius = Math.max(4.0, Math.min(120.0, sphericalGoal.radius * zoomFactor));
           }
           const dx = cx - lastX;
@@ -7759,19 +7775,27 @@ let gantryShell=null;
       domEl.addEventListener('wheel', (e) => {
         if(!controlEnabled)return;perfRequestRender(2);
         e.preventDefault();
+        const px = e.deltaY * (e.deltaMode === 1 ? WHEEL_LINE_PX : e.deltaMode === 2 ? (domEl.clientHeight || 800) : 1);
+        if (Math.abs(px) < WHEEL_NOISE_PX) return;
         emitStart();
-        const scale = Math.pow(0.95, -Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY) / 40, 3));
-        sphericalGoal.radius = Math.max(4.0, Math.min(120.0, sphericalGoal.radius * scale));
+        const steps = -Math.sign(px) * Math.min(Math.abs(px) / 40, WHEEL_STEP_CAP);
+        pendingZoom = clampTo(pendingZoom + steps, -WHEEL_PENDING_CAP, WHEEL_PENDING_CAP);
       }, { passive: false });
 
       return {
-        moving(){return Math.abs(sphericalGoal.theta-spherical.theta)+Math.abs(sphericalGoal.phi-spherical.phi)+Math.abs(sphericalGoal.radius-spherical.radius)+target.distanceTo(targetGoal)>0.0001},
+        moving(){return Math.abs(sphericalGoal.theta-spherical.theta)+Math.abs(sphericalGoal.phi-spherical.phi)+Math.abs(sphericalGoal.radius-spherical.radius)+target.distanceTo(targetGoal)+Math.abs(pendingZoom)>0.0001},
         target,
         syncFromCamera,
         addEventListener(evt, fn) { if (evt === 'start') listeners.push(fn); },
         update(dt) {
           if (!camFlight.active) {
-            const k = 1 - Math.exp(-10 * (dt || 0.016));
+            if (pendingZoom !== 0) {
+              const budget = prefersReducedMotion ? WHEEL_PENDING_CAP : WHEEL_STEPS_PER_SEC * Math.min(dt || 0.016, 0.1);
+              const take = clampTo(pendingZoom, -budget, budget);
+              pendingZoom -= take;
+              sphericalGoal.radius = clampTo(sphericalGoal.radius * Math.pow(0.95, take), 4.0, 120.0);
+            }
+            const k = prefersReducedMotion ? 1 : 1 - Math.exp(-10 * (dt || 0.016));
             spherical.theta += (sphericalGoal.theta - spherical.theta) * k;
             spherical.phi += (sphericalGoal.phi - spherical.phi) * k;
             spherical.radius += (sphericalGoal.radius - spherical.radius) * k;
@@ -8364,7 +8388,7 @@ let gantryShell=null;
       Object.assign(api,{
         setRealm:setRealmVisible,setSkin(n){if(!currentSkinTok||n!==SKIN)applySkin(n)},setSkinMix:applySkinMix,poseFor,
         focus(ids,opts={}){ids=Array.isArray(ids)?ids:[ids];setHighlight(ids);const pose=poseFor(ids,opts);applyPose(pose,opts);return pose},
-        getPose(){return {pos:camera.position.toArray(),target:controls.target.toArray()}},setPose:applyPose,
+        getPose(){return {pos:camera.position.toArray(),target:controls.target.toArray(),moving:camFlight.active||controls.moving()}},setPose:applyPose,
         setHighlight,setLabels(on){embedLabels=!!on && on!=='off';requestRender()},
         setPlaying(on){isPaused=!on||prefersReducedMotion;kvAuto=moeAuto=!isPaused;requestRender()},
         setControls(on){controlEnabled=!!on;renderer.domElement.style.cursor=on?'grab':'default'},
@@ -8561,18 +8585,54 @@ let gantryShell=null;
         perf.settleUntil = performance.now() + 1500; // ignore shader-compile frames in the governor
         if(!EMBED)renderTOC();
         if(!EMBED)bindUIEvents();
-        if (!EMBED && window.SuiteLinks) {
-          const obsSuiteState = () => {
-            const comp = focusedCompIndex >= 0 ? COMPONENTS[focusedCompIndex] : null;
-            const code = comp ? comp.id : '';
-            const lesson = code && window.ConceptMap?.COMPONENTS[code]?.lesson;
-            if (lesson) return { stage: lesson.split('.')[0], step: lesson, pos: code, label: code };
-            if (currentRealm === 'TRAINING') return { stage: '3', step: '3', pos: 'TRAINING', label: 'Training' };
-            if (currentRealm === 'INFERENCE') return { stage: '8', step: '8', pos: 'INFERENCE', label: 'Inference' };
-            return { stage: '7', step: '7.2', pos: 'MODEL', label: 'Model Core' };
-          };
-          SuiteLinks.mountSuiteMenu(document.querySelector('.suite-home'), { currentPage: 'obs', getState: obsSuiteState });
-          SuiteLinks.mountReturnChip(document.getElementById('obsReturnSlot'), 'obs');
+        if (!EMBED) {
+          const returnSlot = document.getElementById('obsReturnSlot');
+          if (returnSlot) {
+            const back = document.createElement('a');
+            back.className = 'suite-return';
+            back.href = '../index.html#appendix';
+            back.textContent = '← Appendix';
+            returnSlot.appendChild(back);
+
+            const qsMode = new URLSearchParams(location.search).get('mode');
+            if (qsMode === 'flythrough') {
+              let flyActive = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+              let flyIdx = 0;
+              let flyTimer = 0;
+              const flyBtn = document.createElement('button');
+              flyBtn.type = 'button';
+              flyBtn.className = 'suite-return';
+              flyBtn.style.marginLeft = '6px';
+              flyBtn.style.cursor = 'pointer';
+              const syncFly = () => {
+                flyBtn.textContent = flyActive ? 'Pause flight' : 'Resume flight';
+                flyBtn.setAttribute('aria-pressed', String(flyActive));
+              };
+              const stepFly = () => {
+                clearTimeout(flyTimer);
+                if (!flyActive) return;
+                enterPopOutFocus(flyIdx % COMPONENTS.length);
+                flyIdx = (flyIdx + 1) % COMPONENTS.length;
+                flyTimer = setTimeout(stepFly, 4200);
+              };
+              flyBtn.addEventListener('click', () => {
+                flyActive = !flyActive;
+                syncFly();
+                if (flyActive) stepFly();
+                else clearTimeout(flyTimer);
+              });
+              canvas.addEventListener('pointerdown', () => {
+                if (!flyActive) return;
+                flyActive = false;
+                clearTimeout(flyTimer);
+                syncFly();
+              }, { passive: true });
+              returnSlot.appendChild(flyBtn);
+              syncFly();
+              if (flyActive) setTimeout(stepFly, 600);
+              else enterPopOutFocus(0);
+            }
+          }
         }
         bindChromeMeasure();
         if (isNarrowLayout()) {

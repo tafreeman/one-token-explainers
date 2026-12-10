@@ -11,24 +11,26 @@ export const modelSpec = createRequire(import.meta.url)('../shared/model-spec.js
 const json = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
 
 export const NARRATION_TEMPLATES = {
-  'beamline/p2': ['A stack of {layers|words} layers starts with random weights'],
-  'beamline/5a': ['a vector of {width|words} numbers'],
-  'beamline/5e': ['sends Paris to {experts.active|words} of {experts.routed|words} experts'],
-  'beamline/5f': ['The block repeats {layers|words} times'],
-  'swiss/07-forward-pass': ['to {experts.active|words} of {experts.routed|words} experts', 'repeats {layers|words} times'],
-  'journey/17-router': ['pick {experts.active|words} of {experts.routed|words} routed'],
-  'journey/18-layers': ['The block repeats {layers|words} times'],
-  'journey/13-embed': ['a vector of {width|words} numbers'],
+  'deep/p2': ['A stack of {layers|words} layers starts with random weights'],
+  'deep/5a': ['a vector of {width|words} numbers'],
+  'deep/5e': ['sends Paris to {experts.active|words} of {experts.routed|words} experts'],
+  'deep/5f': ['The block repeats {layers|words} times'],
+  'story/13-embed': ['a vector of {width|words} numbers'],
+  'story/17-router': ['pick {experts.active|words} of {experts.routed|words} routed'],
+  'story/18-layers': ['The block repeats {layers|words} times'],
+  'quick/key-13-embed': ['a vector of {width|words} numbers'],
+  'quick/key-17-router': ['pick {experts.active|words} of {experts.routed|words} routed'],
+  'quick/key-18-layers': ['The block repeats {layers|words} times'],
 };
 
-// Recorded spoken text per clip: Beamline's ElevenLabs script, Swiss and Journey caption cues.
+// Recorded spoken text per clip, from each path's narration script (shared/narration/scripts/<track>.json).
 export function recordedText() {
   const out = new Map();
-  const cues = (c) => c.cues.map((q) => q.s.trim()).join('\n');
-  for (const c of json('end-to-end-beamline/narration-script.json').clips) out.set(`beamline/${c.id}`, c.text.trim());
-  for (const c of json('end-to-end-swiss/assets/narration/manifest.json').clips) out.set(`swiss/${c.id}`, cues(c));
-  const journey = json('shared/journey-narration/manifest.json');
-  for (const c of [...journey.clips, ...(journey.extras || [])]) out.set(`journey/${c.id}`, cues(c));
+  for (const track of ['quick', 'story', 'deep', 'everyday']) {
+    for (const c of json(`shared/narration/scripts/${track}.json`).clips) {
+      out.set(`${track}/${c.id}`, (c.cues || []).map((q) => q.s.trim()).join('\n') || String(c.text || '').trim());
+    }
+  }
   return out;
 }
 

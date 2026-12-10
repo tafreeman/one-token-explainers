@@ -115,12 +115,40 @@
     return 'light';
   }
 
-  function normalizeCalloutLabel(raw) {
+  function normalizeCalloutLabel(raw, token) {
     if (!raw) return '';
-    return String(raw)
-      .replace(/“\s+Paris”/g, '“ sat”')
-      .replace(/“Paris”/g, '“sat”')
-      .replace(/\bParis\b/g, 'sat');
+    if (!token) return String(raw);
+    if (typeof window !== 'undefined' && window.OneTokenSpec) {
+      return window.OneTokenSpec.rewriteLabel(raw, token, 'paris');
+    }
+    let out = String(raw);
+    const word = typeof token === 'string'
+      ? token.trim()
+      : (token && token.word ? String(token.word).trim() : '');
+    const id = token && token.id != null ? String(token.id) : '';
+    if (word && word !== 'Paris') {
+      const spaced = (token && token.spaced) ? String(token.spaced) : (' ' + word);
+      out = out
+        .replace(/“\s+Paris”/g, '“' + spaced + '”')
+        .replace(/“Paris”/g, '“' + word + '”')
+        .replace(/\bParis\b/g, word);
+    }
+    if (id && id !== '11111') {
+      out = out.replace(/\b11111\b/g, id);
+    }
+    return out;
+  }
+
+  function isTokenCallout(label, token) {
+    if (!label) return false;
+    if (typeof window !== 'undefined' && window.OneTokenSpec) {
+      return window.OneTokenSpec.isTokenPillLabel(label, token || 'paris');
+    }
+    const word = typeof token === 'string'
+      ? token.trim()
+      : (token && token.word ? String(token.word).trim() : 'Paris');
+    return label === '“ ' + word + '”' || label === '“' + word + '”' ||
+      label === '“ sat”' || label === '“sat”' || label === '“ Paris”' || label === '“Paris”';
   }
 
   function svgEl(tag, attrs = {}) {
@@ -262,6 +290,8 @@
 
     // Optional plain-language pin labels by tag (and 'bead' / 'weights'); pages that omit it keep the engine's own.
     const labels = options.labels && typeof options.labels === 'object' ? Object.freeze({ ...options.labels }) : null;
+    // Active tracked token ({ word, spaced, id }); null keeps the engine's canonical "Paris" / 11111.
+    let token = options.token || null;
     let settings = {
       cache: options.settings?.cache === 'miss' ? 'miss' : 'hit',
       kv: options.settings?.kv === 'dense' ? 'dense' : 'sparse',
@@ -358,6 +388,8 @@
       hostEl.style.setProperty('--pin-border', spec.pinBorder);
 
       if (!scene || !THREE) return skin;
+      // Studio scenes own their background and materials; only the pin colours follow the skin.
+      if (engine === 'studio') return skin;
 
       if (scene.background?.isColor) scene.background.setHex(spec.bgHex);
       else scene.background = new THREE.Color(spec.bgHex);
@@ -399,7 +431,8 @@
     }
 
     function placePin(pinState, camera, w, h) {
-      const label = normalizeCalloutLabel(pinState?.label);
+      const activeToken = externalState.token !== undefined ? externalState.token : token;
+      const label = normalizeCalloutLabel(pinState?.label, activeToken);
       const anchor = pinState?.anchor;
       if (!anchor || !label || !camera) {
         hidePin();
@@ -420,7 +453,7 @@
       let tokenRect = null;
       const tokenAnchor = pinState.tokenAnchor;
       const tokenRadius = pinState.tokenRadius || 0;
-      if (tokenAnchor && label !== '“ sat”' && label !== '“sat”' && camera.fov) {
+      if (tokenAnchor && !isTokenCallout(label, activeToken) && camera.fov) {
         const projected = tokenAnchor.clone().project(camera);
         const distance = Math.max(0.1, camera.position.distanceTo(tokenAnchor));
         const radius = Math.min(140, Math.max(26, tokenRadius * h /
@@ -608,9 +641,18 @@
       return best;
     }
 
+    function tierFor(engine) {
+      return finish && (engine === 'spatial' || engine === 'studio')
+        ? window.StageFinish.resolveTier({ quality: qualityTier, software, param: finishParam })
+        : 'off';
+    }
+
     function resolveSlotState(slot) {
       const ds = slot.dataset || {};
-      const engine = (externalState.engine || ds.engine) === 'spatial' ? 'spatial' : 'diagram';
+      const requested = externalState.engine || ds.engine;
+      // 'studio' falls back to the diagram engine when ReaderStudio did not load.
+      const engine = requested === 'spatial' ? 'spatial'
+        : (requested === 'studio' && window.ReaderStudio ? 'studio' : 'diagram');
       const skin = normalizeSkin(externalState.skin || inferSlotSkin(slot));
       const stepId = externalState.stepId ?? ds.step ?? '';
       const meta = resolveStepMeta(stepId);
@@ -633,6 +675,8 @@
       const present = Boolean(externalState.present);
       const narrated = Boolean(externalState.narrated);
       const camera = externalState.camera || ds.camera || 'director';
+      const studioBeat = externalState.studioBeat || ds.studioBeat || 'embed';
+      const activeToken = externalState.token !== undefined ? externalState.token : token;
 
       return {
         engine,
@@ -649,6 +693,11 @@
           present,
           narrated,
           camera,
+          studioBeat,
+          skin,
+          bgHex: (SKINS[skin] || SKINS.light).bgHex,
+          token: activeToken,
+          look: engine === 'studio' && tierFor(engine) === 'off' ? 'schematic' : 'studio',
           labels,
           settings: { ...settings }
         }
@@ -656,10 +705,15 @@
     }
 
     function stateSignature(slot, engine, skin, s, rect) {
+      const activeToken = externalState.token !== undefined ? externalState.token : token;
+      const tokKey = typeof activeToken === 'string'
+        ? activeToken
+        : (activeToken ? `${activeToken.word || ''}:${activeToken.id ?? ''}` : '');
       return [
         slot?.dataset?.slotId || slots.indexOf(slot),
         engine,
         skin,
+        tokKey,
         s.stepId,
         Number(s.diagramPose).toFixed(4),
         s.spatialBeat,
@@ -669,6 +723,8 @@
         s.recap ? 1 : 0,
         s.present ? 1 : 0,
         s.camera,
+        s.studioBeat,
+        s.look,
         s.settings.cache,
         s.settings.kv,
         s.settings.effort,
@@ -694,7 +750,8 @@
       }
 
       const { engine, skin, sceneState } = resolveSlotState(slot);
-      const api = engine === 'spatial' ? window.ReaderSpatial : window.ReaderDiagram;
+      const api = engine === 'spatial' ? window.ReaderSpatial
+        : (engine === 'studio' ? window.ReaderStudio : window.ReaderDiagram);
       if (!api || !window.ReaderTheme) {
         hideOverlay();
         return;
@@ -740,6 +797,13 @@
 
         applySkin(engine, current, skin);
 
+        const spatialToneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+        renderer.shadowMap.enabled = engine === 'spatial' && !software && !lowPower && qualityTier === 'high';
+        // The finish covers Spatial and Studio; Diagram keeps its direct render.
+        // Computed before update() because Studio picks its look from the tier.
+        finishTier = tierFor(engine);
+        if (engine === 'studio') sceneState.look = finishTier !== 'off' ? 'studio' : 'schematic';
+
         const started = performance.now();
         const snapCamera = slotChanged || engineChanged || resized || snapNext;
         const pinState = current.update(
@@ -750,21 +814,23 @@
         snapNext = false;
         moving = Boolean(pinState?.moving);
 
-        // The studio finish covers the Spatial hall for now; Diagram keeps its direct render.
-        finishTier = finish && engine === 'spatial'
-          ? window.StageFinish.resolveTier({ quality: qualityTier, software, param: finishParam })
-          : 'off';
+        const studio = engine === 'studio';
         if (finishTier !== 'off') {
           const drawn = finish.render(current.scene, current.camera, {
             tier: finishTier,
-            toneMapping: THREE.ACESFilmicToneMapping,
-            exposure: current.exposure ?? 1
+            toneMapping: studio ? THREE.ACESFilmicToneMapping : spatialToneMapping,
+            exposure: studio ? (current.exposure ?? 1) : (current.exposure ?? 1.04)
           });
           calls = drawn.calls;
           lastTriangles = drawn.triangles;
         } else {
-          renderer.toneMapping = engine === 'spatial' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-          renderer.toneMappingExposure = engine === 'spatial' ? (current.exposure ?? 1) : 1;
+          if (studio) {
+            renderer.toneMapping = sceneState.look === 'studio' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+            renderer.toneMappingExposure = current.exposure ?? 1;
+          } else {
+            renderer.toneMapping = engine === 'spatial' ? spatialToneMapping : THREE.NoToneMapping;
+            renderer.toneMappingExposure = engine === 'spatial' ? (current.exposure ?? 1.04) : 1;
+          }
           renderer.render(current.scene, current.camera);
           calls = renderer.info.render.calls;
           lastTriangles = renderer.info.render.triangles;
@@ -808,6 +874,7 @@
       const found = Array.from(container.querySelectorAll('.spine-stage-slot'));
       for (const slot of found) {
         if (!slot.querySelector('.spine-slot-poster')) {
+          // Studio reuses the diagram poster.
           const engine = slot.dataset.engine === 'spatial' ? 'spatial' : 'diagram';
           slot.prepend(buildPosterSvg(engine));
         }
@@ -894,8 +961,10 @@
       });
       renderer.userData = { software, cpuDriver };
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1;
+      renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.04;
+      renderer.shadowMap.enabled = !software && !lowPower;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       createFinish();
     }
 
@@ -996,6 +1065,11 @@
         qualityTier = tier;
         quality = tier === 'low' ? 0.85 : 1;
         appliedSpatialQuality = null;
+        lastSignature = '';
+        if (activeSlot) schedule();
+      },
+      setToken(nextToken) {
+        token = nextToken || null;
         lastSignature = '';
         if (activeSlot) schedule();
       },

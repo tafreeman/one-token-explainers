@@ -57,6 +57,24 @@
         ],
         "createdAt": "2026-11-27T23:26:54.337Z",
         "reason": "Claude triage: tools/og-card.html is the fixed 1200x630 social-card raster source, not a page; the headline is meant to fill the card and still reads at ~500px link-preview size (Sonnet image review)"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "simple/index.html"
+        ],
+        "createdAt": "2026-12-01T15:50:14.100Z",
+        "reason": "Claude: tight leading is only on display headings (h1 .92, chapter names .95-1.05 at 1.7-4.4rem); body and transcript text use 1.5-1.6"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "everyday/index.html"
+        ],
+        "createdAt": "2026-12-07T14:42:55.975Z",
+        "reason": "Claude judgment, not user confirmed: CSS shows .workbench padding clamp(16px,2vw,28px) and section padding-top clamp(28px,4vw,54px); detector flags flush children that are inset by the wrapper"
       }
     ]
   }

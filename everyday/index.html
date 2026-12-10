@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme-host="custom">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How AI Writes One Word</title>
-<meta name="description" content="Ask about the weather in Paris. In four minutes, try five small experiments that show how a writing assistant puts together a reply.">
+<meta name="description" content="Ask about the weather in Paris. In three minutes, try five small experiments that show how a writing assistant puts together a reply.">
 <meta property="og:title" content="How AI Writes One Word">
 <meta property="og:description" content="Follow a question about Paris through five small experiments, from word puzzles to a weather check.">
 <meta property="og:url" content="https://tafreeman.github.io/one-token-explainers/everyday/">
@@ -12,19 +12,22 @@
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="One token travelling along a line of stages, from training data to a streamed reply.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="../shared/suite-theme.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316181A'/%3E%3Crect x='7' y='11' width='18' height='10' rx='5' fill='%23FF4A1C'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../shared/suite-nav.css">
+<link rel="stylesheet" href="../shared/spine-stage-pool.css">
 <link rel="stylesheet" href="everyday.css">
-<script defer src="../shared/concept-map.js"></script>
-<script defer src="../shared/concept-links.js"></script>
+<script defer src="../shared/token-spec.js"></script>
+<script defer src="../shared/suite-nav.js"></script>
 <script defer src="../shared/real-traces.js"></script>
+<script defer src="../shared/narration/manifests/everyday.js"></script>
 <script defer src="tour.js"></script>
 <script defer src="everyday.js"></script>
 </head>
 <body>
-<header class="topbar"><a class="suite-home" href="../index.html">One Token</a><span>Everyday</span></header>
+<header class="topbar"></header>
 <main>
 <header class="opening">
-  <p class="time">Five beats · Four minutes</p>
+  <p class="time">Five beats · About 3 minutes</p>
   <h1>How AI Writes<br><em>One Word</em></h1>
   <p>You’re packing for Paris. Should you take an umbrella? Follow that question from the moment you type it to the moment a reply appears.</p>
 </header>
@@ -38,7 +41,7 @@
 <div class="choices" aria-label="Phrases" role="group"><button data-phrase="tower" aria-pressed="true">The Eiffel Tower</button><button data-phrase="cat" aria-pressed="false">The cat sat</button><button data-phrase="weather" aria-pressed="false">What's the weather</button></div>
 <div class="piece-tray" id="puzzle" aria-hidden="true"></div><p class="note" id="piece-note" role="status"></p>
 </div>
-<a class="bridge" href="../one-token/index.html#concept=tokenization">Curious how engineers build this? →</a>
+<a class="bridge" href="../labs/index.html#bpe">Curious how engineers build this? →</a>
 </section>
 
 <section id="practice" aria-labelledby="practice-title">
@@ -52,19 +55,19 @@
 <div class="guesses" aria-hidden="true"><span>rain<i></i></span><span>street<i></i></span><span>toast<i></i></span></div>
 <p class="note" role="status" id="practice-note"></p>
 </div>
-<a class="bridge" href="../one-token/index.html#concept=training">Curious how engineers build this? →</a>
+<a class="bridge" href="../labs/index.html#loss">Curious how engineers build this? →</a>
 </section>
 
 <section id="clues" aria-labelledby="clues-title">
 <div class="stage" role="img" aria-label="Inside the tower, the newest piece looks back across the pieces before it."><div class="spine-stage-slot" data-slot-id="ev-clues" data-engine="spatial" data-skin="light" data-camera="director" data-step="7.2" data-spatial-beat="5c" data-local-t="0"></div></div>
 <div class="story"><p class="time">Beat 3 · 50 seconds</p><h2 id="clues-title">Glance back for clues.</h2>
 <p>You read “Paris” differently in a weather question than on a dinner menu. As the assistant reads a piece, it can give different amounts of attention to the pieces already on the page.</p>
-<p>Pick an underlined word. The ribbon shows its share of attention in a real reading by a small open model called Granite, just as it reached the first piece of “Paris.” This is its first layer, averaged over its attention heads. The word “today” still lies ahead, so it gets no share. Early layers lean on nearby pieces, so a bigger share doesn’t mean a word matters more.</p></div>
+<p>Pick an underlined word. The ribbon shows its share of attention in a real reading by a small open model called Granite, just as it reached the first piece of “Paris.” This is its first layer, averaged over its attention heads. Only pieces already read can get a share. Early layers lean on nearby pieces, so a bigger share doesn’t mean a word matters more.</p></div>
 <div class="workbench">
-<p class="question">What's the <button data-clue=" weather" aria-pressed="false">weather</button> <button data-clue=" in" aria-pressed="true">in</button> <button data-clue=" Par" aria-pressed="false">Paris</button> today?</p>
+<p class="question">What's the <button data-clue=" weather" aria-pressed="false">weather</button> <button data-clue=" in" aria-pressed="true">in</button> <button data-clue=" Par" aria-pressed="false">Paris</button>?</p>
 <div class="ribbon" id="ribbon" aria-hidden="true"></div><p class="note" role="status" id="clue-note"></p>
 </div>
-<a class="bridge" href="../one-token/index.html#concept=attention">Curious how engineers build this? →</a>
+<a class="bridge" href="../labs/index.html#attention">Curious how engineers build this? →</a>
 </section>
 
 <section id="helpers" aria-labelledby="helpers-title">
@@ -76,7 +79,7 @@
 <div class="choices" role="group" aria-label="Choose a subject"><button data-team="travel" aria-pressed="true">Travel</button><button data-team="cooking" aria-pressed="false">Cooking</button><button data-team="music" aria-pressed="false">Music</button></div>
 <div class="team-grid" id="team-grid" aria-hidden="true"></div><p class="note" role="status" id="team-note"></p>
 </div>
-<a class="bridge" href="../one-token/index.html#concept=router">Curious how engineers build this? →</a>
+<a class="bridge" href="../labs/index.html#moe">Curious how engineers build this? →</a>
 </section>
 
 <section id="reply" aria-labelledby="reply-title">
@@ -90,13 +93,13 @@
 <blockquote id="answer" aria-live="polite" aria-atomic="true">In Paris it…</blockquote>
 <button id="guess">Guess the next word</button>
 </div>
-<a class="bridge" href="../one-token/index.html#concept=tools">Curious how engineers build this? →</a>
+<a class="bridge" href="../labs/index.html#cache">Curious how engineers build this? →</a>
 </section>
 </main>
 <nav class="beat-bar" aria-label="Beats" hidden>
   <div class="stepper">
     <button type="button" id="beat-prev" aria-label="Previous beat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
-    <span id="beat-pos">Start · 4 min</span>
+    <span id="beat-pos">Start · ~3 min</span>
     <button type="button" id="beat-next" aria-label="Next beat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
   </div>
   <div class="tour" role="group" aria-label="Narrated tour">
@@ -114,9 +117,9 @@
   <details class="beat-deeper">
     <summary>Go deeper</summary>
     <div class="beat-deeper-menu">
-      <a id="deeper-beat" href="../one-token/index.html#concept=tokenization">This beat, as engineers build it</a>
-      <a href="../index.html?depth=basic#ch1">Guided story · 7–10 min</a>
-      <a href="../one-token/index.html?depth=deep">Engineering deep dive · 20+ min</a>
+      <a id="deeper-beat" href="../labs/index.html#bpe">Try the hands-on lab</a>
+      <a href="../index.html#story">Story path · 6 chapters</a>
+      <a href="../index.html#deep">Deep path · 12 stages in 3D</a>
     </div>
   </details>
 </nav>
@@ -125,15 +128,11 @@
 <script src="../shared/vendor/three-r160.min.js"></script>
 <script src="../shared/three-loader.js"></script>
 <script src="../shared/theme-tokens.js"></script>
-<script>
-/* theme-tokens.js writes its light palette inline on <html>; this page keeps its own palette, and the engines read window.ReaderTheme directly. */
-(() => { const s = document.documentElement.style; Object.keys((window.ReaderTheme && window.ReaderTheme.css) || {}).forEach(k => s.removeProperty('--' + k)); })();
-</script>
 <script src="../shared/model-spec.js"></script>
-<script src="../one-token/scene-diagram.js"></script>
-<script src="../one-token/spatial-models.js"></script>
-<script src="../one-token/spatial-materials.js"></script>
-<script src="../one-token/scene-spatial.js"></script>
+<script src="../shared/engine/scene-diagram.js"></script>
+<script src="../shared/engine/spatial-models.js"></script>
+<script src="../shared/engine/spatial-materials.js"></script>
+<script src="../shared/engine/scene-spatial.js"></script>
 <script src="../shared/stage-finish.js"></script>
 <script src="../shared/spine-stage-pool.js"></script>
 </body>

@@ -29,8 +29,16 @@
     hardwareFrame: color(css['hardware-frame']), hardwareGraphite: 0x282C34
   });
 
-  for (const [name, value] of Object.entries(css)) {
-    document.documentElement.style.setProperty('--' + name, value);
+  function applyCss(target = document.documentElement) {
+    if (!target || !target.style) return;
+    for (const [name, value] of Object.entries(css)) {
+      target.style.setProperty('--' + name, value);
+    }
+  }
+
+  // Only inject inline CSS properties onto <html> when the host page has not opted out.
+  if (typeof document !== 'undefined' && document.documentElement?.dataset?.themeHost !== 'custom') {
+    applyCss(document.documentElement);
   }
 
   function makeScene(THREE, variant) {
@@ -39,9 +47,14 @@
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(palette.ground);
     scene.add(new THREE.HemisphereLight(0xFFFDF9, palette.hardwarePlinth, diagram ? 1.85 : 1.18));
-    const sun = new THREE.DirectionalLight(0xFFFFFF, diagram ? 1.35 : .95);
+    const sun = new THREE.DirectionalLight(0xFFFDF8, diagram ? 1.45 : .95);
     sun.position.set(-30, 70, 45);
     scene.add(sun);
+    if (diagram) {
+      const fill = new THREE.DirectionalLight(0xE8F0FF, .55);
+      fill.position.set(36, 26, -28);
+      scene.add(fill);
+    }
     return { colors: palette, scene };
   }
 
@@ -67,5 +80,5 @@
     return extent;
   }
 
-  window.ReaderTheme = Object.freeze({ css, colors, makeScene, projectedExtent });
+  window.ReaderTheme = Object.freeze({ css, colors, applyCss, makeScene, projectedExtent });
 })();

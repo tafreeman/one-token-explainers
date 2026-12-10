@@ -8,7 +8,10 @@ const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 
 const PUBLIC_DIRS = [
+  'labs',
+  'sources',
   'everyday',
+  'simple',
   'one-token',
   'end-to-end-swiss',
   'end-to-end-beamline',
@@ -225,7 +228,7 @@ function createApp({ allowRemoteTts = process.env.TTS_ALLOW_REMOTE === '1' } = {
       const spoken = spokenOverride && typeof spokenOverride === 'string' && spokenOverride.trim()
         ? sync.applyNaturalDelivery(spokenOverride.trim(), naturalOptions || {})
         : sync.applyNaturalDelivery(clipSpec, naturalOptions || {});
-      const profile = clipSpec.track === 'reader' ? 'beamline' : clipSpec.track;
+      const profile = clipSpec.profile || (clipSpec.track === 'deep' ? 'beamline' : clipSpec.track === 'everyday' ? 'everyday' : 'journey');
       const outPath = path.join(ROOT, clipSpec.outFile);
 
       const gen = await tts.generateMp3ToFile({
@@ -239,9 +242,10 @@ function createApp({ allowRemoteTts = process.env.TTS_ALLOW_REMOTE === '1' } = {
       });
       const synced = sync.syncClipToManifests({
         rootDir: ROOT,
-        clipSpec,
+        clipSpec: sync.withEditedSpeech(clipSpec, spokenOverride),
         duration: gen.duration,
         mp3Path: outPath,
+        voice: gen.voice,
       });
       res.json({
         ok: true,

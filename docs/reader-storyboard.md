@@ -44,7 +44,7 @@
 | Stop | Viewer question | Camera | Lights up | Narration |
 |---|---|---|---|---|
 | 3.1 Forward, in parallel | What is the model asked at every position? | `2a`. Eye (13.5,11,36) → (25.5,7,0); training tower framed (trained .06→.35); loopJ tokens .6→train-up 1. | `flicker`, `logits`. Pin `scores for every token` (LM head). Winner bar Vermilion (line 323). No causal mask in this shot. | At every position the tower is asked what comes next; Paris is the answer; bars are vocabulary scores (2a 0-4.32). |
-| 3.2 Score the guess | How is a wrong guess scored? | `2a-loss`. Same camera as `2a`; `winner:1`, `flicker` .25. | `logits`. Pin `loss = −log p(“ Paris”)`, then `MTP draft head`. | "The right answer is Paris" and the score bars (2a 4.32-13.2). Loss and MTP are not named in the full route; quick names the loss. |
+| 3.2 Score the guess | How is a wrong guess scored? | `2a-loss`. Same camera as `2a`; `winner:1`, `flicker` .25. | `logits`. Pin `loss = −log p(“ Paris”)`, then `MTP in original V4; DSpark in V4-Pro-0813`. | "The right answer is Paris" and the score bars (2a 4.32-13.2). Loss and MTP are not named in the full route; quick names the loss. |
 | 3.3 Update the weights | How do errors change the weights, and at what scale? | `2b→2c`. 2b eye (41,13,34) → (27,7,0), tower .35→.65; 2c eye (39,10,-21) → (28,3,-5), a rear view of the cluster. | 2b: `grad` rings, pin `gradients`, Terracotta (293). 2c: `cluster`, pin `accelerator cluster`. Racks flash Brass (344, 348). | Full: gradients and weight step (2b), then cluster and low precision (2c). Quick: only 2b. |
 | 3.4 Stretch the context | How far can the context reach? | `2d`. Eye (12,6.5,18) → (18.5,1,0); loopJ tokens .3→1; tower .85→1. | `ctx` bracket grows (Terracotta, line 346). Pin is the literal `ctx`. | 65,536 positions rescaled to 1,048,576 (2d). |
 
@@ -71,7 +71,7 @@
 |---|---|---|---|---|
 | 6.1 One call | What does the app send? | `4a`. Eye (104,9,22) → (110.5,1.6,-3.2); loopJ request 0→.75. | `screen`. Pin `your app`, then `app resends conversation context`. Brass intake ring (430). | App sends the whole conversation, tools and system prompt; the API keeps no memory (4a). |
 | 6.2 Rendered in a fixed order | In what order is the prompt laid out? | `4b-template`. Eye (68,6,14) → (74,1,-.6); loopJ request .72→serve-up .2. | `template`. Pin `tools → system → messages`. Tools slab Pine (440), system slab Brass, messages neutral. | One sequence via the chat template, safety-screened and tokenized (4b 0-6.4, best-fit cut). |
-| 6.3 The same tokenizer | Does it cut text the same way as in training? | `4b-tokenizer`. Same camera as 6.2. | `intakeTokenizer`. Pin `same tokenizer · same ID`. Tokenizer crown Brass (436), Terracotta at stage 2. | "Paris gets the same ID it had in the corpus" (4b 6.4-14.4). |
+| 6.3 The same tokenizer | Does it cut text the same way as in training? | `4b-tokenizer`. Same camera as 6.2. | `intakeTokenizer`. Pin `same tokenizer as training`. Tokenizer crown Brass (436), Terracotta at stage 2. | "Paris keeps the ID it had in training. The ID on screen is DeepSeek's; Claude's own tokenizer isn't published." (4b). |
 | 6.4 Check the prefix cache | What can be reused? | `4c`. Eye (74,9.5,15) → (77.5,.4,0); loopJ serve-up 0→.45; `cache` range X_INTAKE+.6..+6.6. | Cached-prefix track. Pin `cached prefix`. Brass (cache role). | An eligible unchanged prefix may be reused; only the rest is computed (4c). |
 
 ### Stage 7: Forward pass
@@ -82,7 +82,7 @@
 | 7.2 Attend, sparsely | How does a token look back at earlier ones? | `5c→5d`. Eye (78.5,9.5,26) → (78.5,7.4,4); `fit` ATTENTION_PLATE; parked at y 7.4. | 5c: `attn`, pin `causal mask` (Terracotta). 5d: `attnS`, pins `compressed blocks`, `window · 128`, `indexer picks top-k` (`dense attention` in dense mode). Arcs Cobalt (552, 555). | Full: 5c query and mask, then 5d compressed blocks, indexer and 128-token window. Quick: 5d only. |
 | 7.3 Route to 6 of 384 experts | Which experts process the token? | `5e`. Eye (76.5,10.5,26) → (76.5,9.2,4.4); `fit` EXPERT_PLATE. | `moe`. Pins `router`, `shared expert`, `6 of 384 routed experts`. | Router sends Paris to 6 of 384; one shared expert always runs; 49B of 1.6T active (5e). |
 | 7.4 Add back, sixty-one times | How does the stream accumulate over the layers? | `5b→5f`. 5b eye (100,10,34) → (86,7,0); 5f eye (103,8,34) → (86,6.5,0); both frame the full tower. | 5b: pin `residual stream` (anchor follows the token). 5f: `layers`, pin `61 layers`. | Full: the residual rod, each layer adds back (5b), then 61 layers, a stack not a loop (5f). Quick: 5f only. |
-| 7.5 Score the vocabulary | How does the vector become a prediction? | `5g`. Eye (91.5,17,12) → (86,13.6,0); parked at the tower top. | `logits`, `winner`. Pins `LM head · 129,280 scores`, `MTP draft head`. | LM head scores every vocabulary entry; a small head drafts the token after next (5g). |
+| 7.5 Score the vocabulary | How does the vector become a prediction? | `5g`. Eye (91.5,17,12) → (86,13.6,0); parked at the tower top. | `logits`, `winner`. Pins `LM head · 129,280 scores`, `MTP in original V4; DSpark in V4-Pro-0813`. | LM head scores every vocabulary entry; a small head drafts the token after next (5g). |
 
 ### Stage 8: Prefill
 
@@ -145,7 +145,7 @@ Stop ids here are the reader's own: `stops-manifest.js` and the `data-step` sect
 | Item | Fix |
 |---|---|
 | 1. 9.3 audio | New clip `6b-tool` (same Sylvie voice, `eleven_v4`) states the tool choice. 9.2 now owns the whole "raw reasoning" cue, so every source range stays covered once. |
-| 2. 10.3 audio and early draft | New clip `6c-draft` covers draft-then-verify and the MTP source. 10.1 now owns the cache-state sentence, which fits "Memory-bound". The draft is removed from the base `6c` layers, so it appears only at 10.3. The 10.3 pin now anchors to the MTP bars on the tower top, clear of the token. The shared MTP anchor also follows the tower, so 3.2's `MTP draft head` pin no longer points at the empty serving floor. |
+| 2. 10.3 audio and early draft | New clip `6c-draft` covers draft-then-verify and the MTP source. 10.1 now owns the cache-state sentence, which fits "Memory-bound". The draft is removed from the base `6c` layers, so it appears only at 10.3. The 10.3 pin now anchors to the MTP bars on the tower top, clear of the token. The shared MTP anchor also follows the tower, so 3.2's `MTP in original V4; DSpark in V4-Pro-0813` pin no longer points at the empty serving floor. |
 | 3. 5.3 classifiers | `3f` now carries the pin `frozen weights · safety classifiers beside them`. New clip `3f-classifiers` follows the 3f audio. |
 | 4. 11.2 classifier pin | 11.2 now shows `content_block_delta over SSE`, matching its prose. The base `6e` classifier pin now reads `output classifiers · separate safeguard`. |
 | 5. 8.1 pin | `6a` now shows `whole prompt · one parallel pass`, leaving `KV cache` to 8.2. |
@@ -216,7 +216,7 @@ The `backtrack` tag (`scene-spatial.js:760`/`TAGS.backtrack`) is correct for 12.
 *Fix:* a 6.1-specific tag such as `app sends the whole conversation`.
 
 **16. 3.2 MTP pin has no narration.**
-Pin `MTP draft head` appears in 3.2's second half; no 3.2 audio mentions it (2a 4.32-13.2). Prose does (`index.html:201`).
+Pin `MTP in original V4; DSpark in V4-Pro-0813` appears in 3.2's second half; no 3.2 audio mentions it (2a 4.32-13.2). Prose does (`index.html:201`).
 *Fix:* a short MTP sentence, or drop the tag from 3.2.
 
 **17. 4.1, 4.3, 5.2: pins that do not name the mechanism.**

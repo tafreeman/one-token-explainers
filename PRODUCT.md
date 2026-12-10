@@ -9,138 +9,124 @@ web
 ## Users
 
 Learners range from newcomers discovering how LLMs work to technical readers who
-want to inspect individual mechanisms. Support multiple depths of understanding;
-do not assume that every learner arrives with an engineering background or that
-every learner needs only an introductory explanation.
+want to inspect individual equations, hardware specs, and interactive mechanisms.
+Support multiple depths of understanding without forcing newcomers through dense
+engineering controls or hiding primary sources from technical readers.
 
-Guided teaching and presentation are the main intended outcome. A presenter can
-walk an audience through the lifecycle, while learners can pause, revisit a stage,
-or open more detailed explanations and labs within the same interface.
+Guided teaching and self-paced presentation are the main intended outcomes. A
+learner or presenter can start with a short narrated overview, step into a fuller
+chaptered story, or inspect the 12-stage technical breakdown and standalone labs
+from the same calm interface.
 
 ## Product Purpose
 
 One Token Explainers helps people understand how a large language model is built
-and what happens between a prompt and a reply. It follows a token through data,
-training, post-training, inference, serving, streaming, and the tool loop.
+and what happens between a prompt and a reply. It follows one tracked token
+through data curation, tokenization, pretraining, post-training, weight release
+(`θ*`), inference, serving, streaming, and the tool loop.
 
-Success means a learner can explain the major stages and distinguish a public API
-contract, a documented model mechanism, and an illustrative teaching example.
-The root entry (`index.html`) opens directly into **One Token's Journey** as a
-full-section braided centerpiece so learners do not have to choose a format
-before starting: first-run visitors start in **Deep** mode with expanded lesson
-cards, visible math and open labs. Each card can be collapsed without losing lab
-values. Chapter-matched pooled 3D `Diagram` and
-`Spatial` stages (`shared/spine-stage-pool.js`), inline micro-labs, Observatory
-cutaways, and a bottom capstone launching the **Cinema 3D Flythrough**
-(`journey-tour/index.html?mode=flythrough`) complete the experience. **Basic** mode
-remains available for a shorter explanation. Both Journey and Reader finish
-pretraining, fine-tuning and release before the new-request inference story.
-The release transition distinguishes a training occurrence from a fresh prompt
-occurrence of the tracked token; only learned weight changes survive training.
+Success means a learner can explain the major stages, distinguish training
+(which updates weights and freezes into `θ*`) from inference (which runs a fresh
+prompt against those frozen weights), and separate a public API contract from a
+documented model mechanism or an illustrative teaching example.
 
-These are learning goals, not measured learning gains. Alongside the root
-Braided *Journey* hub, the **12-Stage Continuous Reader** (`one-token/index.html`)
-synchronizes the twelve-stage written lesson beside a persistent 3D figure that
-switches between **Diagram** (Swiss wireframe assemblies) and **Spatial**
-(Beamline hall choreography), plus **Present** mode and an inline **Component
-Inspector**.
+The root entry (`index.html`) presents one uncluttered landing screen with
+**three narrated paths** and an **Appendix**:
 
-Opening detail preserves the current scene and reading position until
-navigation resumes; reduced motion and static fallbacks retain the same
-controls and lesson content. All six stage-synced formats and all seven hands-on
-labs remain accessible from the shared **Views** menu across every surface.
+- **Quick (`#quick`):** ~3-minute, 20-beat strictly forward-only narrated
+  overview following `" sat"` (`ID 3825`) with flat 2D diagrams, leading naturally
+  into Story or Deep at the end.
+- **Story (`#story`):** ~9-minute, 33-stop chaptered walkthrough following
+  `" sat"` (`ID 3825`) with 2D chapter diagrams and pooled 3D `Diagram` stages on
+  Chapters 4–6 (with a `3D` / `2D` flip on phone viewports), leading into Deep
+  at the end.
+- **Deep (`#deep`):** ~12-minute, 48-beat, 12-stage technical walkthrough
+  following `" Paris"` (`ID 11111`) with synchronized 3D `Diagram` and `Spatial`
+  assemblies and collapsed-by-default **Math, specs & lab** disclosures
+  (equations with interactive symbol tooltips, sourced specs, and lab links).
+- **Appendix:** calm companion surfaces — **Interactive Labs** (`labs/index.html`),
+  **Plain-Language Guide** (`everyday/index.html`), **3D Observatory**
+  (`shared/obs-core.html`, plus `?mode=flythrough` camera tour), and **Sources &
+  Glossary** (`sources/index.html`).
+
+Every path enforces a clear **Training → Weights freeze (`θ*`) → Inference**
+phase boundary so learners never mistake training updates for runtime prompt
+processing.
+
+These are learning goals, not measured learning gains.
 
 ## Positioning
 
-The organizing device is one token followed through the lifecycle, with
-complementary narrated and inspectable visual explanations. Bring that educational
-range into one interface through optional deeper explanations and inspection,
-starting with a simple guided account.
+The organizing device is one token followed through the full model lifecycle,
+parameterized via `shared/token-spec.js` so tracked tokens behave like design-
+system tokens across 2D drawings, tracks, and 3D callouts. Bring broad overview
+and deep inspection into one coherent home without crowding the reading surface
+with edition pickers or nested chrome.
 
 Do not describe the product as the only, best, or most rigorous explainer without
 current, comparable evidence.
 
 ## Operating Context
 
-The existing product is a public static website with standalone HTML pages.
-Learners can use the hosted site or open local pages with their sibling assets
-present. Viewing does not require a build step. An optional Express server is
-available through `npm run dev`.
+The product is a public static website with standalone HTML pages and offline-safe
+UMD narration manifests (`shared/narration/manifests/*.js`). Learners can use the
+hosted site or open local pages directly over `file://` with sibling assets in
+place. No build step is required. An optional Express server (`npm run dev`) adds
+the local `/audio-studio/` voice audition and re-recording workbench.
 
-The root entry (`index.html`) is **One Token's Journey**, the full-section
-braided centerpiece (`journey-story/index.html` provides a compatibility
-redirect). Every surface shares the minimalist `44px` **Views** bar linking all
-six formats and seven hands-on labs:
-
-- **One Token's Journey (`index.html`):** the root six-chapter braided
-  centerpiece following `" sat"` through chapter-matched Story SVGs, pooled
-  Diagram/Spatial 3D stage bands, inline micro-labs, 3D Observatory portals,
-  Basic/Deep progressive disclosure, Jade narration, and the Cinema 3D
-  Flythrough capstone.
-- **12-Stage Reader (`one-token/index.html`):** the twelve-stage Continuous
-  Reader with synchronized Diagram/Spatial 3D views, Basic/Deep toggle, Present
-  mode, guided narration (12:16 full walkthrough + optional 5:15 quick summary),
-  and an inline Component Inspector.
-- **One Token, End to End (Swiss) (`end-to-end-swiss/index.html`):** the classic
-  twelve-stage editorial plate explanation.
-- **One Token, End to End (Beamline) (`end-to-end-beamline/index.html`):** the
-  classic physical-stations hall with Watch and Study modes.
-- **Guided Tour (`journey-tour/index.html`):** the 30-stop guided route with
-  catalog and `?mode=flythrough` Cinema 3D Flythrough HUD.
-- **3D Observatory (`shared/obs-core.html`):** the shared 31-assembly
-  architectural cutaway scene, available both inline and standalone.
-
-Narration, captions, written explanations, playback controls, component details,
-and small labs provide different ways to follow and revisit the material.
+Legacy URLs (`simple/`, `one-token/`, `journey-story/`, `journey-tour/`,
+`end-to-end-swiss/`, `end-to-end-beamline/`, `one-token-end-to-end/`,
+`one-tokens-journey/`) forward via single-hop `file://`-safe redirect stubs that
+preserve query parameters and hashes.
 
 ## Capabilities and Constraints
 
-- Preserve static hosting and local/offline use. Bundled Three.js builds support
-  offline scenes; pinned CDN mirrors are a fallback when a bundled file is missing.
-- No paid API account or model download is required to use the existing product.
-  Current labs are local teaching simulations, not live frontier-model execution.
-- Keep model-specific internals separate from public API behavior. The current
-  lifecycle explanation combines Claude API examples with explicitly representative
-  DeepSeek internals; this must not imply that Claude's architecture is disclosed.
-- Identify simplifications, hypothetical examples, benchmark settings, and the
-  scope and date of sourced claims. A passing fact gate checks selected assertions;
-  it does not establish that every explanation is correct.
-- Preserve usable written content and navigation when 3D or narration is
-  unavailable. Optional inspection should add depth without becoming a prerequisite
-  for following a guided explanation.
+- Preserve static hosting and local/offline `file://` use. Bundled Three.js
+  builds support offline 3D scenes; SRI-pinned CDN mirrors act as fallback when
+  a bundled file is missing.
+- No paid API account or model download is required to view or interact with the
+  explainers or labs. Labs are local deterministic teaching simulations, not live
+  frontier-model execution.
+- Keep model-specific internals separate from public API behavior. The lifecycle
+  explanation pairs Claude API contracts with representative DeepSeek-V4-Pro
+  internals; never imply that Claude's internal architecture is disclosed.
+- Mark simplifications, hypothetical parameters, benchmark scopes, and source
+  dates explicitly (`sources/index.html` and `*` footnotes in Deep specs).
+- Preserve usable written content, keyboard navigation (`Space`, `←`/`→`, `m`),
+  WCAG 2.2.2 Pause controls, reduced-motion behavior, and 2D/text fallbacks when
+  3D or audio is unavailable.
 
 ## Evidence on Hand
 
-- The page READMEs and embedded source lists document provenance and known limits.
-- `shared/journey-narration/narration-script.md` and the explainer narration assets
-  provide existing guided material. Some audit corrections still require narration
-  updates; do not assume that audio and corrected on-screen copy agree everywhere.
-- `shared/micro-labs.js` contains the current interactive teaching examples.
-- `tools/check-facts.mjs` checks selected factual claims; `tools/verify-browser.cjs`
-  checks browser behavior, accessibility findings, and performance scenarios.
-- `docs/audit-remediation-plan-2026-11-22.md` records the audit findings,
-  implementation sequence, completed corrections, and remaining verification gaps.
+- `sources/index.html` and `shared/engine/deep-details.js` document provenance
+  and known limits across all 18 primary sources and 26 glossary terms.
+- `shared/narration/scripts/` and `tools/narration-lock.json` pin all 107 audio
+  clips to their spoken text and cue timings.
+- `tools/check-facts.mjs`, `tools/*.test.cjs` (including formal engine invariant
+  verification), `tools/verify-browser.cjs`, and `--warp` validate factual,
+  structural, accessibility, and software-rendering contracts.
 
-The available audits and automated checks do not establish improved learning
-outcomes. User research, comprehension testing, and the right depth transitions
-for different learner groups remain open validation work.
+Automated checks do not measure learner comprehension. User research and
+comprehension testing remain open validation work.
 
 ## Product Principles
 
-1. Make guided teaching understandable across a range of starting knowledge.
-2. Start directly in the unified lesson without mandatory expansion, while keeping the classic and deep-dive formats discoverable under **Other views**.
-3. Preserve the boundary between documented facts and teaching models.
-4. Keep essential understanding available through text and accessible controls,
-   alongside narration and 3D.
-5. Judge educational improvements through learner evidence as well as engineering
-   checks; do not substitute feature counts or audit scores for understanding.
+1. Start from one calm entry screen with clear depth choices rather than a matrix
+   of competing editions.
+2. Separate Training, Weights freeze (`θ*`), and Inference unmistakably in copy,
+   visuals, and track state.
+3. Keep primary reading unobstructed: put equations, specs, and interactive labs
+   in opt-in disclosures (`Math, specs & lab`) and dedicated Appendix surfaces.
+4. Preserve the boundary between documented facts and illustrative teaching models.
+5. Keep essential understanding accessible through text, keyboard controls,
+   captions, and static/2D fallbacks alongside narration and 3D.
 
 ## Accessibility & Inclusion
 
-Maintain keyboard navigation, visible focus, captions, readable text alternatives,
-reduced-motion behavior, and layouts usable on desktop and mobile web. Native
-controls should retain their expected keyboard behavior.
+Maintain keyboard navigation, skip links, visible focus rings, WCAG 2.2.2 Pause
+and Mute controls, captions, readable text alternatives, reduced-motion support,
+and responsive desktop/tablet/mobile layouts.
 
-Automated browser and accessibility checks cover selected scenarios. Physical
-phone interaction and screen-reader output remain unverified; do not claim full
-accessibility conformance from those checks alone.
+Automated browser and axe checks cover selected scenarios. Physical device and
+screen-reader testing remain manual verification work; do not claim full WCAG
+conformance from automated checks alone.

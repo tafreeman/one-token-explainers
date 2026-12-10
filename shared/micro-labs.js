@@ -68,7 +68,7 @@
     const pending = end - enc.encode(prefix).length, delivered = prefix.endsWith('\n\n');
     return {prefix, pending, length: wire.length, delivered, corrupted: false, value: delivered ? JSON.parse(prefix.slice(6, -2)).text : null};
   }
-  const tokens = ['The', 'cat', 'sat', 'down'], queries = [[1, 0], [.6, 1], [1.5, -.5], [0, 1.2]], keys = [[.8, .2], [-.4, 1], [1.1, -.3], [.1, .9]];
+  const tokens = ['The', 'cat', 'sat', 'on'], queries = [[1, 0], [.6, 1], [1.5, -.5], [0, 1.2]], keys = [[.8, .2], [-.4, 1], [1.1, -.3], [.1, .9]];
   function attention(q = queries, k = keys) {
     return q.map((v, i) => {
       const l = k.map((key, j) => j > i ? -Infinity : v.reduce((s, x, d) => s + x * key[d], 0) / Math.sqrt(v.length));
@@ -109,11 +109,13 @@
     const hitRate = matched / total;
     return {total, matched, prefilled: total - matched, hitRate, ttftMs: Math.round(180 + (1 - hitRate) * 1740), editIndex};
   }
-  function pdSchedule(disaggregated = true, chunkK = 64) {
-    const baseItlMs = 18, prefillChunkMs = Math.round(chunkK * 5), prefillStartMs = 36;
+  function pdSchedule(disaggregated = true, chunkK = 16) {
+    // ~20 ms per 1K tokens matches kvTiers() (2 * 49B / 5 PF/s ≈ 19.6 ms/1K tokens on 1 GB200 GPU): 16K ≈ 320 ms, 64K ≈ 1.28 s.
+    const baseItlMs = 18, prefillChunkMs = Math.round(chunkK * 20), prefillStartMs = 36;
     const stallMs = disaggregated ? 0 : prefillChunkMs;
-    const decodeTimesMs = Array.from({length: 26}, (_, i) => i * baseItlMs + (i >= 2 ? stallMs : 0)).filter(t => t <= 450);
-    return {disaggregated, chunkK, baseItlMs, prefillChunkMs, prefillStartMs, decodeTimesMs, peakItlMs: baseItlMs + stallMs, stallMs};
+    const horizonMs = Math.max(450, prefillStartMs + prefillChunkMs + 100);
+    const decodeTimesMs = Array.from({length: Math.ceil(horizonMs / baseItlMs) + 1}, (_, i) => i * baseItlMs + (i >= 2 ? stallMs : 0)).filter(t => t <= horizonMs);
+    return {disaggregated, chunkK, baseItlMs, prefillChunkMs, prefillStartMs, horizonMs, decodeTimesMs, peakItlMs: baseItlMs + stallMs, stallMs};
   }
   function roofline(prompt, batch, ep = 1) {
     const d = 7168, m = 3072, k = 6, bw = 8e12, nvUni = 900e9;
@@ -134,8 +136,8 @@
     return {ridge, ep: epGroup, peakPflops: peak / 1e15, nvlinkCeiling, prefill: pt(prompt * batch), decode: pt(batch)};
   }
   // GB200 figures for the residency and sharding read-outs (NVIDIA GB200 NVL72 spec and multi-node tuning guide).
-  // Grace's LPDDR5X (512 GB/s) is shared by the superchip's two GPUs over one 900 GB/s NVLink-C2C, so a GPU
-  // fetching while its sibling does gets 256 GB/s. Recompute uses the roofline's assumed 5 PF/s and V4-Pro's
+  // Grace's LPDDR5X (512 GB/s) is shared by the superchip's two GPUs over NVLink-C2C (900 GB/s), so a GPU
+  // fetching while its sibling does gets 256 GB/s on an even split. Recompute uses the roofline's assumed 5 PF/s and V4-Pro's
   // 49B active parameters, linear FLOPs only (attention excluded), so it is a lower bound on recompute time.
   const GB200 = {hbm: 8e12, host: 256e9, nvlink: 900e9, pflops: 5e15, active: 49e9, layers: 61};
   function kvTiers(len) {
@@ -450,7 +452,7 @@
       const topIdx = weights.indexOf(Math.max(...weights));
       info.textContent = 'Query “' + p.tokens[p.focus].replace(/^ /, '␣') + '” at L' + (T.layers[st.l] + 1) +
         ' (' + (st.mode === 'peak' ? 'H' + rec.peakHead : 'mean') + ') · strongest visible key: “' +
-        vis[topIdx].replace(/^ /, '␣') + '” (' + (weights[topIdx] * 100).toFixed(1) + '%) · BOS sink ' + (rec.bos * 100).toFixed(1) + '%';
+        vis[topIdx].replace(/^ /, '␣') + '” (' + (weights[topIdx] * 100).toFixed(1) + '%) · BOS sink ' + (rec.bos * 100).toFixed(1) + '% (no BOS token in this trace; the first token can still act as the sink)';
     }
   }
 
@@ -529,7 +531,7 @@
     });
     table.append(body); box.append(table, info);
     const src = el('a', 'NVIDIA GB200 NVL72 specifications'); src.href = 'https://www.nvidia.com/en-us/data-center/gb200-nvl72/';
-    const tiers = el('p', 'Where the cache lives: HBM3e is 8 TB/s per GPU. Grace’s LPDDR5X (512 GB/s) serves the superchip’s two GPUs over one 900 GB/s NVLink-C2C link, so 256 GB/s each. Recompute re-prefills at the roofline’s assumed 5 PF/s with 49B active parameters, attention excluded, so it is a lower bound. ', 'ml-note'); tiers.append(src); box.append(tiers);
+    const tiers = el('p', 'Where the cache lives: HBM3e is 8 TB/s per GPU. Grace’s LPDDR5X (512 GB/s) serves the superchip’s two GPUs over NVLink-C2C (900 GB/s), so an even split is 256 GB/s each. Recompute re-prefills at the roofline’s assumed 5 PF/s with 49B active parameters, attention excluded, so it is a lower bound. ', 'ml-note'); tiers.append(src); box.append(tiers);
     note(box, 'Illustrative average layer, MiB/sequence (log₂ bar scale). MHA/GQA: 128/8 KV heads, width 128, BF16. MLA toy baseline: 768 B/token, excluding metadata. The hybrid curve keeps 128 local tokens and fits the reported 1M ratio; it is not a V4 memory simulator.');
     function update() {
       const len = 2 ** ctl.value, v = kvFootprints(len);
@@ -678,7 +680,7 @@
 
   function cacheLab(box, options) {
     let edited = null;
-    const bustBtn = btn('Break: Edit the first token', 'ml-break', false), strip = el('div', undefined, 'ml-prefix');
+    const bustBtn = btn('Break: Edit the first block', 'ml-break', false), strip = el('div', undefined, 'ml-prefix');
     const fig = graphic(box, '0 0 292 64', 'Prefix KV cache hit ratio and illustrative time to first token');
     svg('text', {x: 2, y: 14}, fig, 'Prefix KV'); svg('rect', {x: 78, y: 4, width: 158, height: 12, rx: 2, class: 'ml-idle'}, fig);
     const hitBar = svg('rect', {x: 78, y: 4, width: 150, height: 12, rx: 2, class: 'ml-active', 'data-live': ''}, fig);
@@ -696,7 +698,7 @@
     function paint() {
       const s = prefixCache(edited), wHit = Math.round(158 * s.hitRate);
       bustBtn.setAttribute('aria-pressed', String(edited != null));
-      bustBtn.textContent = edited == null ? 'Break: Edit the first token' : 'Restore warm prefix (95% hit)';
+      bustBtn.textContent = edited == null ? 'Break: Edit the first block' : 'Restore warm prefix (95% hit)';
       const tiles = PREFIX_TOKENS.map((tok, i) => {
         const b = btn(i === edited ? tok + '*' : tok, undefined, i === edited);
         b.dataset.state = i === edited ? 'edited' : (i < s.matched ? 'warm' : 'cold');
@@ -722,26 +724,26 @@
     const fig = graphic(box, '0 0 296 106', 'Prefill and decode inter-token latency timeline'), info = readout();
     const tx = ms => 68 + ms * 220 / 450;
     let first = true;
-    box.append(poe('pd', 'A ' + pdSchedule(true, 64).prefillChunkMs + ' ms prefill chunk lands on the GPU decoding your reply. What happens to the gap between your output tokens?',
+    box.append(poe('pd', 'A ' + pdSchedule(true, 16).prefillChunkMs + ' ms prefill chunk (16K tokens) lands on the GPU decoding your reply. What happens to the gap between your output tokens?',
       ['It stays steady', 'One gap stretches by the whole chunk', 'Every gap doubles'], 1,
-      () => { const s = pdSchedule(false, 64); return 'Decode waits behind prefill, so one gap grows from ' + s.baseItlMs + ' ms to ' + s.peakItlMs + ' ms; separate prefill and decode pools avoid the stall.'; },
+      () => { const s = pdSchedule(false, 16); return 'Decode waits behind prefill, so one gap grows from ' + s.baseItlMs + ' ms to ' + s.peakItlMs + ' ms; separate prefill and decode pools avoid the stall.'; },
       () => { disagg = false; paint(); }), toggle, fig, info);
-    note(box, 'Idealized schedule: 18 ms decode, a 320 ms prefill chunk, no queue or KV-transfer overhead. Dedicated pools avoid this modeled prefill stall; real ITL also depends on transfer and scheduling.');
+    note(box, 'Idealized GB200 schedule: 18 ms decode, a 16K-token (~320 ms) prefill chunk (64K takes ~1.28 s at 5 PF/s), no queue or KV-transfer overhead. Dedicated pools avoid this modeled prefill stall; real ITL also depends on transfer and scheduling.');
     function paint() {
-      const s = pdSchedule(disagg, 64);
+      const s = pdSchedule(disagg, 16);
       toggle.setAttribute('aria-pressed', String(!disagg));
-      toggle.textContent = disagg ? 'Break: PD-Disaggregation Off' : 'PD-Disagg OFF (64K stall active) · Restore';
+      toggle.textContent = disagg ? 'Break: PD-Disaggregation Off' : 'PD-Disagg OFF (16K stall active) · Restore';
       fig.replaceChildren();
       const changed = [];
       svg('line', {x1: 68, y1: 88, x2: 288, y2: 88, class: 'ml-outline'}, fig);
       svg('text', {x: 68, y: 101}, fig, '0 ms'); svg('text', {x: 162, y: 101}, fig, 'time →'); svg('text', {x: 252, y: 101}, fig, '450 ms');
       if (disagg) {
         svg('text', {x: 2, y: 26}, fig, 'Prefill'); svg('rect', {x: tx(s.prefillStartMs), y: 12, width: tx(s.prefillChunkMs) - tx(0), height: 18, rx: 2, class: 'ml-masked', opacity: '.35'}, fig);
-        svg('text', {x: tx(s.prefillStartMs + s.prefillChunkMs / 2), y: 24, 'text-anchor': 'middle'}, fig, '64K chunk (320 ms)');
+        svg('text', {x: tx(s.prefillStartMs + s.prefillChunkMs / 2), y: 24, 'text-anchor': 'middle'}, fig, '16K chunk (320 ms)');
         svg('text', {x: 2, y: 64}, fig, 'Decode');
       } else {
         svg('text', {x: 2, y: 45}, fig, 'Shared GPU');
-        svg('text', {x: 174, y: 20, 'text-anchor': 'middle'}, fig, '64K prefill chunk (320 ms)');
+        svg('text', {x: 174, y: 20, 'text-anchor': 'middle'}, fig, '16K prefill chunk (320 ms)');
         changed.push(svg('rect', {x: tx(s.prefillStartMs), y: 27, width: tx(s.prefillChunkMs) - tx(0), height: 26, rx: 2, class: 'ml-drop'}, fig));
         svg('path', {d: 'M' + tx(s.decodeTimesMs[1]) + ' 58 V63 H' + tx(s.decodeTimesMs[2]) + ' V58', class: 'ml-nvlink'}, fig);
         changed.push(svg('text', {x: 177, y: 78, 'text-anchor': 'middle'}, fig, 'ITL spike: ' + s.peakItlMs + ' ms'));
@@ -749,8 +751,8 @@
       for (const t of s.decodeTimesMs) changed.push(svg('rect', {x: tx(t), y: disagg ? 50 : 31, width: 4, height: 18, rx: 1.5, class: 'ml-active'}, fig));
       if (!first) flashAll(changed); // the redrawn timeline pulses on every toggle
       first = false;
-      info.textContent = disagg ? 'Isolated pools · decode ITL steady at ' + s.baseItlMs + ' ms while 64K prefill runs in parallel (illustrative)' :
-        'Colocated GPU · 64K prefill chunk stalls concurrent decode ITL from ' + s.baseItlMs + ' ms → ' + s.peakItlMs + ' ms (illustrative)';
+      info.textContent = disagg ? 'Isolated pools · decode ITL steady at ' + s.baseItlMs + ' ms while 16K prefill runs in parallel (illustrative)' :
+        'Colocated GPU · 16K prefill chunk stalls concurrent decode ITL from ' + s.baseItlMs + ' ms → ' + s.peakItlMs + ' ms (illustrative)';
       options.onPDDisagg?.(disagg);
     }
     toggle.onclick = () => { disagg = !disagg; paint(); }; paint();
@@ -778,9 +780,9 @@
     box.append(info);
     note(box, 'Sharding read-out: per decode step across 61 layers, TP adds two BF16 ring all-reduces per layer (attention output and shared expert, assumed) and EP the top-6 BF16 dispatch + combine, at 900 GB/s per direction. TP groups sit inside the EP group, so a layout uses max(TP, EP) GPUs, at most 64 of one NVL72’s 72. Bandwidth only: every collective also pays microseconds of launch latency, which dominates at small batch.');
     note(box, 'GB200: dense NVFP4 10 PFLOP/s, HBM3e 8 TB/s, NVLink 5 900 GB/s unidirectional (1.8 TB/s bidirectional) per GPU. EP All-to-All ceiling is an illustrative top-6 BF16 dispatch/combine model.');
-    note(box, '1 GPU models a 7,168² GEMM. EP models top-6 SwiGLU experts (width 3,072), balanced work per GPU and 384/EP resident experts; each active expert’s FP4 weights are read once. BF16 inputs/outputs cross HBM; NVLink bytes count one direction across dispatch and combine. Ideal bounds omit metadata, intermediate traffic, imbalance and overlap.');
+    note(box, '1 GPU models a 7,168² GEMM. EP models top-6 SwiGLU experts (width 3,072), balanced work per GPU and 384/EP resident experts; each active expert’s FP4 weights are read once. BF16 inputs/outputs cross HBM; NVLink bytes count one direction across dispatch and combine. Ideal bounds omit attention/KV-cache reads, metadata, intermediate traffic, imbalance and overlap.');
     const source = el('a', 'DeepSeek-V4 report'); source.href = 'https://arxiv.org/html/2606.19348v1#S1';
-    const assumption = el('p', 'EP assumes a 5 PF/s FP4×FP8 compute ceiling from the report’s FP8-throughput equivalence; this is not measured performance. ', 'ml-note'); assumption.append(source); box.append(assumption);
+    const assumption = el('p', 'The roof drops from 10 to 5 PF/s once the EP group passes 1 GPU: a modeling switch (dense NVFP4 peak vs FP4×FP8 compute), not an effect of expert parallelism. EP assumes a 5 PF/s FP4×FP8 compute ceiling from the report’s FP8-throughput equivalence; this is not measured performance. ', 'ml-note'); assumption.append(source); box.append(assumption);
     function update() {
       const r = roofline(2 ** length.value, 2 ** batch.value, 2 ** epExp.value);
       setA(curve, {d: 'M40 ' + y(.008) + ' L' + x(r.ridge) + ' ' + y(r.peakPflops) + ' H278'});
@@ -793,7 +795,7 @@
         setA(nvLine, {y1: ny, y2: ny, opacity: '1'}); setA(nvLbl, {y: Math.max(22, ny - 4), opacity: '1'});
         nvLbl.textContent = 'NVLink EP ' + r.nvlinkCeiling.toFixed(1) + ' PF/s';
       } else { setA(nvLine, {opacity: '0'}); setA(nvLbl, {opacity: '0'}); }
-      info.textContent = (r.ep === 1 ? 'Dense GEMM' : 'EP SwiGLU · assumed 5 PF/s compute') + ' · per GPU\n● Prefill ' + r.prefill.intensity.toFixed(1) + ' FLOP/B · ' + r.prefill.pflops.toFixed(2) + ' PF/s · ' + r.prefill.bound +
+      info.textContent = (r.ep === 1 ? 'Dense GEMM · ' + r.peakPflops + ' PF/s dense NVFP4 peak' : 'EP SwiGLU · assumed ' + r.peakPflops + ' PF/s compute') + ' · per GPU\n● Prefill ' + r.prefill.intensity.toFixed(1) + ' FLOP/B · ' + r.prefill.pflops.toFixed(2) + ' PF/s · ' + r.prefill.bound +
         '\n■ Decode ' + r.decode.intensity.toFixed(1) + ' FLOP/B · ' + r.decode.pflops.toFixed(2) + ' PF/s · ' + r.decode.bound;
       const c = shardComm(2 ** batch.value, tp, r.ep);
       tpRow.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.tp) === tp)));
@@ -849,7 +851,7 @@
     bpe: ['Trace a BPE merge', b => bpeLab(b, false), 'Click “ Paris” or type your own words, then open Show merge order.', 'The model reads these pieces, not letters, so unusual words split into more of them.'],
     stream: ['Step through the UTF-8 stream', b => bpeLab(b, true), 'Drag Bytes received through the emoji, then switch the UTF-8 buffer off.', 'A network chunk can end in the middle of a character, so the stream must wait for the rest.'],
     attention: ['Inspect causal attention', attentionLab, 'Click each word to see which earlier words it reads.', 'Attention is how a token pulls in context, and the mask stops it peeking at future words.'],
-    rope: ['Rotate a query and key', ropeLab, 'Move both sliders by the same amount: q · k stays put.', 'Position is a rotation, so only the gap between two tokens matters.'],
+    rope: ['Rotate a query and key', ropeLab, 'Move both sliders by the same amount: q · k stays put.', 'Position is a rotation, so only the gap between two tokens matters. This toy shows one frequency of many.'],
     kv: ['Compare KV cache sizes', kvLab, 'Slide the context length up and watch each cache grow.', 'The KV cache is what limits how much context fits in GPU memory.'],
     moe: ['Adjust the expert router', moeLab, 'Drag Load correction to 0 and watch the busiest experts take over.', 'Balanced routing keeps every expert useful; without it a few overflow and drop work.'],
     cache: ['Test prefix cache busting', cacheLab, 'Click a token tile to edit it: everything after it must be recomputed.', 'A prefix cache only helps while the start of the prompt stays identical.'],
