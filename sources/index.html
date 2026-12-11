@@ -76,7 +76,7 @@ p { margin: 0; }
 <main>
   <section>
     <h1 id="srcTitle" tabindex="-1">Sources, limits &amp; glossary</h1>
-    <p class="lede">Every figure in this explainer distinguishes between documented public API contracts, published representative model internals, measured open-model traces, and illustrative teaching simulations.</p>
+    <p class="lede">Each figure in the explainer comes from Anthropic’s published API docs, DeepSeek-V4-Pro’s published paper and config, measured traces from a small open model, or an illustrative teaching example. The three cards below say which is which, and the list after them gives every source.</p>
   </section>
 
   <section aria-labelledby="h-prov">
@@ -159,7 +159,7 @@ p { margin: 0; }
     if (s.note) {
       const note = document.createElement('span');
       note.className = 'src-note';
-      note.textContent = ' — ' + s.note;
+      note.textContent = ' · ' + s.note;
       body.appendChild(note);
     }
     li.append(cat, body);
