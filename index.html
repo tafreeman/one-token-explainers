@@ -528,7 +528,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
         <li><a href="./labs/index.html"><strong>All 23 labs &amp; concept checks</strong><span>BPE, deduplication, loss, Muon vs AdamW, GRPO, attention, RoPE, KV cache, MoE, logit lens, causal steering, roofline, streaming, and more.</span></a></li>
         <li><a href="./labs/index.html#bpe"><strong>Tokenization (BPE)</strong><span>Cut your own text into DeepSeek-V4-Pro tokens.</span></a></li>
         <li><a href="./labs/index.html#kv"><strong>Attention, RoPE &amp; KV cache</strong><span>What the token reads, and what stays in memory.</span></a></li>
-        <li><a href="./labs/index.html#moe"><strong>384-expert router</strong><span>Six of 384 experts for each token, plus real Granite 3.1 traces.</span></a></li>
+        <li><a href="./labs/index.html#moe"><strong>384-expert router</strong><span>Six of 384 experts for each token, plus measured routing from a smaller open model, Granite 3.1.</span></a></li>
         <li><a href="./labs/index.html#steering"><strong>Logit lens &amp; causal steering</strong><span>Watch probabilities evolve across layers and clamp features.</span></a></li>
         <li><a href="./labs/index.html#pd"><strong>Prefill, decode &amp; GB200 roofline</strong><span>See why serving splits prefill and decode pools.</span></a></li>
         <li><a href="./labs/index.html#stream"><strong>UTF-8 buffer &amp; SSE streaming</strong><span>How multi-byte characters reach your screen cleanly.</span></a></li>
@@ -538,7 +538,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     <div class="ap-group">
       <h2>The 3D model</h2>
       <ul class="ap-list">
-        <li><a href="./shared/obs-core.html"><strong>3D Observatory</strong><span>Every one of the 31 architectural assemblies as an orbitable cutaway.</span></a></li>
+        <li><a href="./shared/obs-core.html"><strong>3D Observatory</strong><span>All 31 assemblies as cutaways you can orbit and open.</span></a></li>
         <li><a href="./shared/obs-core.html?mode=flythrough"><strong>Cinema flythrough</strong><span>An automated camera flight through all 31 assemblies.</span></a></li>
       </ul>
     </div>
@@ -551,7 +551,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     <div class="ap-group">
       <h2>Sources &amp; glossary</h2>
       <ul class="ap-list">
-        <li><a href="./sources/index.html"><strong>Sources, limits &amp; glossary</strong><span>18 primary citations, documented vs. illustrative provenance, and 26 searchable terms.</span></a></li>
+        <li><a href="./sources/index.html"><strong>Sources, limits &amp; glossary</strong><span>19 cited sources, which figures are published and which are illustrative, and a glossary of 26 terms you can search.</span></a></li>
       </ul>
     </div>
   </section>
@@ -1403,7 +1403,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
         const r1 = el('div', 'phase-eq-row');
         r1.append(
           el('code', null, `training “${path.token.spaced}”  →  Δθ  →  θ* (stored in model weights)`),
-          el('span', null, 'The training token ends here—it is not stored as text. Only the weight updates it caused survive inside the frozen checkpoint θ*.')
+          el('span', null, 'The training token ends here and is not stored as text. Only the weight updates it caused survive, inside the frozen checkpoint θ*.')
         );
         const r2 = el('div', 'phase-eq-row inf');
         r2.append(
@@ -1474,7 +1474,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       a.append(document.createTextNode('Continue to ' + nextMeta.name), el('span', 'm', fmt(nextMeta.total)));
       end.append(a);
     } else {
-      end.append(el('p', null, 'Explore every interactive mechanism lab, orbit the 31-part 3D Observatory, or browse the primary citations and glossary.'));
+      end.append(el('p', null, 'Try the hands-on labs, orbit the 31-part 3D Observatory, or check the sources and glossary.'));
       const a = el('a', 'btn'); a.href = '#appendix';
       a.append(document.createTextNode('Explore the Appendix →'));
       end.append(a);
