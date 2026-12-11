@@ -13,11 +13,11 @@
     "verify:warp": "node tools/verify-browser.cjs --warp"
   },
   "dependencies": {
-    "@google/genai": "^3.6.1",
+    "@google/genai": "^3.7.0",
     "express": "^4.21.2"
   },
   "devDependencies": {
     "axe-core": "4.14.1",
-    "playwright": "1.64.1"
+    "playwright": "1.65.2"
   }
 }
