@@ -96,7 +96,7 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
 <main>
   <section class="intro">
     <h1 id="labsTitle" tabindex="-1">Hands-on labs</h1>
-    <p>Every interactive experiment, mechanism probe, and concept check from across the explainer, organized in lifecycle order. Open any lab to test how the mechanism behaves—or break it to see why it exists.</p>
+    <p>Every lab and concept check from the explainer, in the order a model is built and then served. Open one to see how a mechanism behaves, or break it to see why it is there.</p>
     <nav class="phase-nav" aria-label="Jump to lifecycle phase">
       <a href="#phase-data">Data &amp; Tokens</a>
       <a href="#phase-pretrain">Pretraining</a>
@@ -157,7 +157,7 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
         'The tokenizer executes the tool before sending tokens to the model.'
       ],
       right: 1,
-      explain: 'The model only emits structured tool-call tokens and stops. Your app runs the tool, treats the result as untrusted input, and sends the conversation back—where a warm prefix cache can skip recomputing earlier turns.'
+      explain: 'The model only emits structured tool-call tokens and stops. Your app runs the tool, treats the result as untrusted input, and sends the conversation back, where a warm prefix cache can skip recomputing earlier turns.'
     },
     'check-stream': {
       q: 'Why does a streaming client need a UTF-8 byte buffer when receiving token deltas over SSE?',
@@ -186,7 +186,7 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
       b.addEventListener('click', () => {
         btns.forEach((x, j) => x.setAttribute('aria-pressed', String(j === idx)));
         ans.hidden = false;
-        ans.textContent = (idx === c.right ? 'Correct — ' : 'Not quite — ') + c.explain;
+        ans.textContent = (idx === c.right ? 'Correct. ' : 'Not quite. ') + c.explain;
       });
       opts.appendChild(b);
       return b;
