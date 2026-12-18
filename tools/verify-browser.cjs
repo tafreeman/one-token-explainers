@@ -278,6 +278,22 @@ async function verifyEverydayTour(browser, base) {
   }
 }
 
+// Each check runs when --only names one of its sections, or when --only is absent.
+const BROWSER_CHECKS = [
+  [['layout', 'simple'], verifyLayoutAndAxe],
+  [['paths', 'simple'], verifyPathsAndInteractions],
+  [['paths', 'simple'], verifyStageBarAndPlayControl],
+  [['paths', 'simple', 'legacy'], verifySkipLinkKeepsPath],
+  [['paths', 'simple', 'legacy'], verifyLegacyLandings],
+  [['paths', 'simple', 'legacy'], verifyDeepWithoutBundledThree],
+  [['offline', 'simple'], verifyOfflineFileMode],
+  [['observatory', 'simple'], verifyObservatoryFlythroughAndContext],
+  [['observatory', 'simple'], verifyObservatoryControls],
+  [['paths', 'simple'], verifyTechnicalSwitch],
+  [['paths', 'simple'], verifyAudioStudioWithoutKey],
+  [['everyday', 'simple'], verifyEverydayTour],
+];
+
 async function main() {
   const app = createApp();
   const server = await new Promise((resolve) => {
@@ -298,18 +314,9 @@ async function main() {
     if (warp) {
       await verifySimpleWarp(browser, base, WARP_P95_BUDGET_MS, WARP_TRIALS);
     } else {
-      if (runs('layout') || runs('simple')) await verifyLayoutAndAxe(browser, base, shotDir);
-      if (runs('paths') || runs('simple')) await verifyPathsAndInteractions(browser, base);
-      if (runs('paths') || runs('simple')) await verifyStageBarAndPlayControl(browser, base);
-      if (runs('paths') || runs('simple') || runs('legacy')) await verifySkipLinkKeepsPath(browser, base);
-      if (runs('paths') || runs('simple') || runs('legacy')) await verifyLegacyLandings(browser, base);
-      if (runs('paths') || runs('simple') || runs('legacy')) await verifyDeepWithoutBundledThree(browser, base);
-      if (runs('offline') || runs('simple')) await verifyOfflineFileMode(browser);
-      if (runs('observatory') || runs('simple')) await verifyObservatoryFlythroughAndContext(browser, base);
-      if (runs('observatory') || runs('simple')) await verifyObservatoryControls(browser, base);
-      if (runs('paths') || runs('simple')) await verifyTechnicalSwitch(browser, base);
-      if (runs('paths') || runs('simple')) await verifyAudioStudioWithoutKey(browser, base);
-      if (runs('everyday') || runs('simple')) await verifyEverydayTour(browser, base);
+      for (const [sections, check] of BROWSER_CHECKS) {
+        if (sections.some(runs)) await check(browser, base, shotDir);
+      }
     }
     console.log(warp ? 'verify:warp PASSED' : 'verify:browser PASSED');
   } finally {
