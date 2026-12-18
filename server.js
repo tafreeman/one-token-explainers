@@ -70,6 +70,199 @@ function ttsAccessGuard(allowRemote) {
   };
 }
 
+const ensureEnvLoaded = async () => {
+  const envMod = await import('./lib/env.mjs');
+  envMod.loadLocalEnv(ROOT);
+};
+
+const PROVIDER_REFUSED = 'provider must be "gemini" or "elevenlabs"';
+
+function isKnownProvider(provider) {
+  return provider === 'gemini' || provider === 'elevenlabs';
+}
+
+// A provider error carries its HTTP status; a missing key is a 503 so the Studio can say so.
+function errorStatus(err) {
+  return err?.status || (String(err?.message || '').includes('API_KEY') ? 503 : 500);
+}
+
+// Redirect bare directory URLs so relative assets (../shared/*, assets/*) resolve cleanly.
+function redirectBareDir(mountPath) {
+  return (req, res, next) => {
+    if (req.path !== mountPath) return next();
+    const queryIdx = req.originalUrl.indexOf('?');
+    const query = queryIdx >= 0 ? req.originalUrl.slice(queryIdx) : '';
+    return res.redirect(301, `${mountPath}/${query}`);
+  };
+}
+
+function mountPublicDirs(app) {
+  for (const dir of PUBLIC_DIRS) {
+    const mountPath = `/${dir}`;
+    app.use(redirectBareDir(mountPath));
+    app.use(
+      mountPath,
+      express.static(path.join(ROOT, dir), {
+        dotfiles: 'deny',
+        index: 'index.html',
+        redirect: true,
+      })
+    );
+  }
+}
+
+async function ttsStatus(_req, res) {
+  try {
+    await ensureEnvLoaded();
+    const tts = await import('./lib/gemini-tts.mjs');
+    const providers = tts.getProviderStatus();
+    res.json({
+      configured: providers.gemini || providers.elevenlabs,
+      providers,
+      profiles: Object.values(tts.VOICE_PROFILES).map(({ id, label, voiceName, elevenVoiceId, bitrate, style }) => ({
+        id,
+        label,
+        voiceName,
+        elevenVoiceId,
+        bitrate,
+        style,
+      })),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+async function ttsPlan(_req, res) {
+  try {
+    await ensureEnvLoaded();
+    const sync = await import('./lib/narration-sync.mjs');
+    const tts = await import('./lib/gemini-tts.mjs');
+    const providers = tts.getProviderStatus();
+    const data = sync.getPlanWithStatus(ROOT);
+    res.json({
+      configured: providers.gemini || providers.elevenlabs,
+      providers,
+      ...data,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+}
+
+function synthesizeRequestError({ text, provider }) {
+  if (typeof text !== 'string' || !text.trim()) return 'text is required';
+  if (text.length > 4000) return 'text must be <= 4000 characters';
+  if (!isKnownProvider(provider)) return PROVIDER_REFUSED;
+  return null;
+}
+
+async function ttsSynthesize(req, res) {
+  try {
+    await ensureEnvLoaded();
+    const {
+      text,
+      profile = 'beamline',
+      provider = 'gemini',
+      styleOverride,
+      voiceNameOverride,
+      elevenVoiceIdOverride,
+      naturalOptions,
+      format = 'mp3',
+    } = req.body || {};
+    const refused = synthesizeRequestError({ text, provider });
+    if (refused) return res.status(400).json({ error: refused });
+    const tts = await import('./lib/gemini-tts.mjs');
+    const sync = await import('./lib/narration-sync.mjs');
+    const shaped = naturalOptions ? sync.applyNaturalDelivery(text.trim(), naturalOptions) : text.trim();
+    if (format === 'wav' && provider === 'gemini') {
+      const wav = await tts.synthesizeWav({ text: shaped, profile, styleOverride, voiceNameOverride });
+      res.setHeader('Content-Type', 'audio/wav');
+      return res.send(wav);
+    }
+    const { mp3Buffer, duration } = await tts.synthesizeNormalizedMp3({
+      text: shaped,
+      profile,
+      provider,
+      styleOverride,
+      voiceNameOverride,
+      elevenVoiceIdOverride,
+    });
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('X-Audio-Duration', String(duration));
+    return res.send(mp3Buffer);
+  } catch (err) {
+    res.status(errorStatus(err)).json({ error: err?.message || 'TTS synthesis failed' });
+  }
+}
+
+// An edited line replaces the script's text; otherwise the clip's own cues are spoken.
+function spokenText(sync, clipSpec, spokenOverride, naturalOptions) {
+  const edited = typeof spokenOverride === 'string' && spokenOverride.trim();
+  return sync.applyNaturalDelivery(edited ? spokenOverride.trim() : clipSpec, naturalOptions || {});
+}
+
+async function ttsCommit(req, res) {
+  try {
+    await ensureEnvLoaded();
+    const {
+      track,
+      id,
+      provider = 'gemini',
+      spokenOverride,
+      styleOverride,
+      voiceNameOverride,
+      elevenVoiceIdOverride,
+      naturalOptions,
+    } = req.body || {};
+    if (!track || !id) {
+      return res.status(400).json({ error: 'track and id are required' });
+    }
+    if (!isKnownProvider(provider)) {
+      return res.status(400).json({ error: PROVIDER_REFUSED });
+    }
+    const sync = await import('./lib/narration-sync.mjs');
+    const tts = await import('./lib/gemini-tts.mjs');
+    const plan = sync.getPlanWithStatus(ROOT);
+    const clipSpec = plan.clips.find((c) => c.track === track && c.id === id);
+    if (!clipSpec) {
+      return res.status(404).json({ error: `Clip ${track}/${id} not found in plan` });
+    }
+    const outPath = path.join(ROOT, clipSpec.outFile);
+
+    // getPlanWithStatus sets each clip's profile from its track.
+    const gen = await tts.generateMp3ToFile({
+      text: spokenText(sync, clipSpec, spokenOverride, naturalOptions),
+      outPath,
+      profile: clipSpec.profile,
+      provider,
+      styleOverride,
+      voiceNameOverride,
+      elevenVoiceIdOverride,
+    });
+    const synced = sync.syncClipToManifests({
+      rootDir: ROOT,
+      clipSpec: sync.withEditedSpeech(clipSpec, spokenOverride),
+      duration: gen.duration,
+      mp3Path: outPath,
+      voice: gen.voice,
+    });
+    res.json({
+      ok: true,
+      track,
+      id,
+      provider,
+      outFile: clipSpec.outFile,
+      duration: gen.duration,
+      bytes: gen.bytes,
+      updatedFiles: synced.updatedFiles,
+      pendingRemaining: synced.lockUpdate ? synced.lockUpdate.pendingRemaining : null,
+    });
+  } catch (err) {
+    res.status(errorStatus(err)).json({ error: err?.message || 'Clip commit failed' });
+  }
+}
+
 function createApp({ allowRemoteTts = process.env.TTS_ALLOW_REMOTE === '1' } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -83,186 +276,14 @@ function createApp({ allowRemoteTts = process.env.TTS_ALLOW_REMOTE === '1' } = {
     res.sendFile(path.join(ROOT, 'index.html'));
   });
 
-  for (const dir of PUBLIC_DIRS) {
-    const mountPath = `/${dir}`;
-    // Redirect bare directory URLs so relative assets (../shared/*, assets/*) resolve cleanly.
-    app.use((req, res, next) => {
-      if (req.path === mountPath) {
-        const queryIdx = req.originalUrl.indexOf('?');
-        const query = queryIdx >= 0 ? req.originalUrl.slice(queryIdx) : '';
-        return res.redirect(301, `${mountPath}/${query}`);
-      }
-      next();
-    });
-
-    app.use(
-      mountPath,
-      express.static(path.join(ROOT, dir), {
-        dotfiles: 'deny',
-        index: 'index.html',
-        redirect: true,
-      })
-    );
-  }
+  mountPublicDirs(app);
 
   app.use('/api/tts', ttsAccessGuard(allowRemoteTts));
   app.use(express.json({ limit: '1mb' }));
-
-  const ensureEnvLoaded = async () => {
-    const envMod = await import('./lib/env.mjs');
-    envMod.loadLocalEnv(ROOT);
-  };
-
-  app.get('/api/tts/status', async (_req, res) => {
-    try {
-      await ensureEnvLoaded();
-      const tts = await import('./lib/gemini-tts.mjs');
-      const providers = tts.getProviderStatus();
-      res.json({
-        configured: providers.gemini || providers.elevenlabs,
-        providers,
-        profiles: Object.values(tts.VOICE_PROFILES).map(({ id, label, voiceName, elevenVoiceId, bitrate, style }) => ({
-          id,
-          label,
-          voiceName,
-          elevenVoiceId,
-          bitrate,
-          style,
-        })),
-      });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  app.get('/api/tts/plan', async (_req, res) => {
-    try {
-      await ensureEnvLoaded();
-      const sync = await import('./lib/narration-sync.mjs');
-      const tts = await import('./lib/gemini-tts.mjs');
-      const providers = tts.getProviderStatus();
-      const data = sync.getPlanWithStatus(ROOT);
-      res.json({
-        configured: providers.gemini || providers.elevenlabs,
-        providers,
-        ...data,
-      });
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  });
-
-  app.post('/api/tts/synthesize', async (req, res) => {
-    try {
-      await ensureEnvLoaded();
-      const {
-        text,
-        profile = 'beamline',
-        provider = 'gemini',
-        styleOverride,
-        voiceNameOverride,
-        elevenVoiceIdOverride,
-        naturalOptions,
-        format = 'mp3',
-      } = req.body || {};
-      if (typeof text !== 'string' || !text.trim()) {
-        return res.status(400).json({ error: 'text is required' });
-      }
-      if (text.length > 4000) {
-        return res.status(400).json({ error: 'text must be <= 4000 characters' });
-      }
-      if (provider !== 'gemini' && provider !== 'elevenlabs') {
-        return res.status(400).json({ error: 'provider must be "gemini" or "elevenlabs"' });
-      }
-      const tts = await import('./lib/gemini-tts.mjs');
-      const sync = await import('./lib/narration-sync.mjs');
-      const shaped = naturalOptions ? sync.applyNaturalDelivery(text.trim(), naturalOptions) : text.trim();
-      if (format === 'wav' && provider === 'gemini') {
-        const wav = await tts.synthesizeWav({ text: shaped, profile, styleOverride, voiceNameOverride });
-        res.setHeader('Content-Type', 'audio/wav');
-        return res.send(wav);
-      }
-      const { mp3Buffer, duration } = await tts.synthesizeNormalizedMp3({
-        text: shaped,
-        profile,
-        provider,
-        styleOverride,
-        voiceNameOverride,
-        elevenVoiceIdOverride,
-      });
-      res.setHeader('Content-Type', 'audio/mpeg');
-      res.setHeader('X-Audio-Duration', String(duration));
-      return res.send(mp3Buffer);
-    } catch (err) {
-      const status = err?.status || (String(err?.message || '').includes('API_KEY') ? 503 : 500);
-      res.status(status).json({ error: err?.message || 'TTS synthesis failed' });
-    }
-  });
-
-  app.post('/api/tts/commit', async (req, res) => {
-    try {
-      await ensureEnvLoaded();
-      const {
-        track,
-        id,
-        provider = 'gemini',
-        spokenOverride,
-        styleOverride,
-        voiceNameOverride,
-        elevenVoiceIdOverride,
-        naturalOptions,
-      } = req.body || {};
-      if (!track || !id) {
-        return res.status(400).json({ error: 'track and id are required' });
-      }
-      if (provider !== 'gemini' && provider !== 'elevenlabs') {
-        return res.status(400).json({ error: 'provider must be "gemini" or "elevenlabs"' });
-      }
-      const sync = await import('./lib/narration-sync.mjs');
-      const tts = await import('./lib/gemini-tts.mjs');
-      const plan = sync.getPlanWithStatus(ROOT);
-      const clipSpec = plan.clips.find((c) => c.track === track && c.id === id);
-      if (!clipSpec) {
-        return res.status(404).json({ error: `Clip ${track}/${id} not found in plan` });
-      }
-      const spoken = spokenOverride && typeof spokenOverride === 'string' && spokenOverride.trim()
-        ? sync.applyNaturalDelivery(spokenOverride.trim(), naturalOptions || {})
-        : sync.applyNaturalDelivery(clipSpec, naturalOptions || {});
-      const profile = clipSpec.profile || (clipSpec.track === 'deep' ? 'beamline' : clipSpec.track === 'everyday' ? 'everyday' : 'journey');
-      const outPath = path.join(ROOT, clipSpec.outFile);
-
-      const gen = await tts.generateMp3ToFile({
-        text: spoken,
-        outPath,
-        profile,
-        provider,
-        styleOverride,
-        voiceNameOverride,
-        elevenVoiceIdOverride,
-      });
-      const synced = sync.syncClipToManifests({
-        rootDir: ROOT,
-        clipSpec: sync.withEditedSpeech(clipSpec, spokenOverride),
-        duration: gen.duration,
-        mp3Path: outPath,
-        voice: gen.voice,
-      });
-      res.json({
-        ok: true,
-        track,
-        id,
-        provider,
-        outFile: clipSpec.outFile,
-        duration: gen.duration,
-        bytes: gen.bytes,
-        updatedFiles: synced.updatedFiles,
-        pendingRemaining: synced.lockUpdate ? synced.lockUpdate.pendingRemaining : null,
-      });
-    } catch (err) {
-      const status = err?.status || (String(err?.message || '').includes('API_KEY') ? 503 : 500);
-      res.status(status).json({ error: err?.message || 'Clip commit failed' });
-    }
-  });
+  app.get('/api/tts/status', ttsStatus);
+  app.get('/api/tts/plan', ttsPlan);
+  app.post('/api/tts/synthesize', ttsSynthesize);
+  app.post('/api/tts/commit', ttsCommit);
 
   app.use((_req, res) => {
     res.status(404).type('text/plain').send('Not Found');
