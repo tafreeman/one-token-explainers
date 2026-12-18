@@ -272,36 +272,82 @@
     return base;
   }
 
+  // How each page takes a stage target: some set a query parameter, some return a hash.
+  const EDITION_ANCHOR = {
+    reader: (p, t) => (t ? '#step-' + t.reader : ''),
+    swiss: (p, t) => {
+      if (t) p.set('g', String(+Number(t.swiss).toFixed(3)));
+      return '';
+    },
+    beamline: (p, t) => {
+      if (t) p.set('beat', t.beam);
+      return '';
+    },
+    story: (p, t) => (t ? '#' + t.story : ''),
+    tour: (p, t) => (t ? '#stop-' + t.tour : ''),
+    obs: (p, t) => {
+      p.set('realm', t ? t.obsRealm : 'MODEL');
+      if (t && t.obsFocus) p.set('focus', t.obsFocus);
+      return '';
+    }
+  };
+
+  // A link carries its origin so the target page can show a way back. Swiss links carry it
+  // only when they point at a stage.
+  function carriesOrigin(fromPage, targetPage, target) {
+    return Boolean(fromPage) && fromPage !== targetPage && Object.hasOwn(PAGES, fromPage) && (Boolean(target) || fromPage !== 'swiss');
+  }
+
   function editionHref(fromPage, targetPage, state = {}) {
     const base = fileFrom(fromPage, targetPage);
     if (!base) return null;
     const p = new URLSearchParams();
     if (state.rm) p.set('rm', '1');
     const target = resolveStageTarget(state);
-    if (fromPage && fromPage !== targetPage && Object.hasOwn(PAGES, fromPage) && (target || fromPage !== 'swiss')) {
+    if (carriesOrigin(fromPage, targetPage, target)) {
       p.set('from', fromPage);
       if (state.pos != null && state.pos !== '') p.set('pos', String(state.pos));
       if (state.label) p.set('fromLabel', String(state.label));
     }
     if (state.depth && (targetPage === 'reader' || targetPage === 'story')) p.set('depth', state.depth);
-    let hash = '';
-    if (targetPage === 'reader') {
-      if (target) hash = '#step-' + target.reader;
-    } else if (targetPage === 'swiss') {
-      if (target) p.set('g', String(+Number(target.swiss).toFixed(3)));
-    } else if (targetPage === 'beamline') {
-      if (target) p.set('beat', target.beam);
-    } else if (targetPage === 'story') {
-      if (target) hash = '#' + target.story;
-    } else if (targetPage === 'tour') {
-      if (target) hash = '#stop-' + target.tour;
-    } else if (targetPage === 'obs') {
-      p.set('realm', target ? target.obsRealm : 'MODEL');
-      if (target && target.obsFocus) p.set('focus', target.obsFocus);
-    }
+    const hash = Object.hasOwn(EDITION_ANCHOR, targetPage) ? EDITION_ANCHOR[targetPage](p, target) : '';
     const qs = p.toString();
     return base + (qs ? '?' + qs : '') + hash;
   }
+
+  const posMatches = (pos, pattern) => Boolean(pos) && pattern.test(String(pos));
+
+  // How each page reads back the position a reader left it at.
+  const RETURN_ANCHOR = {
+    reader: (p, pos) => {
+      if (posMatches(pos, /^\d+\.\d+$/)) return '#step-' + pos;
+      if (posMatches(pos, /^s-\d+$/)) return '#' + pos;
+      if (pos && Object.hasOwn(CONCEPTS, String(pos))) return '#concept=' + pos;
+      return '';
+    },
+    swiss: (p, pos) => {
+      const g = parseFloat(pos);
+      if (Number.isFinite(g) && g > 0) {
+        p.set('g', String(+g.toFixed(3)));
+        return '';
+      }
+      return posMatches(pos, /^s-\d+$/) ? '#' + pos : '';
+    },
+    beamline: (p, pos) => {
+      if (posMatches(pos, /^[a-z0-9]+$/i)) p.set('beat', String(pos));
+      return '';
+    },
+    tour: (p, pos) => {
+      const n = parseInt(pos, 10);
+      return n >= 1 && n <= 30 ? '#stop-' + n : '';
+    },
+    story: (p, pos) => (posMatches(pos, /^(ch[1-6]|step-\d+)$/) ? '#' + pos : ''),
+    obs: (p, pos) => {
+      if (posMatches(pos, /^(TR|MD|IN)-[0-9a-z]+$/i)) p.set('focus', String(pos));
+      else p.set('realm', posMatches(pos, /^(ALL|TRAINING|MODEL|INFERENCE)$/) ? String(pos) : 'MODEL');
+      return '';
+    }
+  };
 
   function returnHref(from, pos, rm, currentPage) {
     const page = PAGES[from];
@@ -309,26 +355,7 @@
     const base = fileFrom(currentPage, from);
     const p = new URLSearchParams();
     if (rm) p.set('rm', '1');
-    let hash = '';
-    if (from === 'reader') {
-      if (pos && /^\d+\.\d+$/.test(String(pos))) hash = '#step-' + pos;
-      else if (pos && /^s-\d+$/.test(String(pos))) hash = '#' + pos;
-      else if (pos && Object.hasOwn(CONCEPTS, String(pos))) hash = '#concept=' + pos;
-    } else if (from === 'swiss') {
-      const g = parseFloat(pos);
-      if (Number.isFinite(g) && g > 0) p.set('g', String(+g.toFixed(3)));
-      else if (/^s-\d+$/.test(String(pos || ''))) hash = '#' + pos;
-    } else if (from === 'beamline') {
-      if (pos && /^[a-z0-9]+$/i.test(String(pos))) p.set('beat', String(pos));
-    } else if (from === 'tour') {
-      const n = parseInt(pos, 10);
-      if (n >= 1 && n <= 30) hash = '#stop-' + n;
-    } else if (from === 'story') {
-      if (pos && /^(ch[1-6]|step-\d+)$/.test(String(pos))) hash = '#' + pos;
-    } else if (from === 'obs') {
-      if (pos && /^(TR|MD|IN)-[0-9a-z]+$/i.test(String(pos))) p.set('focus', String(pos));
-      else p.set('realm', (pos && /^(ALL|TRAINING|MODEL|INFERENCE)$/.test(String(pos))) ? String(pos) : 'MODEL');
-    }
+    const hash = Object.hasOwn(RETURN_ANCHOR, from) ? RETURN_ANCHOR[from](p, pos) : '';
     const qs = p.toString();
     return base + (qs ? '?' + qs : '') + hash;
   }
