@@ -87,82 +87,96 @@ function parseArgs(argv) {
   return args;
 }
 
-async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  const plan = getPlanWithStatus(ROOT);
-  const naturalOptions = args.crisp
+function deliveryOptions(args) {
+  return args.crisp
     ? { pauses: false, emphasis: false, breaths: false, lightCough: false }
     : { pauses: true, emphasis: true, breaths: true, lightCough: args.cough };
-  // --model/--voice pick an ElevenLabs model and voice other than the profile's, e.g. to finish a track recorded elsewhere.
-  const eleven = { elevenModelId: args.model || undefined, elevenVoiceIdOverride: args.voice || undefined };
+}
+
+// Stops the run before any request when the arguments or the provider's key are missing.
+function checkArgs(args) {
   if ((args.model || args.voice) && args.provider !== 'elevenlabs') {
     console.error('--model and --voice apply to --provider=elevenlabs only.');
     process.exit(1);
   }
-
   if (!args.audition && !args.track && !args.clip) {
     console.log('Usage: node tools/generate-narration.mjs [--audition] [--track=all|quick|story|deep|everyday] [--clip=<id>] [--provider=gemini|elevenlabs] [--model=<eleven model>] [--voice=<eleven voice id>] [--resume] [--crisp] [--cough] [--dry-run]');
     process.exit(0);
   }
-
   const status = getProviderStatus();
   if (!args.dryRun && !status[args.provider]) {
     const keyName = args.provider === 'elevenlabs' ? 'ELEVENLABS_API_KEY' : 'GEMINI_API_KEY';
     console.error(`Error: ${keyName} is not set in the environment. Add it in .env, or use --dry-run.`);
     process.exit(1);
   }
+}
 
-  if (args.audition) {
-    for (const [profile, spec] of Object.entries(AUDITION_SAMPLES)) {
-      if (args.profile && args.profile !== profile) continue;
-      if (args.provider === 'elevenlabs' && !args.voice && !VOICE_PROFILES[profile].elevenVoiceId) {
-        console.log(`skip audition ${profile}: no ElevenLabs voice for this profile (pass --voice to audition one)`);
-        continue;
-      }
-      const spoken = applyNaturalDelivery(spec.text, naturalOptions);
-      const outPath = join(ROOT, spec.out);
-      if (args.dryRun) {
-        console.log(`[dry-run] audition ${profile} (${VOICE_PROFILES[profile].voiceName}) -> ${spec.out}`);
-        continue;
-      }
-      // Auditions use the track runs' settings, so what is approved is what gets recorded.
-      const res = await withQuotaRetry(`audition ${profile}`, () =>
-        generateMp3ToFile({ text: spoken, outPath, profile, provider: args.provider, allowModelFallback: false, ...eleven }));
-      console.log(`OK audition ${profile} -> ${spec.out} (${res.duration}s, ${res.bytes} bytes) ${res.voice}`);
+async function runAuditions(args, naturalOptions, eleven) {
+  for (const [profile, spec] of Object.entries(AUDITION_SAMPLES)) {
+    if (args.profile && args.profile !== profile) continue;
+    if (args.provider === 'elevenlabs' && !args.voice && !VOICE_PROFILES[profile].elevenVoiceId) {
+      console.log(`skip audition ${profile}: no ElevenLabs voice for this profile (pass --voice to audition one)`);
+      continue;
     }
+    const spoken = applyNaturalDelivery(spec.text, naturalOptions);
+    const outPath = join(ROOT, spec.out);
+    if (args.dryRun) {
+      console.log(`[dry-run] audition ${profile} (${VOICE_PROFILES[profile].voiceName}) -> ${spec.out}`);
+      continue;
+    }
+    // Auditions use the track runs' settings, so what is approved is what gets recorded.
+    const res = await withQuotaRetry(`audition ${profile}`, () =>
+      generateMp3ToFile({ text: spoken, outPath, profile, provider: args.provider, allowModelFallback: false, ...eleven }));
+    console.log(`OK audition ${profile} -> ${spec.out} (${res.duration}s, ${res.bytes} bytes) ${res.voice}`);
   }
+}
 
-  if (args.track || args.clip) {
-    const selected = plan.clips.filter((c) => {
-      if (args.track && args.track !== 'all' && c.track !== args.track) return false;
-      if (args.clip && c.id !== args.clip) return false;
-      return true;
-    });
-    if (!selected.length) {
-      console.error('No clips matched the given --track / --clip filters.');
-      process.exit(1);
-    }
-    for (let i = 0; i < selected.length; i += 1) {
-      const clip = selected[i];
-      const spoken = applyNaturalDelivery(clip, naturalOptions);
-      const outPath = join(ROOT, clip.outFile);
-      const tag = `[${i + 1}/${selected.length}] ${clip.track}/${clip.id}`;
-      // --resume skips clips already recorded, unchanged, in this run's voice, so a stopped run picks up where it left off.
-      if (args.resume && clip.syncedToV2 && clip.voice === profileVoiceSignature(clip.profile, args.provider, { model: args.model, voice: args.voice })) {
-        console.log(`skip ${tag}: already recorded in ${clip.voice}`);
-        continue;
-      }
-      if (args.dryRun) {
-        console.log(`[dry-run] ${tag} (${clip.profile}) -> ${clip.outFile}`);
-        continue;
-      }
-      // No quota fallback here: the lite model's voice differs, and a track must not change voice mid-run.
-      const res = await withQuotaRetry(tag, () =>
-        generateMp3ToFile({ text: spoken, outPath, profile: clip.profile, provider: args.provider, allowModelFallback: false, ...eleven }));
-      const sync = syncClipToManifests({ rootDir: ROOT, clipSpec: clip, duration: res.duration, mp3Path: outPath, voice: res.voice });
-      console.log(`OK ${tag} -> ${res.duration}s (${res.bytes} bytes) ${res.voice} | synced: ${sync.updatedFiles.join(', ')}`);
-    }
+function selectClips(plan, args) {
+  const selected = plan.clips.filter((c) => {
+    if (args.track && args.track !== 'all' && c.track !== args.track) return false;
+    if (args.clip && c.id !== args.clip) return false;
+    return true;
+  });
+  if (!selected.length) {
+    console.error('No clips matched the given --track / --clip filters.');
+    process.exit(1);
   }
+  return selected;
+}
+
+async function runClips(plan, args, naturalOptions, eleven) {
+  const selected = selectClips(plan, args);
+  for (let i = 0; i < selected.length; i += 1) {
+    const clip = selected[i];
+    const spoken = applyNaturalDelivery(clip, naturalOptions);
+    const outPath = join(ROOT, clip.outFile);
+    const tag = `[${i + 1}/${selected.length}] ${clip.track}/${clip.id}`;
+    // --resume skips clips already recorded, unchanged, in this run's voice, so a stopped run picks up where it left off.
+    if (args.resume && clip.syncedToV2 && clip.voice === profileVoiceSignature(clip.profile, args.provider, { model: args.model, voice: args.voice })) {
+      console.log(`skip ${tag}: already recorded in ${clip.voice}`);
+      continue;
+    }
+    if (args.dryRun) {
+      console.log(`[dry-run] ${tag} (${clip.profile}) -> ${clip.outFile}`);
+      continue;
+    }
+    // No quota fallback here: the lite model's voice differs, and a track must not change voice mid-run.
+    const res = await withQuotaRetry(tag, () =>
+      generateMp3ToFile({ text: spoken, outPath, profile: clip.profile, provider: args.provider, allowModelFallback: false, ...eleven }));
+    const sync = syncClipToManifests({ rootDir: ROOT, clipSpec: clip, duration: res.duration, mp3Path: outPath, voice: res.voice });
+    console.log(`OK ${tag} -> ${res.duration}s (${res.bytes} bytes) ${res.voice} | synced: ${sync.updatedFiles.join(', ')}`);
+  }
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const plan = getPlanWithStatus(ROOT);
+  const naturalOptions = deliveryOptions(args);
+  // --model/--voice pick an ElevenLabs model and voice other than the profile's, e.g. to finish a track recorded elsewhere.
+  const eleven = { elevenModelId: args.model || undefined, elevenVoiceIdOverride: args.voice || undefined };
+  checkArgs(args);
+  if (args.audition) await runAuditions(args, naturalOptions, eleven);
+  if (args.track || args.clip) await runClips(plan, args, naturalOptions, eleven);
 }
 
 main().catch((err) => {
