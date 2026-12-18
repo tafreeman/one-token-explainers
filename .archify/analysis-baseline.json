@@ -1,0 +1,275 @@
+{
+ "schema_version": 1,
+ "accepted": [
+  {
+   "id": "COMP-17de41dc8b0f",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Applies a skin to the stage overlay.",
+   "sha256": "8591497a76a3eddfa5110fa5c5f1ddf83ccbadee7b8e624f2a222bd3ca7f61b2"
+  },
+  {
+   "id": "COMP-247104f3fff5",
+   "code": "complexity/function",
+   "reason": "Kept: guards for a destroyed pool, a missing slot and an unchanged frame.",
+   "sha256": "36c2468eefb1b22a79a9ce1026c389a82ddcfdbf883b17851592913df3fd4f19"
+  },
+  {
+   "id": "COMP-2804e3d25f42",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Spatial beat and timing lookup used by every frame.",
+   "sha256": "ccc0e80db89a01ea1596d0bac3dc19e6243600ec08ec1793b4be78109a8cf127"
+  },
+  {
+   "id": "COMP-311b3d3b0cb0",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Suite menu builds and wires its DOM in one function.",
+   "sha256": "d128c11083d0dc2e633d853d053274439b346e2d5246fd792ecda8b19fb99c1e"
+  },
+  {
+   "id": "COMP-352d19763d5c",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Tour mount wires the whole Everyday tour player.",
+   "sha256": "87accc86f7d01cb1fda13d0d4fb9b9c7fd948cf51e93537da76de256219c4d78"
+  },
+  {
+   "id": "COMP-3a7c88bb159c",
+   "code": "complexity/function",
+   "reason": "Kept: places each reader stop's labs; one check per stop that has a lab.",
+   "sha256": "f141fe2058194c69f6eddf47da8d092516a80ba05353dbf2bf671bf4fc8f7c21"
+  },
+  {
+   "id": "COMP-3d5df686187d",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Callout pin placement; the nesting comes from per-anchor cases.",
+   "sha256": "cb25d8527610710b5d9df1aeeb279e0777aa84593c5899aa16df97f38c55a9d2"
+  },
+  {
+   "id": "COMP-4caa035dd822",
+   "code": "complexity/function",
+   "reason": "Kept: CLI argument checks then one import loop.",
+   "sha256": "e75726dd0a781cc2eda66bf6304f87f7ed84bafa651bc54b869fd1ef866bd7f7"
+  },
+  {
+   "id": "COMP-4f6f77227390",
+   "code": "complexity/function",
+   "reason": "Kept: one diagram beat's keyframe windows.",
+   "sha256": "15c7f35f3d0fcc230d614c873367077fa31c33950a257194fa32034ff45e69ad"
+  },
+  {
+   "id": "COMP-4fe9506cb0c8",
+   "code": "complexity/function",
+   "reason": "Kept: guard clauses for a missing label, token or token ID.",
+   "sha256": "e609d3cd3903f1343c6991130a11448e518a4ba48b12705fa000a31e987996dc"
+  },
+  {
+   "id": "COMP-54fe0c436700",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. One diagram beat's timeline; a keyframe table would replace the window checks.",
+   "sha256": "303a3136734da30bc953199e073e0c6bb57a3333f698afad70338fddaa460698"
+  },
+  {
+   "id": "COMP-565c610d713b",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Stage pool draw loop.",
+   "sha256": "e513823131c83786e88aeb8443d27c92b4cff299dc5bc3863377b8a9e3161bee"
+  },
+  {
+   "id": "COMP-592122be81dc",
+   "code": "complexity/function",
+   "reason": "Kept: glossary setup and its popover handlers.",
+   "sha256": "a29f1bc4a4fb66a83245543669dac974d590713fa1c49ac241d3134372fc2679"
+  },
+  {
+   "id": "COMP-5cc8c7bec20d",
+   "code": "complexity/function",
+   "reason": "Kept: each branch sets one optional URL parameter.",
+   "sha256": "5513f33c640a2027d1740d47dbb424ff29b1c5a91189d24897328687594965c0"
+  },
+  {
+   "id": "COMP-615cdadc2389",
+   "code": "complexity/function",
+   "reason": "Kept: flat stop-to-stage ladder; it reads as the mapping itself.",
+   "sha256": "d7581b3ba8ba3cd92a4173733bf24ba6f8a5502576a13fe1be62737daa4fac54"
+  },
+  {
+   "id": "COMP-626ce4b11116",
+   "code": "complexity/function",
+   "reason": "Kept: one material per kind and look; the switch is the material table.",
+   "sha256": "498ca31e9c6bb32d95baa973d956f3bb24f7a99e1fd7de9c789ddecdebd1dca2"
+  },
+  {
+   "id": "COMP-66c6f53e87f4",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Studio per-frame update.",
+   "sha256": "74e8e7921da95eef1578f29996731cce1787a15951cdef80e92be44d243b7bd9"
+  },
+  {
+   "id": "COMP-6796c7a7fb9b",
+   "code": "complexity/function",
+   "reason": "Kept: collects framing points from the bead, tags, extents and tower.",
+   "sha256": "55053a46c79cee8e0e90c7cf2576e183df4082d7757accf4d1c7b88c77d76242"
+  },
+  {
+   "id": "COMP-69b8a3f5ce45",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Spatial engine factory; its parts live in one closure.",
+   "sha256": "566d7726c913c15164be1d5865e52a22fb0a01fe7fc26828a65ee1d30d11d498"
+  },
+  {
+   "id": "COMP-6ca26d2c7891",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Journey drawing S4 render.",
+   "sha256": "379ded78c278057a9fdaa2a05e33e712bff41777879b8ce9b43f47b56995602d"
+  },
+  {
+   "id": "COMP-7830bfa0e57e",
+   "code": "complexity/function",
+   "reason": "Kept: mutation filter for live highlights; the branches are the record types.",
+   "sha256": "67c1fc982b28a229a4d520c1390036889ab8b0f67b5422a8a94c98bd95ce6957"
+  },
+  {
+   "id": "COMP-7df0d36c0b79",
+   "code": "complexity/function",
+   "reason": "Kept: tour animation tick; the branches are the clip, speech and caption pacing modes.",
+   "sha256": "f08af40466632576ea47f49d33d7bd11a693c9c2b0553cc6fd571ef073246701"
+  },
+  {
+   "id": "COMP-7f78a430ae98",
+   "code": "complexity/function",
+   "reason": "Analysis grouping: the anonymous function is the module wrapper for stops-manifest.js, so its size is the whole file's data.",
+   "sha256": "f9dd9ff78cb10079ed41215a8809fe7edd37af398c4565058aa9d51863763439"
+  },
+  {
+   "id": "COMP-85c789972315",
+   "code": "complexity/function",
+   "reason": "Kept: merges static meshes by material; the branches skip meshes that cannot merge.",
+   "sha256": "a1d08c0b2ff62ed1ff298a7c593737c5eb7cc2d1360013ba5786891f6a06c3c7"
+  },
+  {
+   "id": "COMP-87314c76c4c2",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Glossary first-mention walker; an earliest-match helper would cut the nesting.",
+   "sha256": "da440eeebc6585117df9664af77202b482a146449a4aebbf196d52e6a3b5c579"
+  },
+  {
+   "id": "COMP-8778f6eb2a98",
+   "code": "complexity/function",
+   "reason": "Kept: steering demo; the branches choose one caption per city and clamp case.",
+   "sha256": "64e6e11727d591e3edc71204e47654bd9f23d7c5eebbacfaec1cd5830cbaa8c5"
+  },
+  {
+   "id": "COMP-947d73952930",
+   "code": "complexity/function",
+   "reason": "Kept: one diagram beat's keyframe windows.",
+   "sha256": "b718b90a0cd1ff422a58b01414bcb324bc8cb738da336cc5f3ae0e3570300c0e"
+  },
+  {
+   "id": "COMP-a157b437116e",
+   "code": "complexity/function",
+   "reason": "Kept: reads each scene field from the host state or the slot's data attributes; the branches are the fallbacks.",
+   "sha256": "ce32f0ca29f01cd12f7c684b15a3a1c08ae031e71e4fa2ba995ec56ee4770d82"
+  },
+  {
+   "id": "COMP-ab520935e6cc",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Spatial per-frame update; the largest split candidate in the repo.",
+   "sha256": "25c86dc60b52e62a8b2305692862ce4a160b5a3dd721dec4f31529142883241d"
+  },
+  {
+   "id": "COMP-af23347051b3",
+   "code": "complexity/function",
+   "reason": "Kept: lock write keeps voice records and pending hashes with fallbacks.",
+   "sha256": "91604da028804854fa4207c8270f491e452bab425d42f93e5c79260da955ad56"
+  },
+  {
+   "id": "COMP-b2e13509f931",
+   "code": "complexity/function",
+   "reason": "Kept: material system factory with one branch per look.",
+   "sha256": "c0e79df583e107790b36520d9204f5cd2b6d403456c9d42c32cfb056bc5c141f"
+  },
+  {
+   "id": "COMP-bbc274a9134b",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Journey drawing S5 render.",
+   "sha256": "d424e45fd971ea46058b4fda08cf4c778027d55aac1bb502c0b573f04885b81e"
+  },
+  {
+   "id": "COMP-bfcb314377e4",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Learning panel stage scene drawing.",
+   "sha256": "a5d01828c81643a48a0ccf1bfcd383e5e43dc38a796a92343ed3b06c41b029ad"
+  },
+  {
+   "id": "COMP-c1bced23a175",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Stage pool factory that owns slot, skin and overlay state.",
+   "sha256": "d726f0c5c2655bc81a2b8a796170d8990916e83cd30bdc9deeff11f993ddd299"
+  },
+  {
+   "id": "COMP-d5430341669e",
+   "code": "complexity/function",
+   "reason": "Kept: builds tour cues from recorded clips or from sentences; the branches are those two sources.",
+   "sha256": "5671319a32e2936f951b1593a56835797399d98dcc511cfffddfb530fa7148eb"
+  },
+  {
+   "id": "COMP-e693cda5ab95",
+   "code": "complexity/function",
+   "reason": "Kept: quality tier settings for lights, geometry and materials.",
+   "sha256": "8a4b765f37f99ecccce3c9602646ab5a97a7026686283e9621032ca2b8474042"
+  },
+  {
+   "id": "COMP-e9d0df4ce4e3",
+   "code": "complexity/function",
+   "reason": "Kept: quality tier settings for materials.",
+   "sha256": "041cfcc560fc89f6fb2e67c5ed8dbc4b936ff5a16eb0bf5c8426fb160e596b0f"
+  },
+  {
+   "id": "COMP-eb042421ab38",
+   "code": "complexity/function",
+   "reason": "Kept: dispatches on the figure mode (bridge, 2d, 3d).",
+   "sha256": "1083f368c533ca6c29a5c10a29415cf1db3604e5358438fa76f0af105ad9d471"
+  },
+  {
+   "id": "COMP-f2cffd50278e",
+   "code": "complexity/function",
+   "reason": "Kept: one key filter for forwarded keystrokes; the conditions are the keys and modifiers to skip.",
+   "sha256": "63477f6132cc601450c755ad5921cd9ac52bb34cd0e260d1925d9143e0862e42"
+  },
+  {
+   "id": "COMP-f9d0c3fa8c2c",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Return chip; the stage label is a nested ternary that a small helper would replace.",
+   "sha256": "3c20da810414b0c2d90358adef0b8aaae38a2a92a4fb388535654553edab0a5a"
+  },
+  {
+   "id": "COMP-fbad379d418b",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. One diagram beat's timeline; a keyframe table would replace the window checks.",
+   "sha256": "63fe8cf3f56e98b776e5a71abcc9ff8fec8d20612fadec8f4c49dbb045be04d6"
+  },
+  {
+   "id": "COMP-febfc31068d0",
+   "code": "complexity/function",
+   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Diagram engine factory; the per-beat scenes inside it are the real units.",
+   "sha256": "12cb51ee208c293b9f4331a81be91c2e32f2d4fd863fc54dd8491f0d262f339b"
+  },
+  {
+   "id": "COMP-ff5dd1c3ac90",
+   "code": "complexity/function",
+   "reason": "Kept: token spec defaults; each branch fills one missing field.",
+   "sha256": "acce4d58eb78f6faa83fbe90be559dadcda3da6df8cc14152de842954fc42ad0"
+  },
+  {
+   "id": "COUP-1de7184340e2",
+   "code": "coupling/internal-leak",
+   "reason": "Analysis grouping: lib is a set of server and tool modules imported directly; it has no single entry file by design.",
+   "sha256": "da1da9d906eefb89768efb68fc61b092f67a52cbe52ebcb1fdf31c014fc8d278"
+  },
+  {
+   "id": "COUP-50f6a23905e2",
+   "code": "coupling/internal-leak",
+   "reason": "Analysis grouping: shared holds browser scripts that each page loads with its own script tags; there is no entry file to add.",
+   "sha256": "be7e55c02aa32b4eb58646b6cfaa5a72397ffea60a2ab68c3a199dc7b1791d80"
+  }
+ ]
+}
