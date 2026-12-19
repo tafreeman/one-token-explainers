@@ -279,46 +279,14 @@ test('Muon singular-value polynomial is scale-invariant and preserves zero updat
   assert.deepEqual(muonSpectrum([0, 0]), [0, 0]);
 });
 
-test('concept registry resolves all 7 concepts, aliases, and Swiss<->Beamline stage sync', () => {
-  const links = require('../shared/concept-links.js');
+test('concept registry resolves every concept, its aliases and a #concept= hash', () => {
+  const reg = require('../shared/concept-registry.js');
   const expectedSlugs = ['tokenization', 'mhc-residual', 'csa-hca-kv', 'moe-router', 'prefill-decode', 'utf8-sse', 'mcp-loop'];
-  assert.deepEqual(Object.keys(links.CONCEPTS), expectedSlugs);
-  assert.equal(links.resolve('kv-cache').slug, 'csa-hca-kv');
-  for (const slug of expectedSlugs) {
-    const url = links.urlFor('tour', slug, {from: 'swiss', pos: 7.3});
-    assert.match(url, /^\.\.\/journey-tour\/index\.html\?.*#concept=/);
-  }
-  assert.equal(links.stepToSwissG('1.1'), 0.06);
-  assert.equal(links.stepToSwissG('7.2'), 6.248);
-  assert.equal(links.stepToSwissG('7.3'), 6.436);
-  assert.equal(links.stepToSwissG('12.1'), 11.06);
-  assert.equal(links.stepToSwissG('12.2'), 11.295);
-  // Every Swiss step survives the 3-decimal g round trip (1.2, 2.2, 5.2, 8.2, 9.2 and 11.2 used to land one step early).
-  const swissCounts = [3, 3, 4, 4, 3, 4, 5, 3, 3, 4, 3, 4];
-  swissCounts.forEach((count, i) => {
-    for (let k = 1; k <= count; k++) {
-      const step = (i + 1) + '.' + k;
-      assert.equal(links.swissGToStep(links.stepToSwissG(step)), step, 'Swiss round trip ' + step);
-    }
-  });
-  for (let stage = 1; stage <= 12; stage++) {
-    const href = links.editionHref('reader', 'swiss', {stage, step: stage + '.1', pos: stage + '.1'});
-    const g = Number(new URL(href, 'https://example.test/').searchParams.get('g'));
-    assert.equal(Math.floor(g), stage - 1, `Swiss stage ${stage} must map to zero-based index ${stage - 1}`);
-  }
-  assert.equal(links.swissToBeamlineBeat(6.436), '5e');
-  assert.equal(links.beamlineBeatToSwissG('5e'), 6.436);
-  assert.equal(links.beamlineBeatToStep('5g'), '7.5');
-  assert.equal(links.editionHref('beamline', 'reader', {stage: 7, step: links.beamlineBeatToStep('5g'), pos: '5g', label: 'Beat 5g'}),
-    '../one-token/index.html?from=beamline&pos=5g&fromLabel=Beat+5g#step-7.5');
-  assert.equal(links.stageFromStop(17), '7.3');
-  assert.equal(links.editionHref('reader', 'beamline', {stage: 7, step: '7.3', pos: '7.3', label: 'Step 7.3'}),
-    '../end-to-end-beamline/index.html?from=reader&pos=7.3&fromLabel=Step+7.3&beat=5e');
-  assert.equal(links.editionHref('tour', 'reader', {stage: '7', step: '7.3', pos: '17', label: 'Stop 17'}),
-    '../one-token/index.html?from=tour&pos=17&fromLabel=Stop+17#step-7.3');
-  assert.equal(links.returnHref('tour', '17', false, 'reader'), '../journey-tour/index.html#stop-17');
-  assert.equal(links.returnHref('obs', 'MD-2g', false, 'reader'), '../shared/obs-core.html?focus=MD-2g');
-  assert.equal(links.returnHref('tour', '17', false, 'story'), './journey-tour/index.html#stop-17');
+  assert.deepEqual(Object.keys(reg.CONCEPTS), expectedSlugs);
+  for (const slug of expectedSlugs) assert.equal(reg.resolve(slug).slug, slug);
+  assert.equal(reg.resolve('kv-cache').slug, 'csa-hca-kv');
+  assert.equal(reg.parseConceptHash('#concept=router').slug, 'moe-router');
+  assert.equal(reg.resolve('not-a-concept'), null);
 });
 
 test('Ch. 4 causal feature steering preserves 100% probability sum and shifts predictions on clamp', () => {

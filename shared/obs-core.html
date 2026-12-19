@@ -1107,7 +1107,7 @@ window.obs={};window.obs.ready=new Promise((resolve,reject)=>{window.__obsResolv
 <link rel="stylesheet" href="micro-labs.css">
 <script src="real-traces.js"></script><script src="micro-labs.js"></script>
 <script src="concept-map.js"></script>
-<script src="concept-links.js"></script>
+<script src="concept-registry.js"></script>
 <script src="obs-file-bridge.js"></script>
 <style id="suite-readability">
 /* Labels: code + name, a readable minimum size, and a lesson tag in the second line */
@@ -8447,7 +8447,8 @@ let gantryShell=null;
     // ?from=reader&pos=X#concept=Y: stop the tour, fly to the component, select it in the
     // index and open its description. Arrivals from the lesson start with the index collapsed.
     function deepLinkInit() {
-      const concept = window.SuiteLinks && SuiteLinks.parseConceptHash(location.hash);
+      const slug = /^#concept=([a-z0-9-]+)$/i.exec(location.hash);
+      const concept = slug && window.ConceptRegistry && ConceptRegistry.resolve(slug[1]);
       if (FROM_READER && !deepLinkInit.done) {
         document.getElementById('tocDrawer').classList.add('collapsed');
         document.getElementById('tocReopenBtn').classList.add('visible');
