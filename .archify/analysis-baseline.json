@@ -104,12 +104,6 @@
    "sha256": "f08af40466632576ea47f49d33d7bd11a693c9c2b0553cc6fd571ef073246701"
   },
   {
-   "id": "COMP-7f78a430ae98",
-   "code": "complexity/function",
-   "reason": "Analysis grouping: the anonymous function is the module wrapper for stops-manifest.js, so its size is the whole file's data.",
-   "sha256": "f9dd9ff78cb10079ed41215a8809fe7edd37af398c4565058aa9d51863763439"
-  },
-  {
    "id": "COMP-85c789972315",
    "code": "complexity/function",
    "reason": "Kept: merges static meshes by material; the branches skip meshes that cannot merge.",
@@ -215,7 +209,7 @@
    "id": "COUP-50f6a23905e2",
    "code": "coupling/internal-leak",
    "reason": "Analysis grouping: shared holds browser scripts that each page loads with its own script tags; there is no entry file to add.",
-   "sha256": "be7e55c02aa32b4eb58646b6cfaa5a72397ffea60a2ab68c3a199dc7b1791d80"
+   "sha256": "de2fbfa3c9dd80e1ac3505e4b145b4f3a3970a61d25209652947138e71588211"
   }
  ]
 }
