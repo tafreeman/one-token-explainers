@@ -263,7 +263,7 @@
    "id": "COUP-1de7184340e2",
    "code": "coupling/internal-leak",
    "reason": "Analysis grouping: lib is a set of server and tool modules imported directly; it has no single entry file by design.",
-   "sha256": "337810578654e4ae8ad5757d9f5b750fc16e2099b3f92dc6c164ad2df0696cf6"
+   "sha256": "a19123ce6ccc4214c98b22b50980817b2ff806544cdabe6548017a8ccc5e6a48"
   },
   {
    "id": "COUP-50f6a23905e2",

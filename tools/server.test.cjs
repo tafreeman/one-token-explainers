@@ -72,11 +72,20 @@ test('TTS API answers this machine and refuses rebinding and cross-site requests
   }
 });
 
-test('TTS_ALLOW_REMOTE opens the TTS API to other hosts', async () => {
+test('TTS_ALLOW_REMOTE opens only the read routes to other hosts', async () => {
   const { server, port } = await listen(createApp({ allowRemoteTts: true }));
   try {
-    const res = await request(port, '/api/tts/status', { headers: { Host: 'studio.example.run.app' } });
+    const host = 'studio.example.run.app';
+    const res = await request(port, '/api/tts/status', { headers: { Host: host } });
     assert.equal(res.status, 200);
+
+    // Recording spends API credit and committing overwrites narration, so both stay local.
+    for (const route of ['/api/tts/synthesize', '/api/tts/commit']) {
+      const write = await postJson(port, route, {}, { Host: host });
+      assert.equal(write.status, 403, `expected 403 for remote ${route}`);
+    }
+    const ownCommit = await postJson(port, '/api/tts/commit', {}, { Host: `localhost:${port}` });
+    assert.equal(ownCommit.status, 400, 'this machine still reaches validation');
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

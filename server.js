@@ -23,10 +23,14 @@ const PUBLIC_DIRS = [
   'audio-studio',
 ];
 
-// The TTS routes spend the API key and overwrite narration files, so by default only this
-// machine may call them. A hosted dev environment (AI Studio Build) opts in with TTS_ALLOW_REMOTE=1.
+// The TTS write routes spend the API key and overwrite narration files, so by default only this
+// machine may call the TTS API. A hosted dev environment (AI Studio Build) opts in with
+// TTS_ALLOW_REMOTE=1, which opens only the read routes (status, plan); recording stays local.
 const TTS_REMOTE_REFUSED =
-  'The TTS API only answers requests from this machine. Set TTS_ALLOW_REMOTE=1 in the server environment to open it.';
+  'The TTS API only answers requests from this machine. Set TTS_ALLOW_REMOTE=1 in the server environment to open its read routes.';
+const TTS_REMOTE_WRITE_REFUSED =
+  'Recording and committing clips only work from this machine. TTS_ALLOW_REMOTE=1 opens the read routes only.';
+const TTS_READ_METHODS = new Set(['GET', 'HEAD']);
 
 function isLoopbackAddress(address) {
   if (typeof address !== 'string') return false;
@@ -59,14 +63,15 @@ function isLoopbackOrigin(origin) {
 // Origin check stops other sites open in the same browser from posting here.
 function ttsAccessGuard(allowRemote) {
   return (req, res, next) => {
-    if (allowRemote) return next();
     const origin = req.get('origin');
     const local =
       isLoopbackAddress(req.socket.remoteAddress) &&
       isLoopbackHostname(hostnameOf(req.get('host'))) &&
       (origin === undefined || isLoopbackOrigin(origin));
     if (local) return next();
-    return res.status(403).json({ error: TTS_REMOTE_REFUSED });
+    if (!allowRemote) return res.status(403).json({ error: TTS_REMOTE_REFUSED });
+    if (TTS_READ_METHODS.has(req.method)) return next();
+    return res.status(403).json({ error: TTS_REMOTE_WRITE_REFUSED });
   };
 }
 
