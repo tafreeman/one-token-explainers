@@ -5,7 +5,7 @@ A scrolling 3D story of one token through DeepSeek-V4-Pro, from raw text to the 
 - **Open:** <https://tafreeman.github.io/one-token-explainers/journey-story/> · local <http://localhost:8000/journey-story/>
 - **Entry:** the root [`../index.html`](../index.html). `journey-story/index.html` is only a redirect stub to it; this folder still holds `component-math.*`, shared by the hub, the Tour and the Reader. The hub links to the [guided tour](../journey-tour/).
 - **Depends on:**
-  - [`../shared/obs-core.html`](../shared/), the 3D engine, embedded with `?embed=1`.
+  - [`../shared/obs-core.html`](../shared/), the 3D engine.
   - [`../shared/journey-narration/`](../shared/journey-narration/), the clips and manifest.
   - Bricolage Grotesque from Google Fonts.
 - **Narration:**

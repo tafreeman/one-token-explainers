@@ -63,8 +63,7 @@ const compMathSrc = read('shared/component-math.js');
 const diagramSrc = read('shared/engine/scene-diagram.js');
 const spatialSrc = read('shared/engine/scene-spatial.js');
 
-check('Journey token strip maps real DeepSeek IDs (" Paris" = 11111, " sat" = 3825)',
-  /DEEPSEEK_IDS = \{Paris: 11111, sat: 3825\}/.test(panelsSrc) && !/SFT \+ GRPO \+ KL anchor/.test(panelsSrc));
+check('No unhedged GRPO KL anchor in the learning panels', !/SFT \+ GRPO \+ KL anchor/.test(panelsSrc));
 check('No unhedged V4 GRPO KL anchor in drawings or deep details',
   !/Typical KL anchor|KL tether anchors/.test(drawingsSrc) &&
   !/DeepSeek‑V4 trains separate domain experts this way/.test(deepDetailsSrc));

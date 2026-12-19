@@ -54,7 +54,7 @@ test('concept registry, stops manifest, and Labs Hub agree with the map', () => 
 });
 
 test('concept-map loads before concept-registry on pages that use it', () => {
-  for (const file of ['index.html', 'labs/index.html']) {
+  for (const file of ['index.html', 'labs/index.html', 'shared/obs-core.html']) {
     const html = read(file);
     assert.ok(html.indexOf('concept-map.js') > 0 && html.indexOf('concept-map.js') < html.indexOf('concept-registry.js'), file);
   }

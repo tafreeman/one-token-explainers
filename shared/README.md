@@ -4,18 +4,17 @@ Files used by more than one explainer. Today, both journey pages ([story](../jou
 
 | Path | What it is | Used by |
 |---|---|---|
-| `obs-core.html` | The LLM Systems Observatory, the Three.js engine. The journey pages embed it with `?embed=1`. It also opens on its own. | journey-story, journey-tour, landing footer link |
+| `obs-core.html` | The LLM Systems Observatory, the Three.js engine. It opens as its own page. | Landing page, Labs, the Tour's flythrough link |
 | `micro-labs.js` and `micro-labs.css` | Offline, on-demand math labs. Run `node --test` at the repository root. | Story, Tour, standalone Observatory, Beamline Study |
 | `real-traces.js` | Measured router decisions from an open MoE (IBM Granite 3.1 3B-A800M base: 40 routed experts, none shared, 8 chosen per token) on four prompts at five layers. The MoE lab's "Real trace" view draws it, labelled apart from the simulated 384-expert V4-Pro router. It is generated, never edited by hand: `python tools/extract-real-traces.py --model-path <snapshot> --revision <sha>`. Schema checks: `tools/real-traces.test.cjs`. | Story, Tour, Reader, standalone Observatory, Beamline Study (loaded just before `micro-labs.js`) |
 | `bpe-merges.js` | The first 10,900 of 127,741 byte-level BPE merges of DeepSeek-V4-Pro's real tokenizer (`deepseek-ai/DeepSeek-V4-Pro` @ `b5968e9`), with its pre-tokenizer regexes and byte IDs. The BPE lab encodes with it the way Hugging Face does, so pieces and IDs match the real model (" Paris" is 11111); rarer words split further than the full model would. Without it the lab falls back to raw bytes. Generated, never edited by hand: `python -P tools/extract-deepseek-merges.py --tokenizer <tokenizer.json> --model-id <repo> --revision <sha> --golden`. Checks: `tools/bpe-merges.test.cjs` (schema, round trip, `tools/bpe-golden.json` from the `tokenizers` library). | The BPE and UTF-8 labs: `micro-labs.js` adds it as a script tag the first time one opens (works from `file://`); no page loads it up front |
-| `concept-map.js` | The single table mapping lesson steps to Observatory codes (TR-2, MD-2d, IN-9) and to the seven Inspect panels. Labels, lesson-stage tags, deep links and the "Back to One Token" chip all read it. Load it before `concept-links.js`. | Reader, Swiss, Beamline, Story, Tour, Observatory |
-| `concept-links.js` | Concept hashes and cross-explainer links, built on `concept-map.js`. | all explainers |
-| `obs-file-bridge.js` | Connects local-file journey pages to the Observatory when the browser isolates their origins. | Story, Tour, Observatory |
+| `concept-map.js` | The single table mapping lesson steps to Observatory codes (TR-2, MD-2d, IN-9) and to the seven Inspect panels. Labels, lesson-stage tags, deep links and the "Back to One Token" chip all read it. Load it before `concept-registry.js`. | Reader, Swiss, Beamline, Story, Tour, Observatory |
+| `concept-registry.js` | The seven concepts, their aliases and `#concept=` hash parsing, built on `concept-map.js`. | Landing page, Labs, Observatory |
 | `journey-narration/` | 32 MP3s (an intro, one per tour stop, an outro), `manifest.json` and `narration-script.md` | journey-story, journey-tour |
 
 ## Engine: `obs-core.html`
 
-- **Open on its own:** [`obs-core.html?embed=1&skin=blueprint&realm=MODEL&focus=MD-2g,MD-2h`](obs-core.html?embed=1&skin=blueprint&realm=MODEL&focus=MD-2g,MD-2h) shows the router and the experts.
+- **Open on its own:** [`obs-core.html?skin=blueprint&realm=MODEL&focus=MD-2g,MD-2h`](obs-core.html?skin=blueprint&realm=MODEL&focus=MD-2g,MD-2h) shows the router and the experts.
 - **Query options passed through from the pages:** `perf`, `rm`, `quality`, `pr`, `aa`.
 - **Deep links:** `obs-core.html?from=reader&pos=2.1#concept=tokenization` pauses the tour, flies to the matching component (TR-2), selects it in the index and opens its description. Arrivals from the lesson start with the index collapsed and the light skin.
 - **Labels:** components are named by code and name only ("TR-2 · Tokenizer"). The lesson-stage tag ("Lesson 02") comes from `concept-map.js`; TR-4, TR-7 and IN-12 have none.
