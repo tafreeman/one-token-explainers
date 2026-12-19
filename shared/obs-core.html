@@ -735,7 +735,7 @@
       z-index: 20;
     }
 
-    html:not(.embed) #labelsLayer { clip-path: inset(var(--hdr-h, 0px) 0 var(--ftr-h, 0px)); }
+    #labelsLayer { clip-path: inset(var(--hdr-h, 0px) 0 var(--ftr-h, 0px)); }
     .comp-label {
       position: absolute;
       top: 0;
@@ -1075,23 +1075,6 @@
       #textView { inset: 8px 12px; }
     }
 </style>
-  <script>(function(){var q=new URLSearchParams(location.search);if(q.get('embed')==='1')document.documentElement.classList.add('embed');})();</script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <style id="merge-embed-css">
-    html.embed, html.embed body { width:100%; height:100%; margin:0; padding:0 !important; overflow:hidden; background:transparent; }
-    html.embed .top-bar, html.embed .bottom-bar, html.embed #tocDrawer, html.embed #tocReopenBtn, html.embed #detailPanel,
-    html.embed #narrativeBanner, html.embed #textView { display:none !important; }
-    html.embed #stage { background:transparent; transition:none; }
-    html.embed #threeCanvas { cursor:default; }
-    html.embed .comp-label { display:none; align-items:center; gap:8px; padding:7px 12px 7px 10px; border-radius:999px;
-      background:var(--chip-bg,#fff); color:var(--chip-ink,#141824); border:1.25px solid var(--chip-line,#E1E5EE);
-      box-shadow:var(--chip-shadow,none); font:500 14px/1.1 "Inter Tight", ui-sans-serif, system-ui, sans-serif; letter-spacing:0;
-      transition:none; will-change:auto; pointer-events:none; -webkit-font-smoothing:antialiased; white-space:nowrap; }
-    html.embed .comp-label .cid { font:500 11.5px/1 "JetBrains Mono", ui-monospace, monospace; color:var(--chip-ink2,#454C5E); letter-spacing:.02em; }
-    html.embed .comp-label.is-focused { background:var(--chip-foc-bg); color:var(--chip-foc-ink); border-color:transparent; }
-    html.embed .comp-label.is-focused .cid { color:inherit; opacity:.84; }
-  </style>
-<style>html.embed .glass,html.embed .glass-panel,html.embed .top-bar,html.embed .bottom-bar,html.embed #tocDrawer,html.embed .detail-panel{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:var(--chip-bg,#f8f7f2)!important}html.embed #stage{position:fixed;inset:0;width:100%;height:100%}html.embed .comp-label{display:none;padding:5px 9px;max-width:90vw;box-shadow:none}html.embed .comp-label.is-dimmed, html.embed .zone-label,html.embed .lbl-sub{display:none!important}html.embed #threeCanvas{touch-action:none}html.embed .comp-label:before,html.embed .comp-label:after{display:none}</style>
   <!-- Google Sans Flex & Google Sans Code Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1108,15 +1091,12 @@ window.obs={};window.obs.ready=new Promise((resolve,reject)=>{window.__obsResolv
 <script src="real-traces.js"></script><script src="micro-labs.js"></script>
 <script src="concept-map.js"></script>
 <script src="concept-registry.js"></script>
-<script src="obs-file-bridge.js"></script>
 <style id="suite-readability">
 /* Labels: code + name, a readable minimum size, and a lesson tag in the second line */
 .comp-label { font-size: 11px; padding: 3px 8px; }
 .comp-label .cid { color: var(--accent-teal); font-weight: 700; }
 .comp-label .lbl-sub { font-size: 11px; color: var(--text-secondary, var(--text-muted)); }
 .toc-item .toc-lesson { color: var(--text-muted); font-size: 11px; font-weight: 500; white-space: nowrap; }
-html.embed .comp-label .lbl-lesson { color: inherit; }
-@media (max-width: 560px) { html.embed .comp-label .lbl-lesson { display: none; } }
 /* Tour caption: a compact corner card that can collapse */
 #narrativeBanner { top: calc(var(--hdr-h) + 6px); right: 14px; left: auto; max-width: min(340px, calc(100% - 32px)); transform: translateY(-8px); flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; }
 #narrativeBanner.visible { transform: translateY(0); }
@@ -1835,10 +1815,8 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
     let raycaster = null, pointerNDC = null, clock = null;
 
     const QS = new URLSearchParams(location.search);
-    const EMBED = QS.get('embed') === '1';
     const FROM_READER = QS.get('from') === 'reader';
-    let SKIN = ({ light: 1, keynote: 1, blueprint: 1 })[QS.get('skin')] ? QS.get('skin') : (EMBED || FROM_READER ? 'light' : '');
-    const LABEL_DISPLAY = EMBED ? 'inline-flex' : 'block';
+    let SKIN = ({ light: 1, keynote: 1, blueprint: 1 })[QS.get('skin')] ? QS.get('skin') : (FROM_READER ? 'light' : '');
     let currentRealm = 'ALL';
     const highlightSet = new Set();
     let waveTargetsBuf = new Float32Array(64);
@@ -1851,7 +1829,7 @@ html.embed .comp-label .lbl-lesson { color: inherit; }
     let moeOffset = -1, moeAuto = true;
     let in7Kv = null, kvAuto = true;
 let gantryShell=null;
-    let controlEnabled=true, backprop=false, embedLabels=true, modelKV=null, modelKVCount=0;let rafId=0,suspended=false,frameCount=0,settleFrames=0,shadowDirty=true;const prefersReducedMotion=QS.get('rm')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let controlEnabled=true, modelKV=null, modelKVCount=0;let rafId=0,suspended=false,frameCount=0,settleFrames=0,shadowDirty=true;const prefersReducedMotion=QS.get('rm')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches;
     let isLightMode = (function () {
       const t = document.documentElement.dataset.theme;
       if (t === 'dark') return false;
@@ -3401,8 +3379,7 @@ let gantryShell=null;
               c.mesh.position.x = -1.45 + ((Math.sin(t * 1.6 + c.phase) + 1) * 0.5) * maxSpan * 1.6;
             });
             // KV cache is inference-only: stay parked & inactive during Training (unless focused in isolated demo)
-            if(EMBED && modelKVCount>0 && kvAuto)modelKV(Math.floor(t*1.25)%5+1);
-            const kvActive = (EMBED && modelKVCount>0) || (activeShowcase !== 'TRAINING') || (focusedCompIndex === COMP_BY_ID['MD-2d'] && isolatedDemoActive);
+            const kvActive = (activeShowcase !== 'TRAINING') || (focusedCompIndex === COMP_BY_ID['MD-2d'] && isolatedDemoActive);
             kvTransferPuck.visible = kvActive;
             if (kvActive) {
               const u = (t * 0.65) % 1.0;
@@ -4835,7 +4812,7 @@ let gantryShell=null;
         bumpScale: 0.004
       });
       schematicBoardMesh = new THREE.Mesh(boardGeo, boardMat);
-      schematicBoardMesh.visible = !EMBED;
+      schematicBoardMesh.visible = true;
       schematicBoardMesh.rotation.x = -Math.PI / 2;
       schematicBoardMesh.position.y = 0.0;
       schematicBoardMesh.receiveShadow = true;
@@ -5123,19 +5100,11 @@ let gantryShell=null;
       cid.className = 'cid';
       cid.textContent = comp.id;
       main.append(cid, ' · ' + name);
-      if (EMBED && tag) {
-        const lesson = document.createElement('span');
-        lesson.className = 'lbl-lesson';
-        lesson.textContent = ' · ' + tag;
-        main.append(lesson);
-      }
       lbl.append(main);
-      if (!EMBED) {
-        const sub = document.createElement('span');
-        sub.className = 'lbl-sub';
-        sub.textContent = [tag, meta.sub].filter(Boolean).join(' · ');
-        lbl.append(sub);
-      }
+      const sub = document.createElement('span');
+      sub.className = 'lbl-sub';
+      sub.textContent = [tag, meta.sub].filter(Boolean).join(' · ');
+      lbl.append(sub);
       lbl.setAttribute('aria-label', comp.id + ' ' + name + (tag ? ', ' + tag : ''));
       const gloss = glossaryTitle([name, meta.sub, comp.title].join(' '));
       if (gloss) lbl.title = gloss;
@@ -5147,7 +5116,7 @@ let gantryShell=null;
       zoneLabelRecords.length = 0;
 
       // Instantiate Tier-0 Major Zone Headers
-      if (!EMBED) MAJOR_ZONES.forEach(z => {
+      MAJOR_ZONES.forEach(z => {
         const el = document.createElement('button');
         el.type = 'button';
         el.className = 'zone-label ' + z.cls;
@@ -5190,7 +5159,7 @@ let gantryShell=null;
         const lbl = document.createElement('button');
         lbl.type='button';lbl.className='comp-label';
         buildLabel(lbl, comp, meta);
-        if(!EMBED)lbl.onclick=()=>enterPopOutFocus(index);
+        lbl.onclick=()=>enterPopOutFocus(index);
         labelsLayer.appendChild(lbl);
 
         compRecords.push({
@@ -5879,7 +5848,7 @@ let gantryShell=null;
       studioFloorMesh.material.color.setHex(isLightMode ? 0xe3e0d6 : 0x0b0f16);
       perfRequestRender(3);
       if (schematicBoardMesh) {
-        schematicBoardMesh.visible = !EMBED;
+        schematicBoardMesh.visible = true;
         perfEnsureBoardTexture(isLightMode);
         schematicBoardMesh.material.map = isLightMode ? blueprintLightTex : pcbDarkTex;
         schematicBoardMesh.material.roughness = isLightMode ? 0.82 : 0.48;
@@ -6319,7 +6288,6 @@ let gantryShell=null;
 
     // Lazily draws the schematic board for one theme (2048x1536 canvas each)
     function perfEnsureBoardTexture(light) {
-      if (EMBED) return null;
       if (light) {
         if (!blueprintLightTex) blueprintLightTex = createSchematicBaseTexture(true);
         return blueprintLightTex;
@@ -6861,7 +6829,7 @@ let gantryShell=null;
             oldGeometries.add(edge.geometry);
           }
           oldGeometries.forEach(geo => geo.dispose());
-          edgeList.length = outlineBatches.length = 0;
+          edgeList.length = 0;
           edgesBuilt = false;
           ensureEdges();
           edgeList.forEach(edge => { edge.visible = !!currentSkinTok?.edges; });
@@ -6921,14 +6889,13 @@ let gantryShell=null;
       perfComputeSignatures();
       const change=perf.frameSig!==perf.lastSig;perf.lastSig=perf.frameSig;
       const requested=perf.renderRequests>0;if(requested)perf.renderRequests--;
-      return requested||change||!perf.onDemand||(!isPaused&&(!EMBED||highlightSet.size))||camFlight.active;
+      return requested||change||!perf.onDemand||!isPaused||camFlight.active;
     }
 
 
     // Fast approximate antialiasing for drivers that decline multisampling.
     let fxPass=null;
     function drawScene(){
-      syncOutlineBatches();
       if(perf.antialias){renderer.render(scene,camera);return}
       if(!fxPass){
         const target=new THREE.WebGLRenderTarget(1,1,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
@@ -7190,7 +7157,7 @@ let gantryShell=null;
 
       const cycle = (simTime * 0.12) % 1.0; // Slow, deliberate ~8.3s full narrative cycle at 1.0x
 
-      if(!inFocusMode&&!EMBED){
+      if(!inFocusMode){
         const stepIdx = (activeShowcase === 'AGENT')
           ? (cycle < 0.32 ? 0 : (cycle < 0.58 ? 1 : (cycle < 0.85 ? 2 : 3)))
           : Math.min(3, Math.floor(cycle * 4));
@@ -7325,19 +7292,19 @@ let gantryShell=null;
       }
 
       // Animate or smoothly fade downward Backprop / RLVR policy-update rings
-      if(!inFocusMode&&(EMBED?backprop:backpropActiveNow)){
+      if(!inFocusMode&&backpropActiveNow){
         backpropRings.forEach((br, idx) => {
-          const p = (isPaused && EMBED) ? (0.18 + idx * 0.30) : ((simTime * 0.26 + br.offset) % 1.0);
+          const p = (simTime * 0.26 + br.offset) % 1.0;
           const y = 20.5 - p * 19.6;
           br.mesh.position.y = y;
           br.mesh.scale.setScalar(0.88 + Math.sin(p * Math.PI) * 0.28);
           br.mat.color.setHex(backpropColorHex);
           br.mat.emissive.setHex(backpropColorHex);
           const targetOp = Math.sin(p * Math.PI) * 0.72;
-          br.mat.opacity = (isPaused && EMBED) ? targetOp : (br.mat.opacity + (targetOp - br.mat.opacity) * damp);
+          br.mat.opacity += (targetOp - br.mat.opacity) * damp;
         });
       } else {
-        backpropRings.forEach(br => { br.mat.opacity = (isPaused && EMBED) ? 0.0 : (br.mat.opacity + (0.0 - br.mat.opacity) * damp); });
+        backpropRings.forEach(br => { br.mat.opacity += (0.0 - br.mat.opacity) * damp; });
       }
       if (inFocusMode || activeShowcase !== 'AGENT') {
         agentCapsuleMat.opacity += (0.0 - agentCapsuleMat.opacity) * damp;
@@ -7377,12 +7344,12 @@ let gantryShell=null;
 
       for (let i = 0; i < compRecords.length; i++) {
         const rec = compRecords[i];
-        if(!rec.group.visible)continue;const isFocused=EMBED?highlightSet.has(i):focusedCompIndex===i;
+        if(!rec.group.visible)continue;const isFocused=focusedCompIndex===i;
         const isHovered = (hoveredCompIndex === i && !inFocusMode);
 
         // Smooth pop-out targets
         const targetFade = inFocusMode ? (isFocused ? 1.0 : 0.08) : 1.0;
-        const targetElev=EMBED?0:isFocused?.8:isHovered?.14:0; const targetScale=EMBED?1:isFocused?1.18:isHovered?1.035:1;
+        const targetElev=isFocused?.8:isHovered?.14:0; const targetScale=isFocused?1.18:isHovered?1.035:1;
 
         rec.fade += (targetFade - rec.fade) * damp;
         rec.elevate += (targetElev - rec.elevate) * damp;
@@ -7398,7 +7365,7 @@ let gantryShell=null;
         // Update machined brass floor ring (Pop-Out Focus or Showcase Wavefront)
         const targetRingOp = isFocused ? 0.88 : (isHovered ? 0.45 : rec.waveHighlight * 0.72);
         rec.focusRingMat.opacity += (targetRingOp - rec.focusRingMat.opacity) * damp;
-        rec.focusRingMat.color.setHex(EMBED&&currentSkinTok?currentSkinTok.ring:0xc9a15a);
+        rec.focusRingMat.color.setHex(0xc9a15a);
         rec.focusRing.visible = rec.focusRingMat.opacity > PERF_INVISIBLE_OPACITY;
 
         // Run component's mechanical animation hooks:
@@ -7407,7 +7374,7 @@ let gantryShell=null;
         if (rec.animHooks.length > 0) {
           const useIsolated = isFocused && isolatedDemoActive;
           const animT = useIsolated ? isolatedTime : simTime;
-          if((useIsolated||!isPaused)&&(!EMBED||isFocused)){
+          if(useIsolated||!isPaused){
             for (let h = 0; h < rec.animHooks.length; h++) {
               rec.animHooks[h](animT, rawDt);
             }
@@ -7421,7 +7388,6 @@ let gantryShell=null;
       //  the render-on-demand check and the shadow dirty check)
       for (let i = 0; i < conduitRecords.length; i++) {
         const cr = conduitRecords[i];
-        if(EMBED&&!cr.mesh.visible)continue;
         const connectedToFocus = inFocusMode && (cr.idxA === focusedCompIndex || cr.idxB === focusedCompIndex);
         // Distinct phase gating:
         //  - Shared Core ('CORE') executes during Training, Inference, RLVR, and Agent Phases 2-3 (Prefill & Decode)!
@@ -7449,7 +7415,7 @@ let gantryShell=null;
         if (inFocusMode) {
           targetConduitFade = connectedToFocus ? 0.65 : 0.05;
         } else {
-          targetConduitFade=EMBED?1:(matchesShowcase?1:.14);
+          targetConduitFade=matchesShowcase?1:.14;
         }
 
         cr.fade += (targetConduitFade - cr.fade) * damp;
@@ -7460,7 +7426,7 @@ let gantryShell=null;
         const speedBase = (cr.kind === 'DEPLOY') ? 0.10 : (cr.kind === 'RLVR' ? 0.20 : 0.16);
         for (let c = 0; c < cr.capsules.length; c++) {
           const capObj = cr.capsules[c];
-          const showCap=EMBED?(highlightSet.has(cr.idxA)&&highlightSet.has(cr.idxB)):(!inFocusMode?matchesShowcase:connectedToFocus);
+          const showCap=!inFocusMode?matchesShowcase:connectedToFocus;
           const capOp = showCap ? Math.min(1.0, cr.fade * 1.25) : 0.0;
 
           if (capOp < 0.03) {
@@ -7494,9 +7460,7 @@ let gantryShell=null;
       // --- 5B. Progressive Zoom-Based LOD Floating Labels with Screen-Space Collision Avoidance ---
       // (v4 perf: every class/transform write goes through a per-label cache, so the DOM is only
       //  touched when a label changes state or its rounded position moves)
-      if(EMBED){
-        compRecords.forEach((r,i)=>updateLabel(r,embedLabels&&highlightSet.has(i)&&r.group.visible,false,viewW,viewH));
-      }else if(labelMode!=='OFF'){
+      if(labelMode!=='OFF'){
         const camDist = camera.position.distanceTo(controls.target);
         // Tier 0 (Panned Out): camDist > 52 -> Major Zone Headers only (+ hovered component)
         // Tier 1 (Mid Zoom):   28 < camDist <= 52 -> Primary stage landmarks (no overlapping)
@@ -7846,11 +7810,6 @@ let gantryShell=null;
         tag: { bg: '#0F3358', fg: '#ffffff' }
       }
     };
-    const CSS_SKIN = {
-      light: { chipBg: '#ffffff', chipInk: '#1e2530', chipInk2: '#445063', chipLine: '#ddd9ce', chipShadow: '0 10px 24px -14px rgba(25,32,44,.28), 0 1px 2px rgba(25,32,44,.06)', focBg: '#1e334f', focInk: '#ffffff' },
-      keynote: { chipBg: '#1c222d', chipInk: '#F3F5FA', chipInk2: '#B5BDCE', chipLine: '#2e3648', chipShadow: '0 10px 24px -14px rgba(0,0,0,.65)', focBg: '#c9a15a', focInk: '#141820' },
-      blueprint: { chipBg: '#0F3358', chipInk: '#ffffff', chipInk2: '#C9D8EA', chipLine: 'rgba(255,255,255,.7)', chipShadow: '0 12px 26px -16px rgba(3,15,30,.8)', focBg: '#c4a065', focInk: '#0F2238' }
-    };
 
     let tmpSkinColor, tmpSkinColor2;
     const tmpHSL = { h: 0, s: 0, l: 0 };
@@ -7943,8 +7902,7 @@ let gantryShell=null;
         // Batched members are detached from the graph, but their materials must
         // receive the same skin as the merged mesh for the animation guard.
         rec.materials.forEach(m => tagMaterial(m, rec.data.realm));
-        if(EMBED)rec.labelEl.style.display='none';
-        rec.lblShown = false; rec.lblX = -1e9; rec.lblY = -1e9; rec.lblW = 0; rec.lblH = 0; rec.lblF = null;
+        rec.lblShown = false;
         rec.fadeApplied = -1;
       });
       deckRecords.forEach((dr, i) => {
@@ -8027,8 +7985,6 @@ let gantryShell=null;
       edgeMatW ||= new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false });
       edgeMatB ||= new THREE.LineBasicMaterial({ color: 0xffffff, toneMapped: false });
       const cache = new Map();
-      const groups = new Map();
-      const roots = new Set([...compRecords, ...deckRecords].map(rec => rec.group));
       const meshes = [];
       scene.traverse(o => {
         if (o.userData.irisBlade) { meshes.push(o); return; }
@@ -8045,65 +8001,12 @@ let gantryShell=null;
         const m0 = Array.isArray(o.material) ? o.material[0] : o.material;
         const brassy = m0 && m0.userData && isBrassy(m0.userData.role, m0.userData.origHex);
         const material = brassy ? edgeMatB : edgeMatW;
-        let root = o.parent;
-        while (root && !roots.has(root)) root = root.parent;
-        if (EMBED && root) {
-          if (!groups.has(root)) groups.set(root, new Map());
-          const colors = groups.get(root);
-          if (!colors.has(material)) colors.set(material, []);
-          colors.get(material).push({mesh: o, points: eg.attributes.position, last: null});
-          return;
-        }
         const ls = new THREE.LineSegments(eg, material);
         ls.raycast = function () {};
         ls.userData.isEdge = true;
         o.add(ls);
         edgeList.push(ls);
       });
-      for (const [root, colors] of groups) {
-        for (const [material, parts] of colors) {
-          const geo = new THREE.BufferGeometry();
-          const count = parts.reduce((sum, part) => sum + part.points.count, 0);
-          const output = new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3);
-          output.setUsage(THREE.DynamicDrawUsage);
-          geo.setAttribute('position', output);
-          const lines = new THREE.LineSegments(geo, material);
-          lines.raycast = () => {};
-          root.add(lines);
-          edgeList.push(lines);
-          outlineBatches.push({root, parts, output, geo});
-        }
-      }
-    }
-
-    // Combine the outlines of each assembly by ink color. Preserve moving
-    // internal parts by rewriting only their slices when their transforms change.
-    const outlineBatches = [];
-    let edgeMatrix, edgeInverse, edgePoint;
-    function syncOutlineBatches() {
-      if (!currentSkinTok?.edges) return;
-      for (const {root, parts, output, geo} of outlineBatches) {
-        if (!root.visible) continue;
-        edgeInverse.copy(root.matrixWorld).invert();
-        let offset = 0, dirty = false;
-        for (const part of parts) {
-          let visible = true;
-          for (let node = part.mesh; node && node !== root; node = node.parent) visible &&= node.visible;
-          edgeMatrix.multiplyMatrices(edgeInverse, part.mesh.matrixWorld);
-          if (part.visible !== visible || !part.last || !part.last.equals(edgeMatrix)) {
-            part.visible = visible;
-            (part.last ||= new THREE.Matrix4()).copy(edgeMatrix);
-            for (let i = 0; i < part.points.count; i++) {
-              if (visible) edgePoint.fromBufferAttribute(part.points, i).applyMatrix4(edgeMatrix);
-              else edgePoint.set(0, 0, 0);
-              output.setXYZ(offset + i, edgePoint.x, edgePoint.y, edgePoint.z);
-            }
-            dirty = true;
-          }
-          offset += part.points.count;
-        }
-        if (dirty) { output.needsUpdate = true; geo.computeBoundingSphere(); }
-      }
     }
 
     function makeGrid(tok) {
@@ -8211,7 +8114,6 @@ let gantryShell=null;
       }
       for (let i = 0; i < conduitRecords.length; i++) {
         const cr = conduitRecords[i];
-        if (EMBED) { cr.baseOpacity = 1; cr.material.transparent = false; cr.material.opacity = 1; cr.material.depthWrite = true; }
       }
       for (let i = 0; i < compRecords.length; i++) {
         compRecords[i].fadeApplied = -1;
@@ -8228,20 +8130,11 @@ let gantryShell=null;
       }
 
       
-      applyCssSkin(dName);
       perf.forceShadow=true;
       requestRender(2);
     }
     function applySkin(name) { applySkinMix(name, name, 0); }
 
-    function applyCssSkin(name) {
-      const c = CSS_SKIN[name] || CSS_SKIN.light;
-      const s = document.documentElement.style;
-      s.setProperty('--chip-bg', c.chipBg); s.setProperty('--chip-ink', c.chipInk); s.setProperty('--chip-ink2', c.chipInk2);
-      s.setProperty('--chip-line', c.chipLine); s.setProperty('--chip-shadow', c.chipShadow);
-      s.setProperty('--chip-foc-bg', c.focBg); s.setProperty('--chip-foc-ink', c.focInk);
-      for (let i = 0; i < compRecords.length; i++) { compRecords[i].lblW = 0; }
-    }
     // ---- realms ----
     const REALM_SHADOW = {
       ALL: { c: [0, 0, 0], r: 56 }, TRAINING: { c: [-30, 0, 0], r: 26 },
@@ -8330,7 +8223,6 @@ let gantryShell=null;
       }
     }
     function setHighlight(ids) {
-      if(gantryShell&&EMBED)gantryShell.visible=!(ids||[]).some(id=>id.startsWith('MD-')&&id!=='MD-2i');
       highlightSet.clear();
       (ids || []).forEach(id => { const i = COMP_BY_ID[id]; if (i !== undefined) highlightSet.add(i); });
       requestRender(2);
@@ -8342,21 +8234,9 @@ let gantryShell=null;
       tmpProj.set(rec.basePos.x, rec.basePos.y + rec.elevate + rec.data.labelY * rec.scale, rec.basePos.z);
       tmpProj.project(camera);
       if(Math.abs(tmpProj.x)>1 || Math.abs(tmpProj.y)>1 || Math.abs(tmpProj.z)>1) { if (rec.lblShown) { el.style.display = 'none'; rec.lblShown = false; } return; }
-      if (!rec.lblShown) { el.style.display = LABEL_DISPLAY; rec.lblShown = true; }
+      if (!rec.lblShown) { el.style.display = 'block'; rec.lblShown = true; }
       const sx = (tmpProj.x * 0.5 + 0.5) * viewW;
       const sy = (-tmpProj.y * 0.5 + 0.5) * viewH;
-      if (EMBED) {
-        if (rec.lblF !== isFocused) { rec.lblF = isFocused; el.classList.toggle('is-focused', isFocused); rec.lblW = 0; }
-        if (!rec.lblW) { rec.lblW = el.offsetWidth; rec.lblH = el.offsetHeight; }
-        let tx = Math.round(sx - rec.lblW / 2), ty = Math.round(sy - rec.lblH - 10);
-        tx = Math.max(8, Math.min(viewW - rec.lblW - 8, tx));
-        ty = Math.max(8, Math.min(viewH - rec.lblH - 8, ty));
-        if (tx !== rec.lblX || ty !== rec.lblY) {
-          rec.lblX = tx; rec.lblY = ty;
-          el.style.transform = 'translate(' + tx + 'px,' + ty + 'px)';
-        }
-        return;
-      }
       el.style.transform = `translate3d(${Math.round(sx)}px, ${Math.round(sy)}px, 0) translate(-50%, -115%)`;
       el.classList.toggle('is-focused', isFocused);
       el.classList.toggle('is-dimmed', inFocusMode && !isFocused);
@@ -8389,11 +8269,11 @@ let gantryShell=null;
         setRealm:setRealmVisible,setSkin(n){if(!currentSkinTok||n!==SKIN)applySkin(n)},setSkinMix:applySkinMix,poseFor,
         focus(ids,opts={}){ids=Array.isArray(ids)?ids:[ids];setHighlight(ids);const pose=poseFor(ids,opts);applyPose(pose,opts);return pose},
         getPose(){return {pos:camera.position.toArray(),target:controls.target.toArray(),moving:camFlight.active||controls.moving()}},setPose:applyPose,
-        setHighlight,setLabels(on){embedLabels=!!on && on!=='off';requestRender()},
+        setHighlight,
         setPlaying(on){isPaused=!on||prefersReducedMotion;kvAuto=moeAuto=!isPaused;requestRender()},
         setControls(on){controlEnabled=!!on;renderer.domElement.style.cursor=on?'grab':'default'},
         setKV(n){modelKVCount=n;kvAuto=false;in7Kv?.setCount(n);modelKV?.(n);requestRender()},
-        setBackprop(on){backprop=!!on;requestRender()},setMode(m){const inf=m==='infer';backprop=!inf;modelKVCount=inf?4:0;kvAuto=false;in7Kv?.setCount(modelKVCount);modelKV?.(modelKVCount);requestRender(2)},setAttentionMode(m){/* 'csa' = 4x sparse; anything else = 128x dense HCA (default) */hcaModeActive=(m!=='csa');requestRender(2)},setMoeOffset(n){moeAuto=false;setMoeOffset(((n|0)%MOE_N+MOE_N)%MOE_N);requestRender()},
+        setMode(m){const inf=m==='infer';modelKVCount=inf?4:0;kvAuto=false;in7Kv?.setCount(modelKVCount);modelKV?.(modelKVCount);requestRender(2)},setAttentionMode(m){/* 'csa' = 4x sparse; anything else = 128x dense HCA (default) */hcaModeActive=(m!=='csa');requestRender(2)},setMoeOffset(n){moeAuto=false;setMoeOffset(((n|0)%MOE_N+MOE_N)%MOE_N);requestRender()},
         setRouting(k, bias) {
           if (!Number.isFinite(k) || !Number.isFinite(bias)) return;
           routedK = Math.max(1, Math.min(8, Math.round(k)));
@@ -8433,15 +8313,11 @@ let gantryShell=null;
         resize(w,h){if(w>0&&h>0){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);perf.viewW=w;perf.viewH=h;requestRender()}},
         stats(){return {...perfInfo(),frames:frameCount,skin:SKIN,realm:currentRealm,flight:camFlight.active,playing:!isPaused,suspended,lit:moeLit.size,gateWeights:Object.fromEntries(moeLit)}}
       });
-      if(EMBED){isPaused=true;isolatedDemoActive=false;controlEnabled=false;moeAuto=kvAuto=false}
       compRecords.forEach(r=>r.animHooks.forEach(h=>h(1,.016)));
       in7Kv?.setCount(4);if(SKIN)applySkin(SKIN);setRealmVisible(QS.get('realm')||'ALL');
       if(QS.get('focus'))api.focus(QS.get('focus').split(','),{fly:false});if(QS.has('kv'))api.setKV(+QS.get('kv'));
-      if (EMBED) forwardJourneyKeys();
-      else {
-        deepLinkInit();
-        window.addEventListener('hashchange', deepLinkInit);
-      }
+      deepLinkInit();
+      window.addEventListener('hashchange', deepLinkInit);
     }
 
     // ?from=reader&pos=X#concept=Y: stop the tour, fly to the component, select it in the
@@ -8466,7 +8342,6 @@ let gantryShell=null;
     function initObservatory() {
       try {
         // Initialize all deferred THREE instances now that THREE is guaranteed defined
-        edgeMatrix = new THREE.Matrix4(); edgeInverse = new THREE.Matrix4(); edgePoint = new THREE.Vector3();
         tmpSkinColor = new THREE.Color();
         tmpSkinColor2 = new THREE.Color();
         savedOverviewCam.pos = new THREE.Vector3(0, 34, 62);
@@ -8503,7 +8378,7 @@ let gantryShell=null;
         const w = Math.max(1, (stage && stage.clientWidth) || window.innerWidth || 1024);
         const h = Math.max(1, (stage && stage.clientHeight) || window.innerHeight || 720);
 
-        const initBg = EMBED ? 0xf8f7f2 : (isLightMode ? 0xe8e5dc : 0x081118);
+        const initBg = isLightMode ? 0xe8e5dc : 0x081118;
         scene = new THREE.Scene();
         scene.background = new THREE.Color(initBg);
         scene.fog = new THREE.FogExp2(initBg, 0.0045);
@@ -8584,55 +8459,53 @@ let gantryShell=null;
         perfInitHud();
         perfBindLifecycle();
         perf.settleUntil = performance.now() + 1500; // ignore shader-compile frames in the governor
-        if(!EMBED)renderTOC();
-        if(!EMBED)bindUIEvents();
-        if (!EMBED) {
-          const returnSlot = document.getElementById('obsReturnSlot');
-          if (returnSlot) {
-            const back = document.createElement('a');
-            back.className = 'suite-return';
-            back.href = '../index.html#appendix';
-            back.textContent = '← Appendix';
-            returnSlot.appendChild(back);
+        renderTOC();
+        bindUIEvents();
+        const returnSlot = document.getElementById('obsReturnSlot');
+        if (returnSlot) {
+          const back = document.createElement('a');
+          back.className = 'suite-return';
+          back.href = '../index.html#appendix';
+          back.textContent = '← Appendix';
+          returnSlot.appendChild(back);
 
-            const qsMode = new URLSearchParams(location.search).get('mode');
-            if (qsMode === 'flythrough') {
-              let flyActive = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-              let flyIdx = 0;
-              let flyTimer = 0;
-              const flyBtn = document.createElement('button');
-              flyBtn.type = 'button';
-              flyBtn.className = 'suite-return';
-              flyBtn.style.marginLeft = '6px';
-              flyBtn.style.cursor = 'pointer';
-              const syncFly = () => {
-                flyBtn.textContent = flyActive ? 'Pause flight' : 'Resume flight';
-                flyBtn.setAttribute('aria-pressed', String(flyActive));
-              };
-              const stepFly = () => {
-                clearTimeout(flyTimer);
-                if (!flyActive) return;
-                enterPopOutFocus(flyIdx % COMPONENTS.length);
-                flyIdx = (flyIdx + 1) % COMPONENTS.length;
-                flyTimer = setTimeout(stepFly, 4200);
-              };
-              flyBtn.addEventListener('click', () => {
-                flyActive = !flyActive;
-                syncFly();
-                if (flyActive) stepFly();
-                else clearTimeout(flyTimer);
-              });
-              canvas.addEventListener('pointerdown', () => {
-                if (!flyActive) return;
-                flyActive = false;
-                clearTimeout(flyTimer);
-                syncFly();
-              }, { passive: true });
-              returnSlot.appendChild(flyBtn);
+          const qsMode = new URLSearchParams(location.search).get('mode');
+          if (qsMode === 'flythrough') {
+            let flyActive = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+            let flyIdx = 0;
+            let flyTimer = 0;
+            const flyBtn = document.createElement('button');
+            flyBtn.type = 'button';
+            flyBtn.className = 'suite-return';
+            flyBtn.style.marginLeft = '6px';
+            flyBtn.style.cursor = 'pointer';
+            const syncFly = () => {
+              flyBtn.textContent = flyActive ? 'Pause flight' : 'Resume flight';
+              flyBtn.setAttribute('aria-pressed', String(flyActive));
+            };
+            const stepFly = () => {
+              clearTimeout(flyTimer);
+              if (!flyActive) return;
+              enterPopOutFocus(flyIdx % COMPONENTS.length);
+              flyIdx = (flyIdx + 1) % COMPONENTS.length;
+              flyTimer = setTimeout(stepFly, 4200);
+            };
+            flyBtn.addEventListener('click', () => {
+              flyActive = !flyActive;
               syncFly();
-              if (flyActive) setTimeout(stepFly, 600);
-              else enterPopOutFocus(0);
-            }
+              if (flyActive) stepFly();
+              else clearTimeout(flyTimer);
+            });
+            canvas.addEventListener('pointerdown', () => {
+              if (!flyActive) return;
+              flyActive = false;
+              clearTimeout(flyTimer);
+              syncFly();
+            }, { passive: true });
+            returnSlot.appendChild(flyBtn);
+            syncFly();
+            if (flyActive) setTimeout(stepFly, 600);
+            else enterPopOutFocus(0);
           }
         }
         bindChromeMeasure();
@@ -8641,8 +8514,8 @@ let gantryShell=null;
           document.getElementById('tocDrawer').classList.add('collapsed');
           document.getElementById('tocReopenBtn').classList.add('visible');
         }
-        if(!EMBED)bindPanelInert();
-        if(!EMBED){applySceneTheme();watchExternalTheme()}
+        bindPanelInert();
+        applySceneTheme();watchExternalTheme();
         applyPauseUI();
         (function () {
           const b = document.getElementById('btnIsolatedDemo');

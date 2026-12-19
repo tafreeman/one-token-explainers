@@ -188,12 +188,6 @@
    "sha256": "1083f368c533ca6c29a5c10a29415cf1db3604e5358438fa76f0af105ad9d471"
   },
   {
-   "id": "COMP-f2cffd50278e",
-   "code": "complexity/function",
-   "reason": "Kept: one key filter for forwarded keystrokes; the conditions are the keys and modifiers to skip.",
-   "sha256": "63477f6132cc601450c755ad5921cd9ac52bb34cd0e260d1925d9143e0862e42"
-  },
-  {
    "id": "COMP-fbad379d418b",
    "code": "complexity/function",
    "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. One diagram beat's timeline; a keyframe table would replace the window checks.",

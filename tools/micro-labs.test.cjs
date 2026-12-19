@@ -322,28 +322,6 @@ test('Ch. 4 causal feature steering preserves 100% probability sum and shifts pr
   assert.ok(slice.every(v => v >= -1 && v <= 1));
 });
 
-test('scene focus messages trust only the parent window and its paired origin', () => {
-  const vm = require('node:vm');
-  const script = readFileSync(path.join(root, 'shared/obs-file-bridge.js'), 'utf8');
-  for (const location of [{protocol: 'https:', origin: 'https://example.test'}, {protocol: 'file:', origin: 'null'}]) {
-    let receive, focused = 0;
-    const parent = {}, child = {addEventListener: (name, handler) => {if (name === 'message') receive = handler;}};
-    const document = {addEventListener() {}, getElementById: id => {
-      assert.equal(id, 'threeCanvas');
-      return {focus: options => {assert.equal(options.preventScroll, true); focused++;}};
-    }};
-    vm.runInNewContext(script, {window: child, parent, location, document});
-    child.forwardJourneyKeys();
-    const data = {type: 'journey-focus-scene'}, origin = location.origin;
-    receive({source: {}, origin, data});
-    receive({source: parent, origin: 'https://other.test', data});
-    receive({source: parent, origin, data: {type: 'other'}});
-    assert.equal(focused, 0);
-    receive({source: parent, origin, data});
-    assert.equal(focused, 1);
-  }
-});
-
 test('KV residency: per-request size, tier ordering, linear recompute and a length-free break-even', () => {
   const {GB200} = lab;
   for (let exponent = 12; exponent <= 20; exponent++) {
@@ -381,45 +359,10 @@ test('TP/EP sharding traffic is zero unsharded and grows with group size and bat
   close(lab.shardComm(16, 1, 32).epBytes, lab.GB200.layers * lab.roofline(4096, 16, 32).decode.nvBytes);
 });
 
-test('lab and bridge stay below 75 KB; root entry stays independent of micro-labs', () => {
-  const size = ['micro-labs.js', 'obs-file-bridge.js'].reduce((sum, f) =>
-    sum + statSync(path.join(root, 'shared', f)).size, 0);
+test('lab stays below 75 KB; root entry stays independent of micro-labs', () => {
+  const size = statSync(path.join(root, 'shared', 'micro-labs.js')).size;
   assert.ok(size < 75000, size);
   assert.doesNotMatch(readFileSync(path.join(root, 'index.html'), 'utf8'), /micro-labs/);
-});
-
-test('isolated local-file frames exchange component data and routing commands', async () => {
-  const {MessageChannel} = require('node:worker_threads');
-  const vm = require('node:vm');
-  const script = readFileSync(path.join(root, 'shared', 'obs-file-bridge.js'), 'utf8');
-  const location = {protocol: 'file:'}, host = {};
-  const components = [{id: 'MD-2g', title: 'Router'}];
-  const pose = {pos: [1, 2, 3], target: [1, 0, 0]};
-  let receive, childPort, parentPort, finish;
-  const routed = new Promise(resolve => { finish = resolve; });
-  const child = {obs: {ready: Promise.resolve({components: () => components, poseFor: () => pose,
-    setRouting: (k, bias) => finish([k, bias])})},
-    addEventListener: (_, handler) => { receive = handler; }};
-  const contentWindow = {
-    get obs() { throw Object.assign(new Error('Opaque origin'), {name: 'SecurityError'}); },
-    postMessage(data, origin, ports) {
-      assert.equal(origin, '*');
-      childPort = ports[0];
-      receive({source: host, origin: 'null', data, ports});
-    }
-  };
-  vm.runInNewContext(script, {window: child, parent: host, location});
-  class Channel extends MessageChannel { constructor() { super(); parentPort = this.port1; } }
-  vm.runInNewContext(script, {window: host, parent: host, location, MessageChannel: Channel});
-  try {
-    const api = await host.journeyObservatory({contentWindow}, [{ch: 3, ids: ['MD-2g']}]);
-    assert.equal(api.getComponent('MD-2g').title, 'Router');
-    assert.equal(api.poseFor(['MD-2g']).target[0], 1);
-    api.setRouting(3, .55);
-    assert.deepEqual(await routed, [3, .55]);
-  } finally {
-    childPort?.close(); parentPort?.close();
-  }
 });
 
 /* ---------- change feedback: MicroLabs.flash / setValue and the orange selected state ---------- */
