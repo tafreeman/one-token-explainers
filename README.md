@@ -145,7 +145,7 @@ The recorded voices come from text-to-speech (TTS) services. The repo includes t
 - **Importer:** `node tools/import-narration.mjs --dir=<folder> --track=<track> --provider=elevenlabs --voice=<voice id>` takes recordings made elsewhere (named `<track>-<clip id>.mp3`), levels them to the same loudness, re-times the captions and updates the lock.
 - **API keys:** copy `.env.example` to `.env` and add `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, or both.
 - **Audio tools:** recording uses `ffmpeg` and `ffprobe`, which must be on your `PATH`.
-- **Access:** the TTS routes answer only requests from the same machine. To open them, for example in a hosted dev environment, set `TTS_ALLOW_REMOTE=1` in the server's environment. It is not read from `.env`.
+- **Access:** the TTS routes answer only requests from the same machine. To let other hosts read the status and plan, for example in a hosted dev environment, set `TTS_ALLOW_REMOTE=1` in the server's environment. Recording and committing clips still work only from the same machine. The setting is not read from `.env`.
 
 These routes spend API credit and overwrite narration files.
 
