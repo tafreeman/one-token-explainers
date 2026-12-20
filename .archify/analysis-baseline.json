@@ -53,7 +53,7 @@
    "id": "COMP-54fe0c436700",
    "code": "complexity/function",
    "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. One diagram beat's timeline; a keyframe table would replace the window checks.",
-   "sha256": "303a3136734da30bc953199e073e0c6bb57a3333f698afad70338fddaa460698"
+   "sha256": "7c81e44555bad30138c388dd36b8ac65be45cc1cc8c0de1d00601e3dae3eab40"
   },
   {
    "id": "COMP-565c610d713b",
@@ -191,7 +191,7 @@
    "id": "COMP-febfc31068d0",
    "code": "complexity/function",
    "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Diagram engine factory; the per-beat scenes inside it are the real units.",
-   "sha256": "12cb51ee208c293b9f4331a81be91c2e32f2d4fd863fc54dd8491f0d262f339b"
+   "sha256": "362f4a96712e9dee55d12f1b4920fff1a32e7fbeb1ef91024fea4f23a474f1d7"
   },
   {
    "id": "COMP-ff5dd1c3ac90",

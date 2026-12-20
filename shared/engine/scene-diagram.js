@@ -493,8 +493,8 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     const topBar=V(-4.2+23*0.24,yH+3.0+0.6,0);
     return {
       update(t){
-        const in71=activeStepId?activeStepId==='7.1':(t<0.235);
-        const in72=activeStepId?activeStepId==='7.2':(t>=0.235&&t<0.436);
+        const in71=activeStepId?activeStepId==='7.1':(t<0.248);
+        const in72=activeStepId?activeStepId==='7.2':(t>=0.248&&t<0.436);
         const in73=activeStepId?activeStepId==='7.3':(t>=0.436&&t<0.624);
         const in74=activeStepId?activeStepId==='7.4':(t>=0.624&&t<0.812);
         const in75=activeStepId?activeStepId==='7.5':(t>=0.812);
