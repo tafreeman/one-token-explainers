@@ -5,7 +5,7 @@ Thirty stops through DeepSeek-V4-Pro, the same model as the [story](../journey-s
 - **Open:** <https://tafreeman.github.io/one-token-explainers/journey-tour/> · local <http://localhost:8000/journey-tour/>
 - **Entry:** `index.html`. Deep links use `#stop-N`, for example [`#stop-17`](index.html#stop-17), the router.
 - **Depends on:**
-  - [`../shared/obs-core.html`](../shared/), the 3D engine, embedded with `?embed=1`.
+  - [`../shared/obs-core.html`](../shared/), the 3D engine.
   - [`../shared/journey-narration/`](../shared/journey-narration/), the clips and manifest.
   - Bricolage Grotesque from Google Fonts.
 - **Narration:**

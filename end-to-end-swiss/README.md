@@ -21,7 +21,7 @@ their existing URLs and are linked with explicit HTML paths for local-file use.
 - **Entry:** `index.html`
 - **Depends on:**
   - Three.js r128, bundled at [`../shared/vendor/three-r128.min.js`](../shared/vendor/). If that file is missing, [`../shared/three-loader.js`](../shared/three-loader.js) tries the cdnjs, unpkg and jsDelivr mirrors behind one SRI hash.
-  - From [`../shared/`](../shared/): `suite-theme.css`, `concept-map.js` and `concept-links.js` for suite navigation, and `obs-core.html` for the Observatory links.
+  - From [`../shared/`](../shared/): `suite-theme.css` and `concept-map.js` for suite navigation, and `obs-core.html` for the Observatory links.
   - Martian Mono and Roboto Flex from Google Fonts, with system fallbacks offline.
 - **Narration:**
   - 14 clips, 5:15 in total, ElevenLabs voice `TYKLc7ViOIGE13dSZYlK` on `eleven_v4`.

@@ -4,7 +4,7 @@
   const tracks = root ? (root.ReaderNarration || (root.OneTokenNarration && root.OneTokenNarration.deep) || null) : null;
   const spec = root ? root.OneTokenModelSpec : require('../model-spec.js');
   if (!spec) throw new Error('model-spec.js must load before stops-manifest.js (window.OneTokenModelSpec is missing)');
-  const links = root ? (root.ConceptRegistry || root.SuiteLinks) : require('../concept-registry.js');
+  const links = root ? root.ConceptRegistry : require('../concept-registry.js');
 
   const stages = [
     { name: 'Corpus', tokenForm: 'word in a document', glyphAxes: [151, 220] },

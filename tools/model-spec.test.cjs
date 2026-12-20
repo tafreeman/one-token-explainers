@@ -23,7 +23,7 @@ test('spec is deeply frozen and every fact has provenance and source', () => {
 });
 
 function loadManifest(s) {
-  const ctx = { window: { OneTokenModelSpec: s, ReaderNarration: {}, SuiteLinks: { resolve: () => null } } };
+  const ctx = { window: { OneTokenModelSpec: s, ReaderNarration: {}, ConceptRegistry: { resolve: () => null } } };
   vm.runInNewContext(readFileSync(path.join(root, 'shared/engine/stops-manifest.js'), 'utf8'), ctx);
   return ctx.window.ReaderManifest;
 }
@@ -41,7 +41,7 @@ test('a changed spec flags the right narration clips and manifest labels', async
 });
 
 test('stops-manifest fails clearly when the spec script is missing', () => {
-  const ctx = { window: { ReaderNarration: {}, SuiteLinks: {} } };
+  const ctx = { window: { ReaderNarration: {}, ConceptRegistry: {} } };
   assert.throws(() => vm.runInNewContext(readFileSync(path.join(root, 'shared/engine/stops-manifest.js'), 'utf8'), ctx), /model-spec\.js must load before/);
 });
 

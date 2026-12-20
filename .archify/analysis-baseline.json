@@ -20,22 +20,10 @@
    "sha256": "ccc0e80db89a01ea1596d0bac3dc19e6243600ec08ec1793b4be78109a8cf127"
   },
   {
-   "id": "COMP-311b3d3b0cb0",
-   "code": "complexity/function",
-   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Suite menu builds and wires its DOM in one function.",
-   "sha256": "d128c11083d0dc2e633d853d053274439b346e2d5246fd792ecda8b19fb99c1e"
-  },
-  {
    "id": "COMP-352d19763d5c",
    "code": "complexity/function",
    "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Tour mount wires the whole Everyday tour player.",
    "sha256": "87accc86f7d01cb1fda13d0d4fb9b9c7fd948cf51e93537da76de256219c4d78"
-  },
-  {
-   "id": "COMP-3a7c88bb159c",
-   "code": "complexity/function",
-   "reason": "Kept: places each reader stop's labs; one check per stop that has a lab.",
-   "sha256": "f141fe2058194c69f6eddf47da8d092516a80ba05353dbf2bf671bf4fc8f7c21"
   },
   {
    "id": "COMP-3d5df686187d",
@@ -72,24 +60,6 @@
    "code": "complexity/function",
    "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Stage pool draw loop.",
    "sha256": "e513823131c83786e88aeb8443d27c92b4cff299dc5bc3863377b8a9e3161bee"
-  },
-  {
-   "id": "COMP-592122be81dc",
-   "code": "complexity/function",
-   "reason": "Kept: glossary setup and its popover handlers.",
-   "sha256": "a29f1bc4a4fb66a83245543669dac974d590713fa1c49ac241d3134372fc2679"
-  },
-  {
-   "id": "COMP-5cc8c7bec20d",
-   "code": "complexity/function",
-   "reason": "Kept: each branch sets one optional URL parameter.",
-   "sha256": "5513f33c640a2027d1740d47dbb424ff29b1c5a91189d24897328687594965c0"
-  },
-  {
-   "id": "COMP-615cdadc2389",
-   "code": "complexity/function",
-   "reason": "Kept: flat stop-to-stage ladder; it reads as the mapping itself.",
-   "sha256": "d7581b3ba8ba3cd92a4173733bf24ba6f8a5502576a13fe1be62737daa4fac54"
   },
   {
    "id": "COMP-626ce4b11116",
@@ -134,22 +104,10 @@
    "sha256": "f08af40466632576ea47f49d33d7bd11a693c9c2b0553cc6fd571ef073246701"
   },
   {
-   "id": "COMP-7f78a430ae98",
-   "code": "complexity/function",
-   "reason": "Analysis grouping: the anonymous function is the module wrapper for stops-manifest.js, so its size is the whole file's data.",
-   "sha256": "f9dd9ff78cb10079ed41215a8809fe7edd37af398c4565058aa9d51863763439"
-  },
-  {
    "id": "COMP-85c789972315",
    "code": "complexity/function",
    "reason": "Kept: merges static meshes by material; the branches skip meshes that cannot merge.",
    "sha256": "a1d08c0b2ff62ed1ff298a7c593737c5eb7cc2d1360013ba5786891f6a06c3c7"
-  },
-  {
-   "id": "COMP-87314c76c4c2",
-   "code": "complexity/function",
-   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Glossary first-mention walker; an earliest-match helper would cut the nesting.",
-   "sha256": "da440eeebc6585117df9664af77202b482a146449a4aebbf196d52e6a3b5c579"
   },
   {
    "id": "COMP-8778f6eb2a98",
@@ -194,12 +152,6 @@
    "sha256": "d424e45fd971ea46058b4fda08cf4c778027d55aac1bb502c0b573f04885b81e"
   },
   {
-   "id": "COMP-bfcb314377e4",
-   "code": "complexity/function",
-   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Learning panel stage scene drawing.",
-   "sha256": "a5d01828c81643a48a0ccf1bfcd383e5e43dc38a796a92343ed3b06c41b029ad"
-  },
-  {
    "id": "COMP-c1bced23a175",
    "code": "complexity/function",
    "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Stage pool factory that owns slot, skin and overlay state.",
@@ -230,18 +182,6 @@
    "sha256": "1083f368c533ca6c29a5c10a29415cf1db3604e5358438fa76f0af105ad9d471"
   },
   {
-   "id": "COMP-f2cffd50278e",
-   "code": "complexity/function",
-   "reason": "Kept: one key filter for forwarded keystrokes; the conditions are the keys and modifiers to skip.",
-   "sha256": "63477f6132cc601450c755ad5921cd9ac52bb34cd0e260d1925d9143e0862e42"
-  },
-  {
-   "id": "COMP-f9d0c3fa8c2c",
-   "code": "complexity/function",
-   "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. Return chip; the stage label is a nested ternary that a small helper would replace.",
-   "sha256": "3c20da810414b0c2d90358adef0b8aaae38a2a92a4fb388535654553edab0a5a"
-  },
-  {
    "id": "COMP-fbad379d418b",
    "code": "complexity/function",
    "reason": "Real but deferred: browser-only rendering code with no Node test; split it after characterization tests pin the output. One diagram beat's timeline; a keyframe table would replace the window checks.",
@@ -269,7 +209,7 @@
    "id": "COUP-50f6a23905e2",
    "code": "coupling/internal-leak",
    "reason": "Analysis grouping: shared holds browser scripts that each page loads with its own script tags; there is no entry file to add.",
-   "sha256": "be7e55c02aa32b4eb58646b6cfaa5a72397ffea60a2ab68c3a199dc7b1791d80"
+   "sha256": "de2fbfa3c9dd80e1ac3505e4b145b4f3a3970a61d25209652947138e71588211"
   }
  ]
 }
