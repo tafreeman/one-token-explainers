@@ -1,0 +1,4 @@
+# Third-party and generated files, which are not ours to fix.
+paths-ignore:
+  - node_modules
+  - _audit
