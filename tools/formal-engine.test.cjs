@@ -60,6 +60,37 @@ function pick(rng, arr) {
   return arr[Math.floor(rng() * arr.length)];
 }
 
+// Quick and Story roll as one page (shared/journey-roll.js), which needs a browser's layout. These suites test the
+// controller, so it drives a stand-in with the same contract; tools/journey-roll.test.cjs covers the engine's own
+// maths and tools/simple-browser.cjs the real page.
+function rollStandIn(textNode, log) {
+  const real = require('../shared/journey-roll.js');
+  return {
+    ...real,
+    create() {
+      let on = false;
+      const node = () => textNode();
+      const note = (type, data = {}) => log.push({ type, ...data });
+      return {
+        begin() { on = true; note('begin'); },
+        end() { if (on) note('end'); on = false; },
+        head: node, host: node, interlude: node, outro: node,
+        ready(stops) { note('ready', { stops: stops.length }); },
+        setLive(i) { note('live', { i }); return null; },
+        mirror() {},
+        frame(_now, _dt, told, playing) { note('frame', { ...told, playing }); return false; },
+        goTo(i, advance) { note('goTo', { i, advance: Boolean(advance) }); },
+        cancel() { note('cancel'); }, settle() { note('settle'); },
+        stopAt: () => 0, restOf: () => 0, readLimit: () => 800,
+        get on() { return on; },
+        rides: () => false,
+        get travelling() { return false; },
+        get crossed() { return true; }
+      };
+    }
+  };
+}
+
 /* ============================================================================
  * 1. Explicit-State Model Checking of the Playback & Phase State Machine
  * ========================================================================== */
@@ -522,7 +553,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       'bar', 'barPath', 'barActions', 'pauseBtn', 'pauseLbl', 'mute', 'muteLbl', 'techBtn',
       'mainContent', 'entry', 'entryTitle', 'specimenTok', 'paths', 'loadError',
       'path', 'pathH1', 'figure', 'figHead', 'figRealm', 'figChapter', 'figTitle', 'figProv', 'figProvLbl', 'figProvNote', 'figProvRow', 'figProv2', 'figProvLbl2',
-      'mobFlip', 'begin', 'stage', 'stage2d', 'stageBridge', 'bridgeCap', 'slot3d',
+      'mobFlip', 'begin', 'stage', 'stage2d', 'lessonTools', 'slot3d',
       'track', 'text', 'appendix', 'apTitle', 'end', 'ride',
     ];
     const byId = new Map(ids.map((id) => [id, makeNode('div', id)]));
@@ -630,8 +661,8 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     });
     vm.runInContext(fs.readFileSync(path.join(ROOT, 'shared/journey-drawings.js'), 'utf8'), jdCtx);
     const realJD = jdWin.JourneyDrawings;
-    const drawRenders = [];
-    const stubDraw = () => ({ anchor: null, aspect: 1, cw: 480, mobile: false, m: 1, mt: 1, render(p) { drawRenders.push(p); } });
+    const rollLog = [];
+    const stubDraw = () => ({ anchor: null, aspect: 1, cw: 480, mobile: false, m: 1, mt: 1, render() {} });
     const JourneyDrawings = {
       ...realJD,
       ensureDefs() {},
@@ -650,6 +681,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       history: { pushState(_s, _t, url) { location.hash = url; } },
       matchMedia: (q) => (q.includes('prefers-reduced-motion') ? rmMedia : { matches: q.includes('min-width: 900px'), addEventListener() {} }),
       JourneyDrawings,
+      JourneyRoll: rollStandIn(() => byId.get('text'), rollLog),
       ConceptMap: require('../shared/concept-map.js'),
       OneTokenSpec: TokenSpec,
       DeepDetails: require('../shared/engine/deep-details.js'),
@@ -749,7 +781,7 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       setHidden,
       fireAllTimers,
       advanceTime(ms) { now += ms; },
-      drawRenders,
+      rollLog,
       setReducedMotion(on) { rmMedia.matches = on; for (const fn of rmMedia.listeners) fn({ matches: on }); },
       fireWindow(type, ev = {}) { for (const fn of winListeners.get(type) || []) fn({ type, ...ev }); },
       rafCount: () => rafCallbacks.size,
@@ -1077,22 +1109,26 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     assert.equal(vmEnv.rafCount(), 0, 'no frame loop under reduced motion');
   });
 
-  test('a paused jump within a drawn chapter lands the drawing on the destination, not part way', () => {
-    const landing = (search) => {
-      const vmEnv = bootIndexHtmlVm({ search });
-      vmEnv.navigate('#story');
-      vmEnv.api.go(1);
-      for (let k = 0; k < 6; k++) vmEnv.flushRaf();
-      vmEnv.api.setPaused(true);
-      vmEnv.flushRaf();
-      vmEnv.api.go(4);
-      vmEnv.flushRaf();
-      return { p: vmEnv.drawRenders.at(-1), raf: vmEnv.rafCount() };
-    };
-    const snapped = landing('?rm=1'); // reduced motion always snaps: the reference
-    const paused = landing('');
-    assert.ok(Math.abs(paused.p - snapped.p) < 1e-9, `paused jump drew p=${paused.p}, destination is ${snapped.p}`);
-    assert.equal(paused.raf, 0, 'no frames left running while paused');
+  test('the rolling page is told every stop, travels only when the narration moves on, and stops with Pause', () => {
+    const vmEnv = bootIndexHtmlVm();
+    const last = (type) => vmEnv.rollLog.filter((e) => e.type === type).at(-1);
+    vmEnv.navigate('#story');
+    assert.deepEqual(last('ready'), { type: 'ready', stops: MANIFESTS.story.clips.length });
+    vmEnv.audio.emit('ended'); // the narration finishes stop 0 by itself
+    assert.deepEqual(last('goTo'), { type: 'goTo', i: 1, advance: true }, 'an automatic advance rolls the page');
+    vmEnv.api.go(4);
+    assert.deepEqual(last('goTo'), { type: 'goTo', i: 4, advance: false }, 'a click is a jump, not a chapter ride');
+    vmEnv.flushRaf();
+    assert.equal(last('frame').i, 4);
+    vmEnv.api.setPaused(true);
+    assert.equal(vmEnv.rollLog.at(-1).type, 'settle', 'Pause lands the page where it was going');
+    vmEnv.flushRaf();
+    assert.equal(last('frame').playing, false);
+    assert.equal(vmEnv.rafCount(), 0, 'no frames left running while paused');
+    vmEnv.fireWindow('wheel', { deltaY: 120 });
+    assert.equal(last('cancel').type, 'cancel', 'the reader\'s wheel always takes the page');
+    vmEnv.navigate('#deep');
+    assert.equal(last('end').type, 'end', 'Deep leaves the rolling page');
   });
 
   test('Deep finale clips follow the token end to end (Spatial f1), not the compaction scene', () => {
@@ -2191,6 +2227,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
       vm.runInContext(fs.readFileSync(path.join(ROOT, 'shared/journey-drawings.js'), 'utf8'),
         vm.createContext({ window: jdWin, document: { documentElement: makeNode('html') }, location: { search: '' }, matchMedia: () => ({ matches: false }), URLSearchParams, console }));
       const stubDraw = () => ({ anchor: null, aspect: 1, cw: 480, mobile: false, m: 1, mt: 1, render() {} });
+      win.JourneyRoll = rollStandIn(() => nodesById.get('text'), []);
       win.JourneyDrawings = {
         ...jdWin.JourneyDrawings, ensureDefs() {}, setReducedMotion() {},
         releaseGate: stubDraw,
@@ -2214,7 +2251,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
 
     fireHash('#quick');
     const quickBatch = pendingScripts.splice(0);
-    assert.equal(quickBatch.length, 2, 'Quick only requests journey-drawings.js + quick.js (zero Three.js)');
+    assert.equal(quickBatch.length, 3, 'Quick only requests journey-drawings.js, journey-roll.js and quick.js (zero Three.js)');
 
     // Resolve Quick first (populate globals as the scripts would).
     stubJourneyDrawings();
@@ -2281,7 +2318,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     const resolveStory = async (env, hash) => {
       env.fireHash(hash);
       const batch = env.pendingScripts.splice(0);
-      assert.deepEqual(short(batch), ['concept-map.js', 'journey-drawings.js', 'narration/manifests/story.js'], 'Story starts with 2D code only');
+      assert.deepEqual(short(batch), ['concept-map.js', 'journey-drawings.js', 'journey-roll.js', 'narration/manifests/story.js'], 'Story starts with 2D code only');
       env.stubJourneyDrawings();
       env.win.ConceptMap = CM;
       env.win.OneTokenNarration.story = MANIFESTS.story;

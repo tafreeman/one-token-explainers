@@ -382,6 +382,9 @@ function buildS4(svg) {
   const KF = [[0, 300, 700, 0], [0.06, 290, 1290, 420], [0.11, 280, 1180, 440], [0.2, 300, 960, 420], [0.27, 360, 910, 470], [0.33, 360, 910, 470], [0.4, 280, 790, 420], [0.47, 300, 640, 420], [0.55, 300, 540, 420], [0.6, 300, 700, 0], [0.66, 300, 700, 0], [0.71, 320, 160, 420], [0.765, 320, 130, 420], [0.8, 300, 700, 0], [1, 300, 700, 0]];
   let bw = null, bwZoom = -1;
   const self = { anchor: a, timeAnim: true, m: 0, mt: 0, aspect: 2, mobile: false, cw: 400 };
+  // Overview and detail labels share the same places, so one set replaces the other; the camera may rest at any zoom.
+  const DETAIL_ZOOM = 0.56;
+  DET.style.transition = OV.style.transition = RM ? 'none' : 'opacity .25s';
   self.render = function (p, time) {
     let k = 0; while (k < KF.length - 2 && p > KF[k + 1][0]) k++;
     const A0 = KF[k], A1 = KF[k + 1], u = RM ? (p >= A1[0] - 1e-6 ? 1 : 0) : sstep(lin(p, A0[0], A1[0]));
@@ -395,7 +398,7 @@ function buildS4(svg) {
     const cy = lerp(A0[2], A1[2], u);
     svg.setAttribute('viewBox', `${(cx - w / 2).toFixed(1)} ${(cy - h / 2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`);
     const zoom = self.cw / w; svg.style.setProperty('--sw', (1.25 / zoom).toFixed(3) + 'px'); svg.style.setProperty('--fs', (1 / zoom).toFixed(4));
-    const det = clamp((zoom - 0.50) / 0.08); op(DET, det); op(OV, 1 - det); OV.style.fontSize = Math.max(30, 12.5 / zoom).toFixed(1) + 'px';
+    const det = zoom >= DETAIL_ZOOM ? 1 : 0; op(DET, det); op(OV, 1 - det); OV.style.fontSize = Math.max(30, 12.5 / zoom).toFixed(1) + 'px';
     const m = clamp(self.m), trainA = 1 - m;
     const q = fwd.at(p); place(a, q.x, q.y);
     fPath.style.strokeDasharray = `${q.L.toFixed(1)} ${(fwd.total + 10).toFixed(1)}`;
@@ -428,7 +431,7 @@ function buildS5(svg) {
   segs.forEach(([x1, y1, x2, y2]) => E('path', { d: `M${x1} ${y1} L${x2} ${y2}`, class: 'ln strong', 'marker-end': 'url(#mD)' }, r));
   E('path', { d: 'M332 182 H400', class: 'ln strong', 'marker-end': 'url(#mD)', 'marker-start': 'url(#mD)' }, r); const fwdLab = T(r, 366, 172, 'forward ↑', 'tiny', { 'text-anchor': 'middle' });
   E('path', { d: 'M290 270 C290 240 380 240 380 268', class: 'ln strong', 'marker-end': 'url(#mD)' }, r); const nextLab = T(r, 335, 234, 'next token', 'tiny', { 'text-anchor': 'middle' });
-  T(r, 402, 50, 'often compute-limited', 'tiny', { 'text-anchor': 'middle' });
+  T(r, 464, 50, 'often compute-limited', 'tiny', { 'text-anchor': 'end' });
   const NODES = [['client', 24, 60], ['gate', 136, 60], ['batch', 248, 60], ['prefill', 360, 60], ['decode', 360, 270], ['sampler', 248, 270], ['guardrail', 136, 270], ['stream', 24, 270]];
   P5.NODES = NODES.map(([, x, y]) => [x - 3, y - 3, x + 87, y + 43]);
   const nodes = {}; NODES.forEach(([n, x, y]) => { const g = E('g', null, r); E('rect', { x: x - 3, y, width: 90, height: 40, rx: 10, fill: '#fff', stroke: '#CFD5E1' }, g); const hl = E('rect', { x: x - 3, y, width: 90, height: 40, rx: 10, fill: 'url(#gAccF)', opacity: 0 }, g); const t = T(g, x + 42, y + 25, n, 'lab', { 'text-anchor': 'middle', 'font-size': 14 }); nodes[n] = { hl, t }; });

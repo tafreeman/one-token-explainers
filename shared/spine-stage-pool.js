@@ -122,6 +122,8 @@
     return readerSkins.get(p);
   }
 
+  const roomHex = value => /^#[0-9a-f]{6}$/i.test(value || '') ? parseInt(value.slice(1), 16) : null;
+
   function inferSlotSkin(slot) {
     const raw = slot?.dataset?.skin;
     if (raw && Object.hasOwn(SKINS, raw)) return raw;
@@ -323,6 +325,7 @@
     let pixelRatio = 0;
     let moving = false;
     let snapNext = false;
+    let blank = true; // the canvas has been cleared and not drawn since
     let cameraRig, lastSet, entrance;
     let suspended = false;
     let lost = false;
@@ -395,7 +398,7 @@
       }
     }
 
-    function applySkin(engine, currentSceneObj, skinName) {
+    function applySkin(engine, currentSceneObj, skinName, bgHex) {
       const skin = normalizeSkin(skinName);
       const spec = externalState.palette ? readerSkin(externalState.palette) : SKINS[skin];
       const scene = currentSceneObj?.scene;
@@ -414,10 +417,11 @@
         if (externalState.palette || engine === 'studio') return skin;
       } else if (engine === 'studio') return skin;
 
-      if (scene.background?.isColor) scene.background.setHex(spec.bgHex);
-      else scene.background = new THREE.Color(spec.bgHex);
+      const ground = bgHex ?? spec.bgHex;
+      if (scene.background?.isColor) scene.background.setHex(ground);
+      else scene.background = new THREE.Color(ground);
 
-      if (scene.fog?.color) scene.fog.color.setHex(spec.bgHex);
+      if (scene.fog?.color) scene.fog.color.setHex(ground);
 
       if (engine === 'diagram') {
         scene.traverse(obj => {
@@ -721,7 +725,8 @@
           camera,
           studioBeat,
           skin,
-          bgHex: externalState.palette ? readerSkin(externalState.palette).bgHex : SKINS[skin].bgHex,
+          // A slot on the rolling page names its room's colour, so the scene has no edge against the page.
+          bgHex: externalState.palette ? readerSkin(externalState.palette).bgHex : roomHex(ds.room) ?? SKINS[skin].bgHex,
           palette: externalState.palette,
           reducedMotion: Boolean(externalState.reducedMotion || externalState.model?.reduced),
           model: externalState.model,
@@ -754,6 +759,7 @@
         s.camera,
         s.studioBeat,
         s.look,
+        s.bgHex,
         s.palette?.theme,
         s.reducedMotion,
         s.model?.id,
@@ -817,6 +823,7 @@
         pixelRatio = scale;
         renderer.setPixelRatio(pixelRatio);
         renderer.setSize(width, height, false);
+        blank = true;
       }
 
       const slotChanged = renderedSlot !== slot;
@@ -873,7 +880,7 @@
         );
         // Scene updates can restore their own environment and light state.
         // Apply the selected finish to the complete, current assembly.
-        applySkin(engine, current, skin);
+        applySkin(engine, current, skin, sceneState.bgHex);
         snapNext = false;
         moving = Boolean(pinState?.moving);
 
@@ -884,6 +891,12 @@
             toneMapping: studio ? THREE.ACESFilmicToneMapping : spatialToneMapping,
             exposure: studio ? (current.exposure ?? 1) : (current.exposure ?? 1.04)
           });
+          if (drawn.pending) { // keep the last picture, or the slot's still one, until this scene draws without a stall
+            if (blank || slotChanged) hideOverlay(); else hidePin();
+            snapNext = true;
+            drawn.pending.then(schedule);
+            return;
+          }
           calls = drawn.calls;
           lastTriangles = drawn.triangles;
         } else {
@@ -906,6 +919,7 @@
         }
 
         frames += 1;
+        blank = false;
         lastFrame = pinState?.frame || null;
         renderedEngine = engine;
         renderedSkin = skin;

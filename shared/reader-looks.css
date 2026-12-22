@@ -17,7 +17,7 @@ html[data-theme="studio"] {
   --stage-light: 2.35; --stage-edge: 1.45; --stage-glass: .11;
   --stage-gain: 1.18; --stage-width: 2; --stage-radius: 16px;
 }
-html[data-theme="studio"] :is(.tok,.begin,.stage-tok,.sb.is-here .sb-n,.paths a:is(:hover,:focus-visible) .p-arrow) { color: var(--ground); }
+html[data-theme="studio"] :is(.tok,.begin,.roll-tok,.sb.is-here .sb-n,.paths a:is(:hover,:focus-visible) .p-arrow) { color: var(--ground); }
 html[data-theme="studio"] .tw { background: var(--training-tint); }
 html[data-theme="studio"] .prov[data-kind="mixed"] { background: var(--tool-tint); border-color: var(--tool-rule); }
 html[data-theme="studio"] .stage { border-color: var(--stage-lines); }

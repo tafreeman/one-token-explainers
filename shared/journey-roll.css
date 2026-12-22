@@ -1,0 +1,217 @@
+/* The rolling journey (Quick and Story). See journey-roll.js for the scenes these classes dress.
+   A room is one skin: its ground, its ink and its accents change together, so text always sits on a pair that
+   holds 4.5:1. An act keeps its own skin; the bars and the spans follow html.on-dark as the room turns. */
+
+/* ---------- Rooms ---------- */
+.roll-room, .roll-room i { position: fixed; inset: 0; pointer-events: none; }
+.roll-room { z-index: -1; background: #ECEAE3; contain: strict; }
+.rr-dots { background-image: radial-gradient(circle at 12px 12px, var(--gd, rgba(28, 36, 64, .2)) 0 1px, transparent 1.6px); background-size: 24px 24px; }
+.rr-lines { background-image: linear-gradient(var(--gl, transparent) 1px, transparent 1px), linear-gradient(90deg, var(--gl, transparent) 1px, transparent 1px); background-size: 24px 24px; }
+.rr-major { background-image: linear-gradient(rgba(255, 255, 255, .1) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .1) 1px, transparent 1px); background-size: 120px 120px; }
+.roll-room.is-themed { background: var(--ground); }
+.roll-room.is-themed i { display: none; }
+
+/* The page's paper is a step darker than the old panel's, so the quietest grey steps down with it. */
+html.is-rolling:not([data-theme]) { --faint: #5F5B54; --room-ink: #16181A; }
+html.is-rolling.on-dark:not([data-theme]) { --room-ink: #F3F5FA; }
+.is-roll .act.skin-key, .is-roll .act.skin-bp,
+html.on-dark .is-roll :is(.span, .roll-flat), html.on-dark .bar, html.on-dark .is-roll .figure {
+  --ink: #F3F5FA; --muted: #C4CCDC; --faint: #AEB9CC; --ground: #101720; --plate: #1B2532; --inset: #131B26; --line: #3D4A5E;
+  --token-edge: #FFA88C; --fault: #FFA184; --attention: #A6C2FF; --cache: #E8C685; --cache-on-tint: #FFDA92; --tool: #83D8B4;
+  --training-tint: #382523; --training-rule: #754236; --inference-tint: #1A2A47; --inference-rule: #3F639B;
+  --cache-tint: #332B20; --cache-rule: #6C5430; --tool-tint: #112F2C; --tool-rule: #2B6356;
+  --hue-train: #FFA184; --hue-model: #A6C2FF; --hue-serve: #E8C685; --hue-tools: #83D8B4;
+  color: var(--ink);
+}
+.is-roll .act.skin-bp { --ground: #1B3043; --plate: #23394E; --inset: #16293A; --line: #4C6782; }
+html:is(.on-dark) .is-roll :is(.span, .roll-flat, .figure) { --ground: #1B3043; --plate: #23394E; --inset: #16293A; --line: #4C6782; }
+/* Half way between two rooms only full-strength ink reads, so every quiet tone steps up until the turn is over. */
+html.is-dusk .bar, html.is-dusk .is-roll :is(.span, .roll-flat, .figure) { --ink: #000; --muted: #000; --faint: #000; --fault: #000; --attention: #000; --token-edge: #000; --line: currentColor; }
+html.is-dusk.on-dark .bar, html.is-dusk.on-dark .is-roll :is(.span, .roll-flat, .figure) { --ink: #fff; --muted: #fff; --faint: #fff; --fault: #fff; --attention: #fff; --token-edge: #fff; }
+/* A theme lights every room itself, so its own tokens win over the skins above. */
+html[data-theme] .is-roll .act:is(.skin-key, .skin-bp) {
+  --ink: inherit; --muted: inherit; --faint: inherit; --ground: inherit; --plate: inherit; --inset: inherit; --line: inherit;
+  --token-edge: inherit; --fault: inherit; --attention: inherit; --cache: inherit; --cache-on-tint: inherit; --tool: inherit;
+  --training-tint: inherit; --training-rule: inherit; --inference-tint: inherit; --inference-rule: inherit;
+  --cache-tint: inherit; --cache-rule: inherit; --tool-tint: inherit; --tool-rule: inherit;
+  --hue-train: inherit; --hue-model: inherit; --hue-serve: inherit; --hue-tools: inherit;
+}
+
+/* ---------- The two bars ---------- */
+html.is-rolling { overflow-anchor: none; }
+html.is-rolling .bar { color: var(--ink); backdrop-filter: none; border-bottom-color: transparent; background: var(--ground); }
+html.is-rolling .bar .mark { color: var(--ink); }
+.path.is-roll { display: block; padding: 0; overflow-x: clip; }
+.is-roll .figure {
+  position: fixed; inset: auto 0 0; top: auto; z-index: 6; height: auto; margin: 0;
+  padding: 0 var(--gut) env(safe-area-inset-bottom); background: var(--ground); color: var(--ink);
+}
+.is-roll .fig-plate { height: auto; padding: 0; gap: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.is-roll .fig-head.swap > * { animation: none; }
+/* With no act on screen the live stage waits in the bar, out of sight, so it never takes a column of it. */
+.is-roll .fig-plate > #stage, .is-roll .fig-plate > #lessonTools { display: none; }
+.is-roll .fig-chapter { color: var(--ink); }
+html:not([data-theme]) .is-roll .begin { color: #16181A; }
+html.on-dark .is-roll .prov[data-kind="mixed"], .is-roll .act:is(.skin-key, .skin-bp) .prov[data-kind="mixed"] { background: var(--tool-tint); border-color: var(--tool-rule); }
+.is-roll .ride { border-color: #B8320D; color: #16181A; }
+.is-roll .ride.is-inference { box-shadow: 0 0 0 2.5px var(--ground), 0 0 0 4.5px var(--attention); }
+.is-roll .realm-pill[data-realm="freeze"] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+/* While Begin waits it takes the chapter's place; the headline above already names the chapter. */
+.is-roll .fig-head:has(.begin:not([hidden])) :is(.realm-pill, .fig-chapter) { display: none; }
+@media (min-width: 900px) {
+  .is-roll .fig-plate { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr) minmax(0, 1fr); align-items: center; column-gap: clamp(20px, 3vw, 48px); height: 72px; }
+  .is-roll .fig-head { flex-wrap: nowrap; padding: 0; gap: 12px; min-height: 0; }
+  .is-roll .fig-chapter { font-size: 1.12rem; overflow: hidden; text-overflow: ellipsis; }
+  .is-roll .fig-sub { display: none; }
+  .is-roll .fig-head .begin { flex: none; margin: 0; }
+  .is-roll .track { order: 0; margin: 0 26px; height: 60px; }
+  .is-roll .fig-prov:not([hidden]) { order: 1; margin: 0; justify-content: flex-end; }
+  .is-roll .fig-prov-note { flex: 0 1 auto; }
+}
+
+/* ---------- Acts ---------- */
+.is-roll .text { max-width: none; padding: 0; }
+.is-roll .act { position: relative; padding: 0 var(--gut); }
+.act-head { min-height: 62svh; display: grid; align-content: center; }
+.is-roll .chap {
+  display: block; margin: 0; padding: 0; border: 0; color: var(--room-ink, var(--ink)); max-width: 14ch;
+  font-size: clamp(2.9rem, 8.2vw, 6rem); font-weight: 780; font-stretch: 76%; line-height: .98; letter-spacing: -.022em; text-wrap: balance;
+}
+.is-flipped .act-head { justify-items: end; text-align: right; }
+.act-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+.act-stage { position: sticky; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); z-index: 1; }
+.act-stage > .stage { grid-area: 1 / 1; }
+.is-roll .stage, .is-roll #stage {
+  position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); height: auto; min-height: 0; min-width: 0;
+  border: 0; border-radius: 0; background: none; overflow: visible; transition: none;
+}
+html:not([data-theme]) .is-roll .stage.skin-light { --stage-bg: #ECEAE3; --sv-ink2: #4A5163; }
+html:not([data-theme]) .is-roll .stage.skin-key { --stage-bg: #101720; }
+html:not([data-theme]) .is-roll .stage.skin-bp { --stage-bg: #1B3043; }
+.act-cell { position: relative; min-width: 0; min-height: 0; overflow: clip; overflow-clip-margin: 10px; }
+/* The page already carries the room's dots, so a drawing never lays its own over them. */
+.is-roll .sv rect[fill^="url(#dots"] { display: none; }
+.is-roll .sv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+/* The camera climbs a tower taller than the stage: it leaves softly at the top and bottom, not at a cut edge. */
+.act[data-act="ch4"] .act-cell { overflow: hidden; mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); }
+.is-roll .stage-2d { background: none; }
+.is-roll .stage .stage-3d { border: 0; }
+.is-roll .stage:not(.has-band) .stage-3d { display: none; }
+.is-roll .stage-3d .spine-stage-slot { border-radius: 14px; }
+.is-roll .stage-focus { box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--stage-bg) 46%, transparent); }
+.is-roll .stop { min-width: 0; }
+.is-roll .stop h3 { font-size: clamp(1.55rem, 2.3vw, 2.15rem); font-weight: 720; font-stretch: 84%; line-height: 1.12; letter-spacing: -.016em; margin-bottom: .55em; text-wrap: balance; color: var(--muted); }
+.is-roll .stop.is-here h3 { color: var(--ink); }
+.is-roll .stop p.spoken { font-size: 1.2rem; line-height: 1.52; max-width: 36rem; }
+.is-roll .act:is(.skin-key, .skin-bp) .tw, html.on-dark .is-roll .span .tw { color: #FFB9A3; background: rgba(255, 74, 28, .24); }
+html[data-theme] .is-roll .act .tw { color: var(--token-edge); }
+
+@media (min-width: 900px) {
+  .act-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); column-gap: clamp(36px, 5vw, 88px); }
+  .is-flipped .act-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+  .is-flipped .act-stage { grid-column: 2; grid-row: 1; }
+  .is-flipped .act-text { grid-column: 1; grid-row: 1; }
+  .act-stage { top: calc(var(--bar) + 12px); height: calc(100svh - var(--bar) - 72px - 28px); align-self: start; }
+  .act-text { padding: 3svh 0 10svh; }
+  .act-text .stop { min-height: 78svh; padding: 0; display: flex; flex-direction: column; justify-content: center; }
+  .is-roll .act-stage.has-band > :is(.act-draw, #stage) { grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr); row-gap: 12px; }
+}
+@media (min-width: 1280px) {
+  /* The tower and its 3D twin stand side by side, so their act gives the stage two thirds of the page. */
+  .is-flipped[data-act="ch4"] .act-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: clamp(32px, 4vw, 64px); }
+  .is-roll .act-stage.has-band.band-side > :is(.act-draw, #stage) { grid-template: minmax(0, 1fr) / minmax(372px, .85fr) minmax(0, 1.15fr); column-gap: 12px; }
+}
+
+/* ---------- Spans ---------- */
+.span { position: relative; min-height: 126svh; padding: 0 var(--gut); display: grid; align-content: center; justify-items: center; gap: clamp(20px, 5svh, 56px); color: var(--ink); transition: color .25s; }
+.span-cap { max-width: 19ch; text-align: center; font-size: clamp(2rem, 5.2vw, 4.25rem); font-weight: 740; font-stretch: 80%; line-height: 1.04; letter-spacing: -.02em; text-wrap: balance; }
+.span-draw { width: min(100%, 1080px, 108svh); aspect-ratio: 480 / 220; }
+.span .skin-auto { --sv-ink: #141824; --sv-ink2: #4A5163; --sv-line: #8E99AC; --sv-strong: #3A4254; --sv-chip: #EEF1F7; --sv-faint: #C5CDDA; }
+html.on-dark .span .skin-auto { --sv-ink: #fff; --sv-ink2: rgba(255, 255, 255, .84); --sv-line: rgba(255, 255, 255, .7); --sv-strong: #fff; --sv-chip: rgba(255, 255, 255, .08); --sv-faint: rgba(255, 255, 255, .3); }
+.span.is-lead { min-height: calc(100svh - var(--bar) - 72px); align-content: center; padding-block: 4svh 12svh; }
+.span.is-lead .span-draw { width: min(100%, 860px, 78svh); }
+.span-text { max-width: 44rem; }
+.is-roll .stop.lead { padding: 0; }
+.is-roll .stop.lead p.spoken { font-size: clamp(1.2rem, 1.7vw, 1.45rem); line-height: 1.48; max-width: none; }
+
+/* A flat scene has a docking place for the token instead of a drawing. */
+.roll-flat { padding: 16svh var(--gut); display: grid; justify-items: center; gap: 28px; color: var(--ink); }
+.roll-dock { display: block; width: 92px; height: 44px; }
+.is-roll .phase-shift { margin: 0; width: min(100%, 56rem); padding: clamp(20px, 3vw, 36px); border-color: var(--line); gap: 18px; }
+.is-roll .phase-shift-tags { font-size: 12px; }
+.is-roll .phase-shift-tags .ps-b { color: var(--ground); }
+.is-roll .end { margin: 0; padding: 0; border: 0; justify-items: center; text-align: center; max-width: 44rem; }
+.is-roll .end h2 { font-size: clamp(2.2rem, 5.6vw, 4.5rem); font-weight: 780; font-stretch: 76%; line-height: 1; text-wrap: balance; }
+.is-roll .end-links { justify-content: center; }
+.roll-flat.is-end { min-height: 100svh; align-content: center; padding-bottom: calc(72px + 10svh); }
+
+/* The room's grid runs up to the live 3D picture and stops there, which drew an edge: let the picture's rim dissolve.
+   The live canvas floats over its slot from the body, so it needs the same rim as the still that waits there. */
+.is-roll .act-stage .stage-3d, html.is-rolling .spine-pool-canvas {
+  --rim: clamp(20px, 3vw, 48px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--rim), #000 calc(100% - var(--rim)), transparent), linear-gradient(transparent, #000 var(--rim), #000 calc(100% - var(--rim)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--rim), #000 calc(100% - var(--rim)), transparent), linear-gradient(transparent, #000 var(--rim), #000 calc(100% - var(--rim)), transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+
+/* ---------- The token ---------- */
+.roll-trail { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: visible; }
+.roll-trail path { fill: #FF4A1C; fill-opacity: .34; }
+.roll-tok {
+  position: fixed; left: 0; top: 0; z-index: 4; display: grid; place-items: center; pointer-events: none; border-radius: 999px;
+  border: 2px solid #B8320D; background: rgb(255 74 28 / var(--fill, 1)); color: #16181A; font: 660 16px/1 var(--sans); white-space: nowrap;
+  box-shadow: 0 6px 18px -6px rgba(60, 18, 4, .5);
+}
+.roll-tok[hidden] { display: none; }
+/* As a ring it stands in for the drawing's own dot, so it keeps a solid heart: the token is the one thing you never lose. */
+.roll-tok::before {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 44%; aspect-ratio: 1; border-radius: 50%;
+  background: #FF4A1C; opacity: calc(1 - var(--fill, 1));
+}
+/* In a dark room it carries its own light, as a lantern would. */
+.roll-tok::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; margin: -120px 0 0 -120px; z-index: -1;
+  background: radial-gradient(closest-side, rgba(255, 128, 78, .34), rgba(255, 128, 78, .12) 45%, rgba(255, 128, 78, 0)); opacity: 0; transition: opacity .3s;
+}
+html.on-dark .roll-tok::after { opacity: 1; }
+html.on-dark .roll-tok { border-color: #FF8A68; }
+.roll-tok b { font-weight: inherit; }
+
+/* ---------- Phones: the stage pins under the bar and the stops roll beneath it ---------- */
+@media (max-width: 899px) {
+  .act-head { min-height: 46svh; }
+  .act-stage { top: var(--bar); height: 44svh; margin: 0 calc(-1 * var(--gut)); padding: 6px 12px 8px; z-index: 2; background: var(--room, var(--ground)); }
+  .is-roll .act { --room: #ECEAE3; }
+  .is-roll .act.skin-key { --room: #101720; }
+  .is-roll .act.skin-bp { --room: #1B3043; }
+  html[data-theme] .is-roll .act { --room: var(--ground); }
+  .act-text { padding: 14px 0 22svh; }
+  .act-text .stop { min-height: 44svh; padding: 8px 0 28px; }
+  .is-roll .stop p.spoken { font-size: 1.1rem; }
+  .is-roll .act-stage.has-band > .stage .stage-3d { display: none; }
+  /* The 2D/3D switch sits on the stage it switches, which leaves the bar to the chapter and its source. */
+  .act-stage > .mob-flip { position: absolute; right: 12px; bottom: 10px; z-index: 5; height: 44px; min-width: 52px; background: var(--plate); color: var(--ink); }
+  .act-stage.has-band.mob-3d > .act-draw { visibility: hidden; }
+  .is-roll .act-stage.has-band.mob-3d > .stage .stage-2d { display: none; }
+  .is-roll .act-stage.has-band.mob-3d > .stage .stage-3d { display: block; }
+  .span { min-height: 104svh; }
+  .span.is-lead { padding-block: 3svh 16svh; gap: 22px; }
+  .is-roll .figure { padding: 6px 12px max(4px, env(safe-area-inset-bottom)); }
+  .is-roll .fig-head { flex-wrap: nowrap; padding: 0 2px; min-height: 30px; }
+  .is-roll .fig-sub { flex: none; }
+  .is-roll .fig-title { display: none; }
+  .is-roll .fig-chapter { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .is-roll .fig-head:has(.begin:not([hidden])) .realm-pill { display: none; }
+  .is-roll .fig-head .begin { flex: none; margin: 0; height: 38px; padding-inline: clamp(9px, 3.2vw, 14px); }
+  .is-roll .track { height: 40px; margin: 0 16px; }
+  .is-roll .track .st b, .is-roll .track-half, .is-roll .track-gate span { display: none; }
+  .is-roll .track-rail, .is-roll .track-done { top: 19px; }
+  .is-roll .track .st { top: 7px; }
+  .is-roll .track-gate { top: 6px; height: 26px; }
+  .is-roll .ride { top: 8px; }
+  .is-roll .ride-baked { top: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.rm) .is-roll .text.arrive > :nth-child(-n+4) { animation: none; }
+  html:not(.rm) .is-roll .text.arrive > :first-child { animation: arrive .5s var(--ease) backwards; }
+}
