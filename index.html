@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme-host="custom">
+<html lang="en" data-theme-host="custom" data-default-theme="original">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -26,6 +26,12 @@
   --token: #FF4A1C; --token-edge: #B8320D;
   --attention: #1E4EC8; --cache: #855D14; --tool: #1C6B4C; --fault: #9E3E22;
   --cache-on-tint: #74500F; /* brass that keeps 5:1 on its own .14 tint inside the Deep drawer */
+  --training-tint: #FBECE6; --training-rule: #E2B5A4; --inference-tint: #E9EFFC; --inference-rule: #B4C6F0;
+  --cache-tint: #F8F2E4; --cache-rule: #DCC9A0; --tool-tint: #EBF4EF; --tool-rule: #A8CBB9;
+  /* Chapter hues, in the system's own accents. Training is one long process, so its chapters share the fault terracotta;
+     inference is three different systems, so it splits: the model in attention cobalt, serving in cache brass, the tool
+     loop in tool pine. CH_HUE and STAGE_HUE in the script assign them; [data-hue] below turns a name into --hue. */
+  --hue-train: var(--fault); --hue-model: var(--attention); --hue-serve: var(--cache); --hue-tools: var(--tool);
   --sans: "Roboto Flex", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   --mono: "Martian Mono", ui-monospace, Consolas, monospace;
   --ease: cubic-bezier(.16, 1, .3, 1);
@@ -35,6 +41,10 @@
   color-scheme: light;
 }
 @media (min-width: 900px) { :root { --gut: max(40px, env(safe-area-inset-left)); } }
+[data-hue="train"] { --hue: var(--hue-train); --hue-tint: var(--training-tint); --hue-rule: var(--training-rule); }
+[data-hue="model"] { --hue: var(--hue-model); --hue-tint: var(--inference-tint); --hue-rule: var(--inference-rule); }
+[data-hue="serve"] { --hue: var(--hue-serve); --hue-tint: var(--cache-tint); --hue-rule: var(--cache-rule); }
+[data-hue="tools"] { --hue: var(--hue-tools); --hue-tint: var(--tool-tint); --hue-rule: var(--tool-rule); }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: rgba(255, 74, 28, .14); scrollbar-color: rgba(82, 87, 93, .4) transparent; scrollbar-width: thin; }
@@ -52,7 +62,7 @@ h1, h2, h3, p { margin: 0; }
 
 .tok { display: inline-block; padding: .1em .55em .12em; border: 1.5px solid var(--token-edge); border-radius: 999px; background: var(--token); color: var(--ink); font-weight: 640; line-height: 1.15; white-space: nowrap; }
 
-/* Bar: wordmark, path name, pause and mute. Nothing else. */
+/* Bar: wordmark, path name, transport and appearance. */
 .bar { position: sticky; top: 0; z-index: 6; height: var(--bar); display: flex; align-items: center; gap: 12px; padding: 0 var(--gut); background: rgba(246, 245, 242, .94); border-bottom: 1px solid transparent; transition: border-color .3s; }
 .bar.is-scrolled { border-bottom-color: var(--line); }
 @supports (backdrop-filter: blur(8px)) { .bar { background: rgba(246, 245, 242, .82); backdrop-filter: saturate(1.4) blur(10px); } }
@@ -76,13 +86,86 @@ h1, h2, h3, p { margin: 0; }
 }
 
 /* ---------- Entry ---------- */
-.entry { min-height: calc(100svh - var(--bar)); padding: clamp(32px, 7vh, 88px) var(--gut) 48px; display: grid; gap: clamp(28px, 4.5vh, 48px); align-content: center; }
-@media (min-width: 900px) { .entry { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); column-gap: clamp(48px, 7vw, 120px); align-items: end; } }
-.entry h1 { font-size: clamp(3.1rem, 8.4vw, 6rem); font-weight: 780; font-stretch: 76%; line-height: 1; letter-spacing: -.022em; text-wrap: balance; }
-.stand { margin-top: 22px; max-width: 30ch; font-size: clamp(1.1rem, 1.7vw, 1.3rem); line-height: 1.45; color: var(--muted); text-wrap: pretty; }
-.specimen { margin-top: clamp(28px, 5vh, 56px); font-size: clamp(1.6rem, 3.2vw, 2.4rem); line-height: 1.35; font-weight: 450; font-stretch: 96%; letter-spacing: -.012em; color: var(--muted); }
-.specimen .tok { margin: 0 .04em; }
+/* A masthead, then the journey itself: the specimen sentence over the rail every path rides (five training stages, the
+   weights freeze, seven that answer you), then the three ways to ride it. Reference material sits below the fold. */
+.entry { min-height: calc(100svh - var(--bar)); padding: clamp(28px, 6vh, 72px) var(--gut) 64px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+/* The headline also yields to short viewports (laptops at 720, phones on their side) so the rail and paths stay in view. */
+.entry-kicker, .path-heading, .model-copy { display: none; }
+.entry h1 { font-size: clamp(3.1rem, min(8.4vw, 12svh), 6rem); font-weight: 780; font-stretch: 76%; line-height: .98; letter-spacing: -.022em; text-wrap: balance; }
+.stand { margin-top: 20px; max-width: 34ch; font-size: clamp(1.1rem, 1.75vw, 1.4rem); line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+/* The two phases, named in their own colours: the same pair as the rail's Training and Inference labels. */
+.stand .ph { font-weight: 540; }
+.stand .ph.tr { color: var(--fault); }
+.stand .ph.in { color: var(--attention); }
+@media (min-width: 900px) {
+  .entry { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: clamp(48px, 7vw, 120px); }
+  .entry h1 { align-self: end; }
+  .stand { align-self: end; margin: 0 0 .45em; }
+  .journey, .entry-paths, .entry-more { grid-column: 1 / -1; }
+}
 
+.journey { margin: clamp(32px, 6.5vh, 72px) 0 0; }
+.specimen { font-size: clamp(1.5rem, 3vw, 2.3rem); line-height: 1.3; font-weight: 450; font-stretch: 96%; letter-spacing: -.012em; color: var(--muted); }
+.specimen .tok { margin: 0 .04em; }
+/* The rail. Twelve stations on one grid with a --gate column between stage 5 and 6. --s1, --gx and --s12 are the first
+   station, the gate and the last station in that same geometry, so the overlay lines up with the list it sits on.
+   Stacking inside .jr (a container, so its own stacking context): fills 1, station rings 2, baked marker 3, rider 4. */
+.jr { --gate: 28px; --rail-y: 40px; --col: calc((100% - var(--gate)) / 12); --s1: calc(var(--col) / 2); --gx: calc(var(--col) * 5 + var(--gate) / 2); --s12: calc(100% - var(--col) / 2);
+  --jr-dur: 3.4s; --jr-wait: .45s;
+  position: relative; margin-top: clamp(12px, 2.2vh, 22px); container-type: inline-size; }
+.jr-rail { position: absolute; inset: 0 0 auto; height: calc(var(--rail-y) + 16px); pointer-events: none; }
+.jr-half { position: absolute; top: 0; font: 600 11px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+.jr-half.l { left: 0; color: var(--fault); }
+.jr-half.r { right: 0; color: var(--attention); }
+.jr-line, .jr-fill { position: absolute; top: calc(var(--rail-y) - 1.5px); height: 3px; border-radius: 3px; z-index: 1; }
+.jr-line { left: var(--s1); right: calc(var(--col) / 2); background: var(--line); }
+.jr-fill.l { left: var(--s1); width: calc(var(--gx) - var(--s1)); background: var(--hue-train); }
+/* --band is written by the script from STAGE_HUE, so the line changes colour exactly where its stations do. */
+.jr-fill.r { left: var(--gx); width: calc(var(--s12) - var(--gx)); background: var(--band, var(--attention)); }
+.jr-gate { position: absolute; left: var(--gx); top: 22px; height: calc(var(--rail-y) - 8px); border-left: 2px dashed var(--ink); transform: translateX(-1px); z-index: 1; }
+.jr-gate span { position: absolute; top: -24px; left: 0; transform: translateX(-50%); white-space: nowrap; font: 600 11px/1 var(--mono); color: var(--ink); background: var(--ground); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.jr-baked { position: absolute; left: var(--gx); top: var(--rail-y); width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--token); border: 2px solid var(--ink); z-index: 3; }
+/* At rest the token has arrived: ringed in attention blue, a fresh copy answering you, with the training copy baked at the gate. */
+.jr-ride { position: absolute; left: var(--s12); top: var(--rail-y); z-index: 4; transform: translate(-50%, -50%); font-size: 13px;
+  box-shadow: 0 0 0 2.5px var(--ground), 0 0 0 4.5px var(--attention), 0 3px 8px rgba(30, 78, 200, .28); }
+.jr-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) var(--gate) repeat(7, minmax(0, 1fr)); }
+.jr-stages li:nth-child(6) { grid-column-start: 7; }
+.jr-stages li { --rc: var(--hue, var(--fault)); position: relative; padding: calc(var(--rail-y) + 18px) 4px 0; display: grid; justify-items: center; align-content: start; gap: 5px; text-align: center; }
+.jr-stages li::before { content: ""; position: absolute; top: calc(var(--rail-y) - 7px); left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--ground); border: 2.5px solid var(--rc); z-index: 2; }
+.jr-stages b { font: 600 11px/1 var(--mono); letter-spacing: .04em; color: var(--rc); font-variant-numeric: tabular-nums; }
+.jr-stages span { font: 500 13px/1.3 var(--sans); font-stretch: 88%; color: var(--muted); text-wrap: balance; }
+@container (max-width: 959px) {
+  .jr-stages li { padding-inline: 2px; }
+  .jr-stages span { font-size: 12px; font-stretch: 74%; letter-spacing: -.005em; }
+}
+/* Phones keep the station numbers; the names live in the paths. */
+@container (max-width: 599px) {
+  .jr-stages span { display: none; }
+  .jr-stages li { padding-top: calc(var(--rail-y) + 14px); }
+  .jr-stages b { font-size: 10px; letter-spacing: 0; }
+}
+/* The one authored moment on the entry: the token drops onto the rail, rides the five training stages, leaves its baked
+   copy at the freeze, takes the attention ring and rides on to your reply. Fills share the rider's linear legs, so the
+   colour arrives exactly under it. Reduced motion shows the resting state above. */
+@keyframes jrRide {
+  0% { left: var(--s1); opacity: 0; transform: translate(-50%, calc(-50% - 16px)); box-shadow: 0 2px 6px rgba(184, 50, 13, .3); animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+  10% { left: var(--s1); opacity: 1; transform: translate(-50%, -50%); box-shadow: 0 2px 6px rgba(184, 50, 13, .3); animation-timing-function: linear; }
+  48% { left: var(--gx); box-shadow: 0 2px 6px rgba(184, 50, 13, .3); animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+  56% { left: var(--gx); box-shadow: 0 0 0 2.5px var(--ground), 0 0 0 4.5px var(--attention), 0 3px 8px rgba(30, 78, 200, .28); animation-timing-function: linear; }
+  100% { left: var(--s12); box-shadow: 0 0 0 2.5px var(--ground), 0 0 0 4.5px var(--attention), 0 3px 8px rgba(30, 78, 200, .28); }
+}
+/* Fills are revealed, not stretched, so the inference band's colour changes stay pinned under their stations. */
+@keyframes jrFillL { 0%, 10% { clip-path: inset(0 100% 0 0); } 48%, 100% { clip-path: inset(0); } }
+@keyframes jrFillR { 0%, 56% { clip-path: inset(0 100% 0 0); } 100% { clip-path: inset(0); } }
+@keyframes jrBake { 0%, 48% { opacity: 0; transform: scale(.3); } 53% { opacity: 1; transform: scale(1.3); } 60%, 100% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.rm) .jr-ride { animation: jrRide var(--jr-dur) var(--jr-wait) backwards; }
+  html:not(.rm) .jr-fill.l { animation: jrFillL var(--jr-dur) linear var(--jr-wait) backwards; }
+  html:not(.rm) .jr-fill.r { animation: jrFillR var(--jr-dur) linear var(--jr-wait) backwards; }
+  html:not(.rm) .jr-baked { animation: jrBake var(--jr-dur) cubic-bezier(.16, 1, .3, 1) var(--jr-wait) backwards; }
+}
+
+.entry-paths { margin-top: clamp(32px, 5.5vh, 60px); }
 .paths { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
 .paths li { border-bottom: 1px solid var(--line); }
 .paths a { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name arrow" "desc arrow" "meta arrow"; column-gap: 20px; padding: 22px 4px 22px 0; text-decoration: none; }
@@ -93,19 +176,28 @@ h1, h2, h3, p { margin: 0; }
 .p-arrow svg { width: 16px; height: 16px; fill: currentColor; transform: translateX(1px); }
 .paths a:hover .p-arrow, .paths a:focus-visible .p-arrow { background: var(--token); border-color: var(--token-edge); transform: translateX(4px); }
 .paths a:focus-visible { outline-offset: -2px; }
-.entry-foot { margin-top: 22px; display: grid; gap: 6px; font-size: 15px; color: var(--muted); }
+/* From 900px the three paths sit side by side under the rail, shortest to deepest, each under its own ink rule. */
+@media (min-width: 900px) {
+  .paths.is-across { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(24px, 3vw, 48px); border-top: 0; }
+  .paths.is-across li { border-top: 1px solid var(--ink); border-bottom: 0; }
+  .paths.is-across a { height: 100%; align-content: start; grid-template-areas: "name arrow" "desc desc" "meta meta"; padding: 18px 0 6px; }
+  .paths.is-across .p-arrow { align-self: start; }
+}
+.entry-more { margin-top: clamp(40px, 8vh, 88px); display: grid; gap: 26px; align-items: start; }
+@media (min-width: 900px) { .entry-more { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); column-gap: clamp(48px, 7vw, 120px); } }
+.entry-foot { display: grid; gap: 6px; font-size: 15px; color: var(--muted); }
 .entry-foot a { color: var(--ink); font-weight: 560; display: inline-block; padding: 8px 0; margin: -8px 0; }
 /* Provenance chip: what in a figure is published and what is drawn to teach. Shape and word carry it, not colour alone. */
 .prov { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px 5px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--plate); color: var(--muted); font: 600 11px/1 var(--mono); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; vertical-align: .1em; }
 .prov i { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; }
-.prov[data-kind="published"] { color: var(--tool); border-color: #A8CBB9; background: #EBF4EF; }
+.prov[data-kind="published"] { color: var(--tool); border-color: var(--tool-rule); background: var(--tool-tint); }
 .prov[data-kind="published"] i { background: currentColor; }
 .prov[data-kind="mixed"] { color: var(--tool); border-color: #C6D2C0; background: #F2F5EE; }
 .prov[data-kind="mixed"] i { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
-.prov[data-kind="illustrative"] { color: var(--cache); border-color: #DCC9A0; background: #F8F2E4; }
+.prov[data-kind="illustrative"] { color: var(--cache); border-color: var(--cache-rule); background: var(--cache-tint); }
 .prov[data-kind="illustrative"] i { border-style: dashed; }
 
-.ref-card { margin-top: 26px; padding: 16px 18px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--plate); display: grid; gap: 8px; }
+.ref-card { padding: 16px 18px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--plate); display: grid; gap: 8px; }
 .ref-card h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 1.12rem; font-weight: 700; font-stretch: 90%; letter-spacing: -.01em; }
 .ref-card h2 .ref-k { font: 600 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .07em; color: var(--faint); }
 .ref-nums { font: 500 13px/1.6 var(--mono); color: var(--ink); }
@@ -119,10 +211,11 @@ h1, h2, h3, p { margin: 0; }
 .fig-plate { position: relative; background: var(--plate); border: 1px solid var(--line); border-radius: 14px; padding: 10px 10px 8px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 2px rgba(22, 24, 26, .04), 0 12px 32px -18px rgba(22, 24, 26, .18); }
 .fig-head { display: flex; align-items: center; gap: 10px; padding: 2px 6px 0; min-height: 1.6rem; flex-wrap: nowrap; }
 .realm-pill { flex: none; font: 600 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .07em; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--inset); color: var(--muted); transition: background-color .35s, border-color .35s, color .35s; }
-.realm-pill[data-realm="training"] { background: #FBECE6; border-color: #E2B5A4; color: var(--fault); }
+.realm-pill[data-realm="training"] { background: var(--training-tint); border-color: var(--training-rule); color: var(--fault); }
 .realm-pill[data-realm="freeze"] { background: #16181A; border-color: #16181A; color: #F6F5F2; }
-.realm-pill[data-realm="inference"] { background: #E9EFFC; border-color: #B4C6F0; color: var(--attention); }
-.fig-chapter { font-size: 1.2rem; font-weight: 760; font-stretch: 80%; line-height: 1.1; letter-spacing: -.015em; white-space: nowrap; }
+.realm-pill[data-realm="inference"] { background: var(--inference-tint); border-color: var(--inference-rule); color: var(--attention); }
+/* The figure names the chapter in its hue (fig-head[data-hue], set by markStop), beside the realm pill. */
+.fig-chapter { font-size: 1.2rem; font-weight: 760; font-stretch: 80%; line-height: 1.1; letter-spacing: -.015em; white-space: nowrap; color: var(--hue, var(--ink)); transition: color .4s; }
 .fig-title { color: var(--muted); font-size: 14px; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .fig-sub { display: contents; }
 .fig-prov { display: none; }
@@ -138,7 +231,7 @@ h1, h2, h3, p { margin: 0; }
 .mob-flip { margin-left: auto; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--ground); color: var(--ink); font: 600 12px/1 var(--mono); cursor: pointer; }
 @media (min-width: 900px) { .mob-flip { display: none !important; } }
 
-/* Stage: 2D chapter drawing, bridge picture over it, and live 3D view. */
+/* Stage: the focal callout over the chapter drawing (shared/journey-roll.js draws it) and the live 3D view. */
 .stage { --stage-bg: #f6f5ef; position: relative; height: 30svh; min-height: 205px; border-radius: 10px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 0fr); background: var(--stage-bg); border: 1.25px solid #a3a8a6; transition: background-color .9s var(--ease), border-color .9s var(--ease), grid-template-rows .7s var(--ease); }
 .stage.skin-key { --stage-bg: #141d28; border-color: #53606c; }
 .stage.skin-bp { --stage-bg: #0f3358; border-color: #567696; }
@@ -154,17 +247,8 @@ h1, h2, h3, p { margin: 0; }
   .stage.has-band.band-side { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(372px, .85fr) minmax(0, 1.15fr); }
   .stage.band-side .stage-3d { border-top-color: transparent; border-left: 1.25px solid var(--c-line, rgba(125, 135, 155, .32)); }
 }
-.stage-tok { position: absolute; left: 0; top: 0; z-index: 2; display: grid; place-items: center; border-radius: 999px; background: var(--token); border: 1.5px solid var(--token-edge); color: var(--ink); font: 650 13px/1 var(--sans); white-space: nowrap; pointer-events: none; box-shadow: 0 2px 8px rgba(184, 50, 13, .35); transition: opacity .3s; }
-.stage-tok:not(.is-pill) { font-size: 0 !important; background: transparent; border: 2.5px solid var(--token); box-shadow: 0 0 0 1.5px var(--token-edge) inset, 0 2px 8px rgba(184, 50, 13, .35); }
 .stage-2d { position: relative; min-height: 0; transition: opacity .5s var(--ease); }
 .stage.only-3d .stage-2d { opacity: 0; }
-.stage-2d > svg.sv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .6s var(--ease); }
-.stage-2d > svg.sv.is-on { opacity: 1; }
-.stage-bridge { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-rows: 1fr auto; align-items: center; padding: 6% 6% 5%; opacity: 0; pointer-events: none; transition: opacity .45s var(--ease); background: var(--stage-bg); }
-.stage-bridge.is-on { opacity: 1; }
-.stage-bridge > svg.sv { width: 100%; height: 100%; max-height: 100%; display: none; }
-.stage-bridge > svg.sv.is-on { display: block; }
-.bridge-cap { text-align: center; font-size: clamp(1rem, 1.7vw, 1.35rem); font-weight: 560; font-stretch: 94%; line-height: 1.35; color: var(--sv-ink, var(--ink)); text-wrap: balance; }
 .stage-3d { position: relative; min-height: 0; border-top: 1.25px solid transparent; transition: border-color .6s; }
 .stage.has-band .stage-3d { border-top-color: var(--c-line, rgba(125, 135, 155, .32)); }
 .stage-3d .spine-stage-slot { position: absolute; inset: 0; }
@@ -173,16 +257,15 @@ h1, h2, h3, p { margin: 0; }
 .stage.is-loading-3d .stage-3d::after, .stage.no-3d .stage-3d::after { content: 'Loading the 3D view…'; position: absolute; inset: 0; display: grid; place-items: center; padding: 0 16px; text-align: center; font: 500 14px/1.3 var(--sans); color: var(--sv-ink2, var(--muted)); }
 .stage.no-3d .stage-3d::after { content: 'The 3D view could not load. The written stage below is complete.'; }
 .spine-pool-host { z-index: 4; }
-html.rm .stage, html.rm .stage-2d, html.rm .stage-2d > svg.sv, html.rm .stage-bridge { transition-duration: 0s; }
+html.rm .stage, html.rm .stage-2d { transition-duration: 0s; }
 /* One focal callout per beat: the box the narration is about stays lit, the rest of the drawing dims. */
 .stage-2d { overflow: hidden; }
 .stage-focus { position: absolute; left: 0; top: 0; z-index: 1; border-radius: 10px; pointer-events: none; opacity: 0;
   outline: 2px solid var(--c-acc, #987237); box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--stage-bg) 62%, transparent);
   transition: opacity .45s var(--ease); }
 .stage-focus.is-in { opacity: 1; }
-.stage-focus-lab { position: absolute; left: 0; bottom: calc(100% + 7px); max-width: none; white-space: nowrap; padding: 3px 9px;
+.stage-focus-lab { position: absolute; left: 0; top: 0; max-width: none; white-space: nowrap; padding: 3px 9px;
   border-radius: 999px; font: 600 12px/1.25 var(--sans); letter-spacing: .01em; background: #1b222d; color: #fff; box-shadow: 0 4px 12px -6px rgba(0, 0, 0, .45); }
-.stage-focus.lab-below .stage-focus-lab { bottom: auto; top: calc(100% + 7px); }
 .stage.skin-key .stage-focus-lab, .stage.skin-bp .stage-focus-lab { background: #f3f5fa; color: #141824; }
 @media (min-width: 900px) { .stage-focus-lab { font-size: 13px; } }
 html.rm .stage-focus { transition-duration: 0s; }
@@ -218,20 +301,22 @@ html.rm .stage-focus { transition-duration: 0s; }
 }
 
 /* Track: interactive station buttons showing position, halves, and freeze gate. */
-.track { position: relative; height: 66px; margin: 0 26px; flex: none; }
+.track { position: relative; height: 66px; margin: 0 26px; flex: none; container-type: inline-size; }
 .track-rail { position: absolute; left: 0; right: 0; top: 30px; height: 2px; background: var(--line); border-radius: 2px; }
-.track-done { position: absolute; left: 0; top: 30px; height: 2px; background: var(--ink); border-radius: 2px; width: var(--x, 0%); transition: width .7s var(--ease); }
+/* The done line wears the chapter band (written by renderTrack from the path's hues) at full track width, so it
+   uncovers the next colour as it grows instead of squeezing the band. */
+.track-done { position: absolute; left: 0; top: 30px; height: 2px; background: var(--band, var(--ink)) 0 0 / 100cqw 100% no-repeat; border-radius: 2px; width: var(--x, 0%); transition: width .7s var(--ease); }
 .track-half { position: absolute; top: 2px; font: 600 11px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
 .track-half.l { left: 0; color: var(--fault); } .track-half.r { right: 0; color: var(--attention); }
 .track-gate { position: absolute; top: 14px; height: 30px; width: 0; border-left: 2px dashed var(--ink); }
 .track-gate span { position: absolute; top: -16px; left: 0; transform: translateX(-50%); white-space: nowrap; font: 600 11px/1 var(--mono); color: var(--ink); background: var(--plate); padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); }
 .st { position: absolute; top: 18px; transform: translateX(-50%); min-width: 24px; min-height: 28px; padding: 7px 2px 0; border: 0; background: none; display: grid; justify-items: center; gap: 6px; cursor: pointer; font: inherit; }
-.st i { width: 12px; height: 12px; border-radius: 50%; background: var(--plate); border: 2px solid var(--line); transition: border-color .3s, background-color .3s, transform .2s; }
-.st:hover i { border-color: var(--ink); transform: scale(1.18); }
-.st.is-past i { border-color: var(--ink); background: var(--ink); }
-.st.is-here i { border-color: var(--ink); }
+.st i { width: 12px; height: 12px; border-radius: 50%; background: var(--plate); border: 2px solid color-mix(in srgb, var(--hue, var(--ink)) 35%, var(--line)); transition: border-color .3s, background-color .3s, transform .2s; }
+.st:hover i { border-color: var(--hue, var(--ink)); transform: scale(1.18); }
+.st.is-past i { border-color: var(--hue, var(--ink)); background: var(--hue, var(--ink)); }
+.st.is-here i { border-color: var(--hue, var(--ink)); }
 .st b { font: 500 12px/1.35 var(--sans); color: var(--faint); white-space: nowrap; font-stretch: 92%; }
-.st.is-here b { color: var(--ink); font-weight: 650; }
+.st.is-here b { color: var(--hue, var(--ink)); font-weight: 650; }
 @media (max-width: 899px) {
   .track { height: 58px; }
   .st b { visibility: hidden; }
@@ -251,13 +336,12 @@ html.rm .stage-focus { transition-duration: 0s; }
 .stage-bar li.sb-freeze { margin-right: 9px; position: relative; }
 .stage-bar li.sb-freeze::after { content: ''; position: absolute; right: -7px; top: 0; bottom: 2px; border-right: 2px dashed var(--ink); }
 .sb { flex: 1; min-width: 0; min-height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px 4px; border: 0; border-top: 3px solid var(--line); border-radius: 0; background: none; color: var(--muted); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; transition: color .25s, border-color .3s; }
-.sb[data-realm="training"] { border-top-color: color-mix(in srgb, var(--fault) 30%, var(--line)); }
-.sb[data-realm="inference"] { border-top-color: color-mix(in srgb, var(--attention) 30%, var(--line)); }
+.sb[data-hue] { border-top-color: color-mix(in srgb, var(--hue) 30%, var(--line)); }
 .sb-n { font: 600 12px/1 var(--mono); letter-spacing: .02em; padding: 3px 5px; border-radius: 999px; transition: background-color .3s, color .3s; }
 .sb-l { font: 500 13px/1.2 var(--sans); font-stretch: 92%; }
 .sb:hover { color: var(--ink); }
 .sb:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-.sb.is-past { color: var(--ink); border-top-color: var(--ink); }
+.sb.is-past { color: var(--ink); border-top-color: var(--hue, var(--ink)); }
 .sb.is-here { color: var(--ink); border-top-color: var(--token-edge); }
 .sb.is-here .sb-n { background: var(--token); color: var(--ink); box-shadow: inset 0 0 0 1px var(--token-edge); }
 .sb.is-here .sb-l { font-weight: 700; }
@@ -279,18 +363,21 @@ html.rm .stage-focus { transition-duration: 0s; }
 /* Reading column: transcript + optional expandable Deep math/specs. */
 .text { padding: 24px 0 60svh; max-width: 34rem; }
 @media (min-width: 900px) { .text { padding-top: 26svh; } }
-.chap { margin: 72px 0 18px; font-size: clamp(1.6rem, 2.4vw, 2rem); font-weight: 740; font-stretch: 82%; line-height: 1.15; letter-spacing: -.02em; color: var(--muted); transition: color .4s; display: flex; gap: 14px; align-items: baseline; }
-.chap .n { font: 500 13px/1 var(--mono); color: var(--faint); transform: translateY(-.25em); }
+/* A chapter opens under a rule in its chapter hue, the Deep stage bar's device: quiet until the reader is in it. */
+.chap { --rc: var(--hue, var(--ink)); margin: 88px 0 20px; padding-top: 16px; border-top: 3px solid color-mix(in srgb, var(--rc) 30%, var(--line)); font-size: clamp(1.75rem, 2.7vw, 2.3rem); font-weight: 760; font-stretch: 80%; line-height: 1.12; letter-spacing: -.02em; color: var(--muted); transition: color .4s, border-color .5s var(--ease); display: flex; gap: 14px; align-items: baseline; text-wrap: balance; }
+/* The stage number's chip only takes colour while the reader is in it; the negative margin keeps the number on the column edge. */
+.chap .n { font: 600 13px/1 var(--mono); color: var(--faint); padding: 4px 7px; margin: 0 -7px; border-radius: 999px; transform: translateY(-.25em); transition: color .4s, background-color .4s, box-shadow .4s; }
 .text > .chap:first-child { margin-top: 0; }
-.chap.is-here { color: var(--ink); }
+.chap.is-here { color: var(--ink); border-top-color: var(--rc); }
+.chap.is-here .n { color: var(--rc); background: var(--hue-tint, transparent); box-shadow: inset 0 0 0 1px var(--hue-rule, transparent); }
 .phase-shift { margin: 56px 0 40px; padding: 20px 22px; border-radius: 14px; border: 1.5px solid var(--ink); background: var(--plate); display: grid; gap: 12px; }
 .phase-shift-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 600 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
 .phase-shift-tags .ps-a { color: var(--fault); }
 .phase-shift-tags .ps-b { padding: 4px 9px; border-radius: 999px; background: var(--ink); color: var(--ground); }
 .phase-shift-tags .ps-c { color: var(--attention); }
 .phase-eq { display: grid; gap: 8px; }
-.phase-eq-row { padding: 10px 12px; border-radius: 8px; background: var(--ground); border-left: 3px solid var(--fault); display: grid; gap: 3px; }
-.phase-eq-row.inf { border-left-color: var(--attention); }
+.phase-eq-row { padding: 11px 13px; border-radius: 10px; background: var(--training-tint); border: 1px solid var(--training-rule); display: grid; gap: 3px; }
+.phase-eq-row.inf { background: var(--inference-tint); border-color: var(--inference-rule); }
 .phase-eq-row code { font: 600 12.5px/1.35 var(--mono); color: var(--ink); }
 .phase-eq-row span { font-size: 14.5px; line-height: 1.45; color: var(--muted); }
 .stop { padding: 14px 0; scroll-margin-top: calc(var(--bar) + var(--fig-h) + 20px); border-radius: 8px; }
@@ -300,12 +387,15 @@ html.rm .stage-focus { transition-duration: 0s; }
 /* The head's rule is drawn, not faded: it runs along the title in reading order when the stop comes up and leaves out the far
    side when the next one does. It is the inline span's background (padding-bottom only lengthens what is painted; inline
    padding never moves a line box), so it wraps with the title and a click on the head never has anything move under it. */
-.stop h3 .hd { padding-bottom: 3px; background: linear-gradient(var(--token), var(--token)) no-repeat 100% 100% / 0% 2px;
+/* Reading highlights take the stop's chapter hue (section.stop[data-hue]); the intro and outro, outside every chapter,
+   keep the token's vermilion. */
+.stop h3 .hd { padding-bottom: 3px; background: linear-gradient(var(--hue, var(--token)), var(--hue, var(--token))) no-repeat 100% 100% / 0% 2px;
   -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-size .2s ease-in; }
 .stop-head:hover h3 { color: var(--ink); }
 .stop p.spoken { color: var(--muted); transition: color .4s; text-wrap: pretty; cursor: pointer; }
 .stop.lead p.spoken { font-size: 1.22rem; line-height: 1.5; font-stretch: 96%; }
-.stop.is-here h3, .stop.is-here p.spoken { color: var(--ink); }
+.stop.is-here p.spoken { color: var(--ink); }
+.stop.is-here h3 { color: var(--hue, var(--ink)); }
 /* Technical reading: a second paragraph under the plain one, off until the bar's Technical switch is on. The cue marker works as in the plain text. */
 .stop p.spoken.tech { display: none; margin-top: .7em; padding-left: 12px; border-left: 2px solid var(--line); }
 #text.tech-on .stop p.spoken.tech { display: block; }
@@ -320,12 +410,15 @@ html.rm .stage-focus { transition-duration: 0s; }
    face, and its Greek (θ, λ, Δ ...) falls back to a system italic with other advances; Deep re-broke a line by up to 93 px. */
 @property --cue-ink { syntax: "<length>"; inherits: false; initial-value: 0px; }
 .cue { text-decoration: underline 2px transparent; text-underline-offset: 6px; -webkit-text-stroke-width: var(--cue-ink);
-  background: linear-gradient(color-mix(in srgb, var(--token) 15%, transparent), color-mix(in srgb, var(--token) 15%, transparent)) no-repeat 100% 100% / 0% 100%;
+  background: linear-gradient(color-mix(in srgb, var(--hue, var(--token)) 11%, transparent), color-mix(in srgb, var(--hue, var(--token)) 11%, transparent)) no-repeat 100% 100% / 0% 100%;
   -webkit-box-decoration-break: clone; box-decoration-break: clone;
   transition: color .3s, text-decoration-color .25s, background-size .25s ease-in, --cue-ink .25s; }
 .stop.is-here .is-now ~ .cue { color: var(--muted); }
-.cue.is-now { --cue-ink: .3px; color: var(--ink); text-decoration-color: var(--token); background-position: 0 100%; background-size: 100% 100%;
+.cue.is-now { --cue-ink: .3px; color: var(--ink); text-decoration-color: var(--hue, var(--token)); background-position: 0 100%; background-size: 100% 100%;
   transition: color .3s, text-decoration-color .35s ease-out .1s, background-size .6s var(--ease), --cue-ink .45s ease-out; }
+/* The tracked token, wherever the narration says it: the token's own colour, so the word and the pill read as one thing.
+   An opaque tint (10% vermilion on the ground) keeps token-edge at 4.9:1 even on a cue's marker. */
+.tw { color: var(--token-edge); background: #F7E4DD; border-radius: 3px; padding: 0 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 @media (forced-colors: active) { .stop.is-here h3 .hd { background: none; text-decoration: underline 2px; text-underline-offset: 5px; } }
 /* Quiet expandable Deep engineering details (collapsed by default). */
 .deep-more { margin-top: 12px; border-top: 1px solid var(--line); }
@@ -397,7 +490,9 @@ html.rm .stage-focus { transition-duration: 0s; }
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h10M9 4l4 4-4 4'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8h10M9 4l4 4-4 4'/%3E%3C/svg%3E") center / contain no-repeat; }
 .ap-list a:hover::after, .ap-list a:focus-visible::after { opacity: 1; transform: translateX(3px); }
-.ap-list a:hover strong { text-decoration: underline; text-decoration-color: var(--token); text-decoration-thickness: 2px; }
+.ap-list a:hover strong { text-decoration: underline; text-decoration-color: var(--hue, var(--token)); text-decoration-thickness: 2px; }
+/* A lab names the chapter it belongs to in that chapter's hue, so the list reads as the route in miniature. */
+.ap-list li[data-hue] strong { color: var(--hue); }
 
 /* Path swap. The old view is already gone when the new one mounts, so nothing waits on it: the destination settles in, staggered
    and short. The reading column fades from a soft blur, the figure head's own language; it never moves, because
@@ -411,7 +506,10 @@ html.rm .stage-focus { transition-duration: 0s; }
   html:not(.rm) .text.arrive > :nth-child(4) { animation-delay: .21s; }
   html:not(.rm) .bar-actions.arrive { animation-delay: .1s; }
   html:not(.rm) .entry.arrive > *, html:not(.rm) .appendix.arrive { animation: arriveUp .55s var(--ease) backwards; }
-  html:not(.rm) .entry.arrive > :nth-child(2) { animation-delay: .09s; }
+  html:not(.rm) .entry.arrive > .stand { animation-delay: .06s; }
+  html:not(.rm) .entry.arrive > #modelHero { animation-delay: .12s; }
+  html:not(.rm) .entry.arrive > .journey { animation-delay: .18s; }
+  html:not(.rm) .entry.arrive > .entry-paths { animation-delay: .24s; }
 }
 /* Reduced motion (the OS setting or ?rm=1): static end states only. Colour, underline and marker stay as state; delays go too,
    so nothing holds at a from-keyframe. */
@@ -420,6 +518,9 @@ html.rm .stage-focus { transition-duration: 0s; }
 }
 html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }
 </style>
+<link rel="stylesheet" href="./shared/reader-looks.css">
+<link rel="stylesheet" href="./shared/journey-roll.css">
+<script src="./shared/reader-looks.js"></script>
 </head>
 <body>
 <a class="skip-link visually-hidden" href="#mainContent">Skip to content</a>
@@ -446,36 +547,77 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       <span>Technical</span>
     </button>
   </div>
+  <div id="appearance" hidden>
+    <button id="themeButton" type="button" class="ctrl" aria-label="Theme" aria-expanded="false" aria-controls="themePanel">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/></svg>
+      <span>Theme</span>
+    </button>
+    <div id="themePanel" hidden>
+      <fieldset>
+        <legend>Choose a theme</legend>
+        <label><input type="radio" name="theme" value="original"><i></i><span>Original<small>Paper and chapter colors</small></span></label>
+        <label><input type="radio" name="theme" value="studio"><i></i><span>Studio<small>Dark background, luminous 3D</small></span></label>
+        <label><input type="radio" name="theme" value="schematic"><i></i><span>Schematic<small>Fine ink lines on ivory paper</small></span></label>
+      </fieldset>
+      <div class="theme-save"><div><span role="status" id="themeStatus"></span>
+        <button type="button" id="clearTheme" hidden>Clear saved choice</button></div>
+        <button type="button" id="saveTheme">Make default</button>
+      </div>
+    </div>
+  </div>
 </header>
 
 <main id="mainContent" tabindex="-1">
   <section class="entry" id="entry" aria-labelledby="entryTitle">
-    <div>
-      <h1 id="entryTitle" tabindex="-1">One token’s journey</h1>
-      <p class="stand">How a language model is trained, then answers you, told by following one word from a page of text to your screen.</p>
+    <p class="entry-kicker">How language models work</p>
+    <h1 id="entryTitle" tabindex="-1">One token's journey</h1>
+    <p class="stand"><span class="paper-copy">How a language model is <span class="ph tr">trained</span>, then <span class="ph in">answers you</span>, told by following one word from a page of text to your screen.</span><span class="model-copy">Follow one word through <span class="ph tr">training</span>. Then see how the model uses what it learned to <span class="ph in">answer you</span>.</span></p>
+    <section id="modelHero" hidden aria-label="Explore the model">
+      <div class="hero-rail" role="group" aria-label="Model scene">
+        <button data-shot="attend">Attention</button><button data-shot="route">Routing</button>
+        <button data-shot="stack">Layers</button><button data-shot="predict">Scores</button><button data-shot="stream">Reply</button>
+      </div>
+      <div id="heroSlot" class="spine-stage-slot" data-slot-id="entry-model" aria-hidden="true"></div>
+      <div id="heroTools"></div>
+    </section>
+    <figure class="journey" id="journey" aria-labelledby="journeyCap">
       <p class="specimen">The cat <span class="tok" id="specimenTok">sat</span> on the mat</p>
-    </div>
-    <div class="entry-side">
-      <nav aria-label="Paths"><ol class="paths" id="paths">
+      <div class="jr">
+        <div class="jr-rail" aria-hidden="true">
+          <span class="jr-half l">Training</span>
+          <span class="jr-half r">Inference</span>
+          <i class="jr-line"></i><i class="jr-fill l"></i><i class="jr-fill r" id="journeyFillR"></i>
+          <span class="jr-gate"><span>weights freeze</span></span>
+          <i class="jr-baked"></i>
+          <span class="tok jr-ride" id="journeyRide">sat</span>
+        </div>
+        <ol class="jr-stages" id="journeyStages"></ol>
+      </div>
+      <figcaption class="visually-hidden" id="journeyCap">The route the token takes: five training stages, then the weights freeze, then seven stages that answer your request.</figcaption>
+    </figure>
+    <nav class="entry-paths" aria-label="Paths">
+      <h2 class="path-heading">Choose a narrated path</h2>
+      <ol class="paths is-across" id="paths">
         <li><a href="#quick" data-path="quick">
           <span class="p-name">Quick</span>
-          <span class="p-desc">The key stops, drawn and animated, from training data to the answer.</span>
+          <span class="p-desc"><span class="paper-copy">The key stops, drawn and animated, from training data to the answer.</span><span class="model-copy">Get the big picture with animated diagrams, from training data to the first reply.</span></span>
           <span class="p-meta" data-meta="quick">&nbsp;</span>
           <span class="p-arrow" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg></span>
         </a></li>
         <li><a href="#story" data-path="story">
           <span class="p-name">Story</span>
-          <span class="p-desc">Every stop across six chapters, with the live 3D model inside the tower and the server.</span>
+          <span class="p-desc"><span class="paper-copy">Every stop across six chapters, with the live 3D model inside the tower and the server.</span><span class="model-copy">Follow “sat” through six chapters and explore the model in 3D.</span></span>
           <span class="p-meta" data-meta="story">&nbsp;</span>
           <span class="p-arrow" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg></span>
         </a></li>
         <li><a href="#deep" data-path="deep">
           <span class="p-name">Deep</span>
-          <span class="p-desc">Twelve stages in 3D, following “Paris” through the engineering, with expandable math and specs.</span>
+          <span class="p-desc"><span class="paper-copy">Twelve stages in 3D, following "Paris" through the engineering, with expandable math and specs.</span><span class="model-copy">Trace “Paris” through 12 stages in 3D. Open the math, specs and labs as you go.</span></span>
           <span class="p-meta" data-meta="deep">&nbsp;</span>
           <span class="p-arrow" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9.5-5.5z"/></svg></span>
         </a></li>
       </ol></nav>
+    <div class="entry-more">
       <div class="entry-foot">
         <p>Narration starts when you choose a path. Pause or mute it at any time.</p>
         <p><a href="#appendix">Appendix</a>: hands-on labs, the 3D model, a plain-language version, sources.</p>
@@ -506,9 +648,10 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
           </button>
         </div>
         <div class="stage skin-light" id="stage" aria-hidden="true">
-          <div class="stage-2d" id="stage2d"><div class="stage-bridge" id="stageBridge"><p class="bridge-cap" id="bridgeCap"></p></div></div>
+          <div class="stage-2d" id="stage2d"></div>
           <div class="stage-3d"><div class="spine-stage-slot" id="slot3d" data-slot-id="simple-figure" data-engine="diagram" data-skin="light"></div></div>
         </div>
+        <div id="lessonTools" hidden></div>
         <div class="fig-prov" id="figProvRow" hidden>
           <span class="prov" id="figProv2"><i aria-hidden="true"></i><span id="figProvLbl2"></span></span>
           <span class="fig-prov-note" id="figProvNote"></span>
@@ -526,13 +669,13 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       <h2>Hands-on labs</h2>
       <ul class="ap-list">
         <li><a href="./labs/index.html"><strong>All 23 labs &amp; concept checks</strong><span>BPE, deduplication, loss, Muon vs AdamW, GRPO, attention, RoPE, KV cache, MoE, logit lens, causal steering, roofline, streaming, and more.</span></a></li>
-        <li><a href="./labs/index.html#bpe"><strong>Tokenization (BPE)</strong><span>Cut your own text into DeepSeek-V4-Pro tokens.</span></a></li>
-        <li><a href="./labs/index.html#kv"><strong>Attention, RoPE &amp; KV cache</strong><span>What the token reads, and what stays in memory.</span></a></li>
-        <li><a href="./labs/index.html#moe"><strong>384-expert router</strong><span>Six of 384 experts for each token, plus measured routing from a smaller open model, Granite 3.1.</span></a></li>
-        <li><a href="./labs/index.html#steering"><strong>Logit lens &amp; causal steering</strong><span>Watch probabilities evolve across layers and clamp features.</span></a></li>
-        <li><a href="./labs/index.html#pd"><strong>Prefill, decode &amp; GB200 roofline</strong><span>See why serving splits prefill and decode pools.</span></a></li>
-        <li><a href="./labs/index.html#stream"><strong>UTF-8 buffer &amp; SSE streaming</strong><span>How multi-byte characters reach your screen cleanly.</span></a></li>
-        <li><a href="./labs/index.html#cache"><strong>Tool loop &amp; prefix cache</strong><span>Edit a prompt prefix and watch cache hit rate shift.</span></a></li>
+        <li data-hue="train"><a href="./labs/index.html#bpe"><strong>Tokenization (BPE)</strong><span>Cut your own text into DeepSeek-V4-Pro tokens.</span></a></li>
+        <li data-hue="model"><a href="./labs/index.html#kv"><strong>Attention, RoPE &amp; KV cache</strong><span>What the token reads, and what stays in memory.</span></a></li>
+        <li data-hue="model"><a href="./labs/index.html#moe"><strong>384-expert router</strong><span>Six of 384 experts for each token, plus measured routing from a smaller open model, Granite 3.1.</span></a></li>
+        <li data-hue="model"><a href="./labs/index.html#steering"><strong>Logit lens &amp; causal steering</strong><span>Watch probabilities evolve across layers and clamp features.</span></a></li>
+        <li data-hue="serve"><a href="./labs/index.html#pd"><strong>Prefill, decode &amp; GB200 roofline</strong><span>See why serving splits prefill and decode pools.</span></a></li>
+        <li data-hue="serve"><a href="./labs/index.html#stream"><strong>UTF-8 buffer &amp; SSE streaming</strong><span>How multi-byte characters reach your screen cleanly.</span></a></li>
+        <li data-hue="tools"><a href="./labs/index.html#cache"><strong>Tool loop &amp; prefix cache</strong><span>Edit a prompt prefix and watch cache hit rate shift.</span></a></li>
       </ul>
     </div>
     <div class="ap-group">
@@ -613,7 +756,8 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     './shared/theme-tokens.js',
     './shared/engine/stops-manifest.js',
     './shared/engine/scene-diagram.js',
-    './shared/engine/scene-studio.js'
+    './shared/engine/scene-studio.js',
+    './shared/engine/scene-appearance.js'
   ];
   const BUNDLE_3D_STAGE = [...BUNDLE_3D_BASE, './shared/stage-finish.js', './shared/spine-stage-pool.js'];
   const BUNDLE_3D_DEEP = [
@@ -625,11 +769,12 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   const PREFETCH_3D_STOPS = 2;
   // Written content: every script here must load or the path cannot open.
   const ROUTE_BUNDLES = {
-    quick: ['./shared/journey-drawings.js', './shared/narration/manifests/quick.js'],
+    quick: ['./shared/journey-drawings.js', './shared/journey-roll.js', './shared/narration/manifests/quick.js'],
     // Story draws in 2D until chapter 4; its 3D band code (BUNDLE_3D_STAGE) loads a few stops ahead of it.
     story: [
       './shared/concept-map.js',
       './shared/journey-drawings.js',
+      './shared/journey-roll.js',
       './shared/narration/manifests/story.js'
     ],
     deep: [
@@ -649,10 +794,18 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     'Your request arrives.', 'One pass up the tower.', 'Read the prompt in parallel.', 'Think, if it chooses to.',
     'One token per step.', 'Stream it out.', 'Call a tool. Continue.'
   ];
+  const STAGE_GATE = 4.5;   // the weights freeze sits between stage 5 and stage 6
+  // Chapter hues (the --hue-* tokens): training shares one; inference splits into the model, serving and the tool loop.
+  // A Deep stage takes the hue of the chapter that tells it: the request and prefill-to-stream are serving, 7 is the forward pass.
+  const CH_HUE = ['train', 'train', 'train', 'model', 'serve', 'tools'];
+  const STAGE_HUE = ['train', 'train', 'train', 'train', 'train', 'serve', 'model', 'serve', 'serve', 'serve', 'serve', 'tools'];
+  // A hard-stop gradient from [hue, from, to] segments: a line that changes colour where its stations do.
+  const hueBand = segs => 'linear-gradient(90deg, ' + segs.map(([h, a, b]) => `var(--hue-${h}) ${a} ${b}`).join(', ') + ')';
+  // The chapter hue a stop belongs to; null for the intro and outro, which sit outside every chapter.
+  const stopHue = (path, s) => (s.pos >= 0 && s.pos < path.track.hues.length ? path.track.hues[Math.floor(s.pos)] : null);
   const SKIN_CLASS = { light: 'skin-light', keynote: 'skin-key', blueprint: 'skin-bp' };
   const POOL_SKIN = { light: 'light', keynote: 'key', blueprint: 'bp' };
   const ENTRY_BRIDGES = { 'intro>0': 'bt1', '0>1': 'b12', '1>2': 'b23', '2>release': 'b34', 'release>3': 'br4', '2>3': 'b34', '3>4': 'b45', '4>5': 'b56' };
-  const BRIDGE_MS = 2600;
   const LOCAL_T_STEPS = 250;
   const FOCUS_SETTLE_MS = 450;
   const USER_SCROLL_WINDOW_MS = 1200;
@@ -661,7 +814,6 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   const WHEEL_NOISE_PX = 4;   // trackpad jitter below this is not the reader taking the wheel
   const WHEEL_LINE_PX = 33;   // a line-mode wheel (Firefox) reports 3 lines for a notch, about 100 px
   const ENGINE_DIP_MS = 170;
-  const CH4_MIN_ASPECT = 1.2;
 
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
@@ -741,8 +893,8 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     const token = tokenFor(man.token);
     const stops = withEntryBridges(man.clips.map(c => journeyStop(c, false)));
     return {
-      key: 'quick', name: 'Quick', token, stops, total: man.totalDuration,
-      track: { stations: CH_SHORT, gate: 2.5, token }, next: 'story'
+      key: 'quick', name: 'Quick', roll: true, token, stops, total: man.totalDuration,
+      track: { stations: CH_SHORT, hues: CH_HUE, gate: 2.5, token }, next: 'story'
     };
   }
 
@@ -751,8 +903,8 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     const stops = withEntryBridges(man.clips.map(c => journeyStop(c, true)));
     const first3d = stops.findIndex(s => s.vis.band);
     return {
-      key: 'story', name: 'Story', token, stops, total: man.totalDuration, first3d: first3d < 0 ? null : first3d,
-      track: { stations: CH_SHORT, gate: 2.5, token }, next: 'deep'
+      key: 'story', name: 'Story', roll: true, token, stops, total: man.totalDuration, first3d: first3d < 0 ? null : first3d,
+      track: { stations: CH_SHORT, hues: CH_HUE, gate: 2.5, token }, next: 'deep'
     };
   }
 
@@ -788,8 +940,27 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     });
     return {
       key: 'deep', name: 'Deep', token, stops, total: man.totalDuration, next: null,
-      track: { stations: STAGES.map((_, i) => String(i + 1)), gate: 4.5, token, stages: true }
+      track: { stations: STAGES.map((_, i) => String(i + 1)), hues: STAGE_HUE, gate: STAGE_GATE, token, stages: true }
     };
+  }
+
+  // Entry rail: the stations are the twelve Deep stages, so the landing and the Deep stage bar can never disagree.
+  const jrList = $('journeyStages');
+  if (jrList) {
+    STAGES.forEach((name, i) => {
+      const li = el('li');
+      li.dataset.realm = i < STAGE_GATE ? 'training' : 'inference';
+      li.dataset.hue = STAGE_HUE[i];
+      li.append(el('b', null, String(i + 1).padStart(2, '0')), el('span', null, name));
+      jrList.append(li);
+    });
+  }
+  // The inference fill starts at the gate's centre; station k past the gate owns one column of it, in .jr's own width.
+  const jrFillR = $('journeyFillR');
+  if (jrFillR) {
+    const at = k => `calc(var(--gate) / 2 + (100cqw - var(--gate)) / 12 * ${k})`;
+    const first = Math.ceil(STAGE_GATE);
+    jrFillR.style.setProperty('--band', hueBand(STAGE_HUE.slice(first).map((h, k) => [h, k ? at(k) : '0px', at(k + 1)])));
   }
 
   // Reference-model card: its counts render from the model spec, so a new model updates the landing too.
@@ -804,7 +975,11 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       const meta = document.querySelector('[data-meta="' + key + '"]');
       if (meta) meta.textContent = fmt(info.totalDuration) + ' · ' + info.count + ' stops';
     }
-    if (tokenOverride) $('specimenTok').textContent = tokenFor('sat').word;
+    if (tokenOverride) {
+      $('specimenTok').textContent = tokenFor('sat').word;
+      const ride = $('journeyRide');
+      if (ride) ride.textContent = tokenFor('sat').word;
+    }
   } else {
     $('loadError').hidden = false;
   }
@@ -812,8 +987,8 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   function isBundleReady(key) {
     const nar = getNAR();
     if (!nar[key]) return false;
-    if (key === 'quick') return Boolean(getD());
-    if (key === 'story') return Boolean(getD() && getCM());
+    if (key === 'quick') return Boolean(getD() && window.JourneyRoll);
+    if (key === 'story') return Boolean(getD() && window.JourneyRoll && getCM());
     // Deep's written content is ready on its own; its 3D code only has to have arrived or have failed for good.
     if (key === 'deep') return Boolean(getCM() && window.DeepDetails && (has3d() || lazy3d.failed));
     return false;
@@ -841,78 +1016,35 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     return buildPathSync(key);
   }
 
-  /* ---------- Figure: drawings, bridges, and pooled 3D stage ---------- */
+  /* ---------- Figure: the rolling journey (Quick, Story) and the pooled 3D stage ---------- */
 
-  const stageEl = $('stage'), stage2d = $('stage2d'), bridgeEl = $('stageBridge'), slot3d = $('slot3d');
-  let defsReady = false;
-  function ensureDefs() {
-    const D = getD();
-    if (!defsReady && D) { D.ensureDefs(document); defsReady = true; }
-  }
-  const NS = 'http://www.w3.org/2000/svg';
-  const drawings = {};
-  const bridgeSvgs = {};
+  const stageEl = $('stage'), stage2d = $('stage2d'), slot3d = $('slot3d');
   let stageRect = { left: 0, top: 0, width: 1, height: 1 };
 
-  function makeSvg(viewBox, par) {
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'sv');
-    svg.setAttribute('viewBox', viewBox);
-    svg.setAttribute('preserveAspectRatio', par || 'xMidYMid meet');
-    svg.setAttribute('aria-hidden', 'true');
-    return svg;
-  }
-
-  function drawing(name) {
-    if (drawings[name]) return drawings[name];
-    ensureDefs();
-    const D = getD();
-    let svg, api;
-    if (name === 'gate') { svg = makeSvg('0 0 480 400'); stage2d.append(svg); api = D.releaseGate(svg); }
-    else { const info = D.chapterSvgs[name]; svg = makeSvg(info.viewBox, name === 'ch4' ? 'xMidYMid meet' : info.par); stage2d.append(svg); api = D.chapters[name](svg); }
-    if ('m' in api) api.m = api.mt = 1;
-    drawings[name] = { svg, api, p: -1 };
-    sizeDrawing(drawings[name], name);
-    return drawings[name];
-  }
-
-  function bridge(id) {
-    if (bridgeSvgs[id]) return bridgeSvgs[id];
-    ensureDefs();
-    const D = getD();
-    const info = D.bridgeInfo[id];
-    const svg = makeSvg(info.viewBox);
-    bridgeEl.insertBefore(svg, $('bridgeCap'));
-    const api = D.bridges[id](svg);
-    return (bridgeSvgs[id] = { svg, api, info });
-  }
-
-  function sizeDrawing(d, name) {
-    const w = d.svg.clientWidth || stage2d.clientWidth || 1, h = d.svg.clientHeight || stage2d.clientHeight || 1;
-    if (name === 'ch4') { d.api.aspect = Math.max(h / w, CH4_MIN_ASPECT); d.api.cw = h / d.api.aspect; d.api.mobile = false; }
-    else if ('aspect' in d.api) { d.api.aspect = h / w; if ('cw' in d.api) d.api.cw = w; d.api.mobile = false; }
-    if (name !== 'ch4') {
-      // --fs is user units per screen px; journey-drawings.css uses it to hold labels at a legible minimum.
-      const k = 1 / Math.min(w / 480, h / 400);
-      d.svg.style.setProperty('--sw', (1.25 * k).toFixed(3) + 'px');
-      d.svg.style.setProperty('--fs', k.toFixed(3));
+  // Quick and Story: the drawings, their captions and the travelling token (shared/journey-roll.js, loaded with those paths).
+  let rollStage = null;
+  function ensureRoll() {
+    if (!rollStage) {
+      rollStage = window.JourneyRoll.create({
+        path: $('path'), text: $('text'), stage: stageEl, tools: [$('lessonTools'), $('mobFlip')], home: document.querySelector('#figure .fig-plate'),
+        chrome: [$('bar'), $('figure'), document.body], isReduced, kick: () => kickFrame()
+      });
     }
-    d.p = -1;
+    return rollStage;
   }
-
-  function sizeBridge(b) {
-    const w = b.svg.clientWidth, h = b.svg.clientHeight;
-    if (w > 1 && h > 1) {
-      const [, , vw, vh] = b.info.viewBox.split(/\s+/).map(Number);
-      b.svg.style.setProperty('--fs', (1 / Math.min(w / vw, h / vh)).toFixed(3));
-    }
-  }
+  const rolling = () => Boolean(rollStage && rollStage.on);
 
   let pool = null;
   const OFFSTAGE = document.createElement('div');
   function ensurePool() {
     // No pool while Three.js is still coming from a CDN mirror, and none once the 3D code has failed for good.
-    if (!pool && window.SpineStagePool && !threeSrc.pending && !lazy3d.failed) pool = window.SpineStagePool.create({ token: state.path?.token || TS.PRESETS.sat });
+    if (!pool && window.SpineStagePool && !threeSrc.pending && !lazy3d.failed) {
+      pool = window.SpineStagePool.create({
+        token: state.path?.token || TS.PRESETS.sat,
+        onModelError: () => looks?.fallback()
+      });
+      if (pool.stats?.().failed) queueMicrotask(fail3d);
+    }
     return pool;
   }
   const hide3d = () => { if (pool) pool.sync({ slot: OFFSTAGE }); };
@@ -946,6 +1078,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   // The 3D stage is usable once its code is in and Three.js has arrived.
   function on3dReady() {
     if (lazy3d.failed || threeSrc.pending || !has3d()) return;
+    looks?.ready();
     stageEl.classList.remove('is-loading-3d');
     if (fig.three && state.path) { ensurePool(); kickFrame(); }
   }
@@ -953,6 +1086,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   function fail3d() {
     if (lazy3d.failed) return;
     lazy3d.failed = true;
+    looks?.fallback();
     threeSrc.pending = false;
     if (fig.stop) applyFigure(fig.stop);
   }
@@ -977,7 +1111,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     if (first != null && i >= first - PREFETCH_3D_STOPS) ensure3d();
   }
 
-  const fig = { stop: null, d2: null, bridge: null, bridgeAt: 0, engine: null, dipUntil: 0, dipTimer: 0, lastNow: 0, raf: 0, mob3d: false, focus: null };
+  const fig = { stop: null, next: null, warm3d: false, d2: null, engine: null, dipUntil: 0, dipTimer: 0, lastNow: 0, raf: 0, mob3d: false, focus: null };
 
   function cancelFigRaf() {
     if (fig.raf) { cancelAnimationFrame(fig.raf); fig.raf = 0; }
@@ -1002,6 +1136,8 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     $('mobFlip').setAttribute('aria-pressed', String(fig.mob3d));
     $('mobFlip').textContent = fig.mob3d ? '2D' : '3D';
     stageEl.classList.toggle('mob-3d', canFlip && fig.mob3d);
+    if (rolling()) rollStage.mirror();
+    looks?.lesson(fig.three, fig.stop?.id, state.path?.token, fig.mob3d);
   }
   $('mobFlip').addEventListener('click', () => {
     fig.mob3d = !fig.mob3d;
@@ -1011,11 +1147,9 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
 
   function applyFigure(s) {
     const v = s.vis;
-    const D = getD();
     const band = v.mode === '2d' && v.band && !lazy3d.failed ? v.band : null;
     for (const c of Object.values(SKIN_CLASS)) stageEl.classList.remove(c);
-    const bridgeInfo = D && (v.enter ? D.bridgeInfo[v.enter] : v.bridge ? D.bridgeInfo[v.bridge] : null);
-    stageEl.classList.add(bridgeInfo && bridgeInfo.skin && v.mode === 'bridge' ? bridgeInfo.skin : SKIN_CLASS[v.skin] || 'skin-light');
+    stageEl.classList.add(SKIN_CLASS[v.skin] || 'skin-light');
     stageEl.classList.toggle('only-3d', v.mode === '3d');
     stageEl.classList.toggle('has-band', !!band);
     stageEl.classList.toggle('band-side', !!band && v.ch === 3);
@@ -1025,25 +1159,13 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     stageEl.classList.toggle('no-3d', v.mode === '3d' && lazy3d.failed);
     if (band && !has3d()) ensure3d();
 
-    const name = v.mode === '2d' ? (v.gate ? 'gate' : 'ch' + (v.ch + 1)) : null;
-    Object.entries(drawings).forEach(([k, d]) => d.svg.classList.toggle('is-on', k === name));
-    fig.d2 = name ? drawing(name) : null;
-    if (fig.d2) fig.d2.svg.classList.add('is-on');
-
-    const bid = v.mode === 'bridge' ? v.bridge : (!state.paused ? v.enter : null) || null;
-    Object.values(bridgeSvgs).forEach(b => b.svg.classList.remove('is-on'));
-    fig.bridge = bid ? bridge(bid) : null;
-    fig.bridgeWhole = v.mode === 'bridge';
-    fig.bridgeAt = performance.now();
-    if (fig.bridge) { fig.bridge.svg.classList.add('is-on'); fig.bridge.api.render(isReduced() ? 1 : 0, 0, 0); $('bridgeCap').textContent = fig.bridge.info.caption; }
-    bridgeEl.classList.toggle('is-on', !!fig.bridge);
-    if (fig.bridge) sizeBridge(fig.bridge);
+    fig.d2 = rolling() ? rollStage.setLive(state.i) : null;
 
     const three = v.mode === '3d' ? v : band ? { engine: band.engine || 'diagram', studioBeat: band.studioBeat, skin: band.skin, stepId: band.stepId } : null;
     slot3d.hidden = !three;
     if (three) {
       ensurePool();
-      if (fig.engine && fig.engine !== three.engine && !isReduced()) fig.dipUntil = performance.now() + ENGINE_DIP_MS;
+      if (!looks?.directed && fig.engine && fig.engine !== three.engine && !isReduced()) fig.dipUntil = performance.now() + ENGINE_DIP_MS;
       fig.engine = three.engine;
     } else {
       fig.engine = null;
@@ -1075,13 +1197,12 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   focusEl.hidden = true;
   focusEl.append(focusLab);
   stage2d.append(focusEl);
-  const focusBox = { x: 0, y: 0, w: 0, h: 0, set: false };
+  const focusBox = { x: 0, y: 0, w: 0, h: 0, set: false, of: null, name: null, namedAt: 0 };
+  const NAME_CHECK_MS = 600; // while playing, how often the callout's name checks that the drawing has not moved under it
 
   function placeFocus(dt) {
     const f = fig.focus, d = fig.d2;
-    const bridgeOn = fig.bridge && bridgeEl.classList.contains('is-on');
-    const ctm = f && d && d.svg.classList.contains('is-on') && !bridgeOn && !stageEl.classList.contains('only-3d')
-      && !stageEl.classList.contains('mob-3d') ? d.svg.getScreenCTM() : null;
+    const ctm = f && d && !stageEl.classList.contains('only-3d') && !stageEl.classList.contains('mob-3d') ? d.svg.getScreenCTM() : null;
     if (!ctm) { focusEl.hidden = true; focusEl.classList.remove('is-in'); focusBox.set = false; return; }
     const [x, y, w, h] = f.box;
     const a = new DOMPoint(x, y).matrixTransform(ctm), b = new DOMPoint(x + w, y + h).matrixTransform(ctm);
@@ -1098,32 +1219,15 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     focusEl.style.transform = `translate(${focusBox.x.toFixed(1)}px, ${focusBox.y.toFixed(1)}px)`;
     focusEl.style.width = focusBox.w.toFixed(1) + 'px';
     focusEl.style.height = focusBox.h.toFixed(1) + 'px';
-    const lw = focusLab.offsetWidth, lh = focusLab.offsetHeight;
-    focusEl.classList.toggle('lab-below', focusBox.y < lh + 10 && H - (focusBox.y + focusBox.h) > lh + 10);
-    focusLab.style.transform = `translateX(${clamp(0, 4 - focusBox.x, W - 4 - focusBox.x - lw).toFixed(1)}px)`;
+    const now = performance.now(), same = focusBox.of === f;
+    if (!same || !shouldAnimate() || now - focusBox.namedAt > NAME_CHECK_MS) {
+      const box = { x: L, y: T, w: R - L, h: B - T }, kept = same && focusBox.name ? { x: L + focusBox.name.x, y: T + focusBox.name.y } : null;
+      const at = rollStage.placeName(box, { w: focusLab.offsetWidth, h: focusLab.offsetHeight }, stageRect, kept);
+      if (at) focusBox.name = { x: at.x - L, y: at.y - T };
+      focusBox.of = f; focusBox.namedAt = now;
+    }
+    if (focusBox.name) focusLab.style.transform = `translate(${focusBox.name.x.toFixed(1)}px, ${focusBox.name.y.toFixed(1)}px)`;
     if (!focusEl.classList.contains('is-in')) requestAnimationFrame(() => focusEl.classList.add('is-in'));
-  }
-
-  const tokEl = el('span', 'stage-tok', 'sat');
-  tokEl.hidden = true;
-  stage2d.append(tokEl);
-
-  function placeToken() {
-    const src = fig.bridge && bridgeEl.classList.contains('is-on') ? fig.bridge : fig.d2;
-    const a = src && src.api && src.api.anchor;
-    if (!a || stageEl.classList.contains('only-3d') || stageEl.classList.contains('mob-3d') || !src.svg.classList.contains('is-on')) { tokEl.hidden = true; return; }
-    const r = a.getBoundingClientRect();
-    if (r.width < 1 || r.height < 1) { tokEl.hidden = true; return; }
-    const pill = Number(a.dataset.u) >= 40;
-    const h = pill ? Math.max(18, r.height * 0.82) : Math.max(16, Math.min(r.width, r.height) * 1.1);
-    const w = pill ? Math.max(h * 1.9, r.width * 0.78) : h;
-    tokEl.textContent = state.path ? state.path.token.word : 'sat';
-    tokEl.hidden = false;
-    tokEl.classList.toggle('is-pill', pill);
-    tokEl.style.width = w.toFixed(1) + 'px';
-    tokEl.style.height = h.toFixed(1) + 'px';
-    tokEl.style.fontSize = (h * 0.5).toFixed(1) + 'px';
-    tokEl.style.transform = `translate(${(r.left - stageRect.left + r.width / 2 - w / 2).toFixed(1)}px, ${(r.top - stageRect.top + r.height / 2 - h / 2).toFixed(1)}px)`;
   }
 
   function frame(now) {
@@ -1132,40 +1236,25 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     const rm = isReduced();
     const dt = fig.lastNow ? Math.min(0.1, (now - fig.lastNow) / 1000) : 0.016;
     fig.lastNow = now;
+    if (fig.next && rollStage.crossed) { const s = fig.next; fig.next = null; applyFigure(s); }
     const prog = clipProgress();
     const v = fig.stop.vis;
 
-    if (fig.d2 && v.win) {
-      const target = lerp(v.win[0], v.win[1], easeInOut(prog));
-      const d = fig.d2;
-      // Glide only while frames keep coming; a paused or blocked stage draws one frame, so it must land on the target.
-      d.p = d.p < 0 || rm || !shouldAnimate() ? target : d.p + (target - d.p) * (1 - Math.exp(-dt * 6));
-      d.api.render(d.p, now / 1000, dt);
-    } else if (fig.d2 && v.gate && fig.d2.p < 0) {
-      fig.d2.api.render(1, 0, 0);
-      fig.d2.p = 1;
-    }
-
-    if (fig.bridge) {
-      if (fig.bridgeWhole) fig.bridge.api.render(rm ? 1 : easeInOut(prog), now / 1000, dt);
-      else if (!state.paused) {
-        const bt = rm ? 1 : clamp((now - fig.bridgeAt) / BRIDGE_MS);
-        fig.bridge.api.render(bt, now / 1000, dt);
-        if (now - fig.bridgeAt > BRIDGE_MS + 150 || (rm && now - fig.bridgeAt > 1200)) {
-          bridgeEl.classList.remove('is-on');
-          fig.bridge = null;
-        }
-      }
-    }
+    const settling = rolling() && rollStage.frame(now, dt, { i: state.i, prog }, shouldAnimate());
+    if (rolling()) stageRect = stage2d.getBoundingClientRect();
 
     const narrowBandHidden = v.mode === '2d' && v.band && !matchMedia('(min-width: 900px)').matches && !fig.mob3d;
     if (fig.three && pool) {
-      if (now < fig.dipUntil || narrowBandHidden) {
+      // The first 3D frame compiles its shaders, which takes a moment: it waits for the page to land.
+      const landing = !fig.warm3d && rolling() && rollStage.travelling;
+      if (now < fig.dipUntil || narrowBandHidden || landing) {
         hide3d();
         // A paused or idle page schedules no further frames, so one timer ends the dip; without it the stage stays hidden.
         if (now < fig.dipUntil && !fig.dipTimer) fig.dipTimer = setTimeout(() => { fig.dipTimer = 0; kickFrame(); }, Math.ceil(fig.dipUntil - now) + 1);
       } else {
-        const t = Math.round(prog * LOCAL_T_STEPS) / LOCAL_T_STEPS;
+        const sceneProg = fig.next ? 1 : prog; // a scene being left has been told to its end
+        const t = Math.round(sceneProg * LOCAL_T_STEPS) / LOCAL_T_STEPS;
+        fig.warm3d = true;
         const st = {
           slot: slot3d,
           engine: fig.three.engine,
@@ -1180,13 +1269,14 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
         if (fig.three.engine === 'spatial') st.spatialBeat = fig.three.beat;
         if (fig.three.engine === 'studio') st.studioBeat = fig.three.studioBeat;
         if (fig.three.overview) st.overview = true;
+        looks?.configure(st, shouldAnimate(), sceneProg, fig.stop, fig.continuation, state.path.stops[state.i + 1]);
         pool.sync(st);
       }
     }
-    placeToken();
     placeFocus(dt);
-    // Zero-idle-RAF invariant: reschedule ONLY while actively animating (never when paused, finished, hidden, autoplay-blocked, or reduced-motion).
-    if (shouldAnimate() || (fig.bridge && !fig.bridgeWhole && !rm && !state.paused && !state.finished && !document.hidden && $('begin').hidden)) {
+    // Zero-idle-RAF invariant: reschedule ONLY while actively animating (never when paused, finished, hidden, autoplay-blocked, or
+    // reduced-motion), or while a rolling page is still settling after the reader's own scroll.
+    if (shouldAnimate() || (settling && !document.hidden)) {
       fig.raf = requestAnimationFrame(frame);
     }
   }
@@ -1197,8 +1287,6 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   };
   const stageRo = new ResizeObserver(() => {
     stageRect = stage2d.getBoundingClientRect();
-    Object.entries(drawings).forEach(([k, d]) => sizeDrawing(d, k));
-    if (fig.bridge) sizeBridge(fig.bridge);
     syncFigHeight();
     kickFrame();
   });
@@ -1244,6 +1332,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       b.type = 'button';
       b.dataset.station = String(i);
       b.dataset.realm = i < t.gate ? 'training' : 'inference';
+      b.dataset.hue = t.hues[i];
       const n = String(i + 1).padStart(2, '0');
       b.title = sentence;
       // The visible "01 Corpus" leads the accessible name; the stage's sentence follows for screen readers.
@@ -1268,6 +1357,9 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     const t = path.track;
     trackEl.replaceChildren();
     trackEl.className = 'track';
+    // Each station owns the stretch of the done line from the midpoint before it to the midpoint after it.
+    const last = t.stations.length - 1;
+    trackEl.style.setProperty('--band', hueBand(t.hues.map((h, i) => [h, i ? trackX(t, i - .5) + '%' : '0%', i < last ? trackX(t, i + .5) + '%' : '100%'])));
     trackEl.append(el('span', 'track-rail'), el('span', 'track-done'));
     const gate = el('span', 'track-gate'); gate.style.left = trackX(t, t.gate) + '%'; gate.append(el('span', null, 'weights freeze'));
     trackEl.append(el('span', 'track-half l', 'Training'), el('span', 'track-half r', 'Inference'), gate);
@@ -1278,6 +1370,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       st.type = 'button';
       st.style.left = trackX(t, stationIdx) + '%';
       st.dataset.station = String(stationIdx);
+      st.dataset.hue = t.hues[stationIdx];
       st.setAttribute('aria-label', path.key === 'deep' ? `Stage ${label}: ${STAGES[stationIdx]}` : `${label} — Chapter ${stationIdx + 1}: ${CHAPTERS[stationIdx]}`);
       if (stationIdx === 0 || stationIdx === t.stations.length - 1) st.classList.add('lab');
       st.append(el('i'), el('b', null, label));
@@ -1380,10 +1473,27 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   }
 
   function renderText(path) {
+    if (rollStage) rollStage.end();
     textEl.replaceChildren();
+    const roll = path.roll ? ensureRoll() : null;
+    if (roll) roll.begin(path);
     stopEls = []; chapEls = []; cueEls = [];
     let last;
     let phaseDivided = false;
+    // The tracked token is marked (span.tw) wherever the narration says it; a cue without it stays one text node.
+    const twRe = new RegExp('\\b' + escRe(path.token.word) + '\\b', 'g');
+    const cueSpan = (text) => {
+      const span = el('span', 'cue');
+      let at = 0;
+      for (const m of text.matchAll(twRe)) {
+        if (m.index > at) span.append(document.createTextNode(text.slice(at, m.index)));
+        span.append(el('span', 'tw', m[0]));
+        at = m.index + m[0].length;
+      }
+      if (!at) span.textContent = text;
+      else if (at < text.length) span.append(document.createTextNode(text.slice(at)));
+      return span;
+    };
     const seenDetails = new Set();
     const gatePos = path.track.gate;
     path.stops.forEach((s, i) => {
@@ -1412,17 +1522,21 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
         );
         eqs.append(r1, r2);
         shift.append(tags, eqs);
-        textEl.append(shift);
+        (roll ? roll.interlude() : textEl).append(shift);
       }
       if (s.chapter && s.chapter !== last) {
         const h = el('h2', 'chap');
+        h.dataset.realm = s.pos > gatePos ? 'inference' : 'training';
+        h.dataset.hue = path.track.hues[Math.floor(s.pos)];
         if (s.chapterNo) h.append(el('span', 'n', String(s.chapterNo).padStart(2, '0')), ' ');
         h.append(document.createTextNode(s.chapter));
-        textEl.append(h);
+        (roll ? roll.head(s) : textEl).append(h);
         chapEls.push({ el: h, from: i });
       }
       last = s.chapter || last;
       const sec = el('section', 'stop' + (s.lead ? ' lead' : ''));
+      const hue = stopHue(path, s);
+      if (hue) sec.dataset.hue = hue;
       if (s.title && !s.lead) {
         const headBtn = el('button', 'stop-head');
         headBtn.type = 'button';
@@ -1433,7 +1547,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
         sec.append(headBtn);
       }
       const p = el('p', 'spoken');
-      const spans = s.cues.map((c, k) => { const span = el('span', 'cue', c.d || c.s); p.append(span, k < s.cues.length - 1 ? ' ' : ''); return span; });
+      const spans = s.cues.map((c, k) => { const span = cueSpan(c.d || c.s); p.append(span, k < s.cues.length - 1 ? ' ' : ''); return span; });
       const readStop = () => {
         if (window.getSelection && String(window.getSelection()).trim()) return;
         go(i, { manual: true });
@@ -1456,10 +1570,11 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
         const exp = renderDeepExpandable(freshIds);
         if (exp) sec.append(exp);
       }
-      textEl.append(sec);
+      (roll ? roll.host(s) : textEl).append(sec);
       stopEls.push(sec);
     });
-    textEl.append(renderEnd(path));
+    (roll ? roll.outro() : textEl).append(renderEnd(path));
+    if (roll) roll.ready(stopEls);
   }
 
   function renderEnd(path) {
@@ -1515,6 +1630,8 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     realmEl.dataset.realm = realm;
     realmEl.textContent = realm === 'freeze' ? 'Weights freeze' : realm === 'inference' ? 'Inference' : 'Training';
     $('figChapter').textContent = s.chapter || (s.pos < 0 ? 'Start' : 'The answer');
+    const figHead = $('figHead'), hue = stopHue(path, s);
+    if (figHead) { if (hue) figHead.dataset.hue = hue; else delete figHead.dataset.hue; }
     $('figTitle').textContent = s.figTitle || s.title || '';
     const prov = window.OneTokenProvenance ? window.OneTokenProvenance.resolve(s.vis) : null;
     // One chip in the header on phones, one beside the note under the figure on wider screens (CSS picks).
@@ -1542,7 +1659,9 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       });
     }
     if (path.track.stages) centreStage(hereEl);
-    applyFigure(s);
+    // On a chapter ride the old act keeps its scene until the span between the two fills the screen; frame() then swaps.
+    fig.next = rolling() && fig.stop && fig.continuation && rollStage.rides(i) ? s : null;
+    if (fig.next) kickFrame(); else applyFigure(s);
   }
 
   function setCue(k) {
@@ -1596,6 +1715,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       }
       audio.pause();
       cancelFigRaf();
+      if (rolling()) rollStage.settle(); // pausing stops the page too: it lands where it was rolling to
       kickFrame(); // one static frame
     } else {
       if (state.finished) { go(0); return; }
@@ -1629,6 +1749,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     }
     const prevList = cueEls[state.i] || [];
     if (prevList[state.cue]) prevList[state.cue].classList.remove('is-now');
+    fig.continuation = !opts.manual && i === state.i + 1 && state.i >= 0;
     state.i = i; state.cue = -1;
     if (i >= state.path.stops.length) return finish();
     const s = state.path.stops[i];
@@ -1636,7 +1757,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     audio.muted = state.muted;
     markStop(i);
     prefetch3d(i);
-    if (!opts.skipScroll) scrollToStop(i, opts.manual);
+    if (!opts.skipScroll) scrollToStop(i, opts.manual, false, fig.continuation);
     setCue(0);
     if (state.paused) return;
     const p = audio.play();
@@ -1667,6 +1788,10 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     tick();
   }
 
+  // A paused seek has no playback loop to redraw the new camera pose.
+  audio.addEventListener('seeked', () => {
+    if (looks?.directed && state.path && state.paused) kickFrame();
+  });
   audio.addEventListener('timeupdate', () => {
     if (state.path && !state.finished && state.i >= 0 && state.i < state.path.stops.length && state.silentStart == null && !state.paused) {
       setCue(cueAt(state.path.stops[state.i], audio.currentTime));
@@ -1696,11 +1821,12 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     state.gen++;
     clearTimeout(state.timer);
     cancelFigRaf();
+    if (rollStage) rollStage.end();
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
     state.path = null; state.i = -1; state.cue = -1; state.silentStart = null; state.paused = false; state.finished = false;
-    fig.stop = null; fig.mob3d = false;
+    fig.stop = fig.next = null; fig.mob3d = false;
     slot3d.hidden = true;
     hide3d();
     showBegin(false);
@@ -1761,22 +1887,32 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   }
   function endNav() {
     if (!nav) return;
+    // A slow frame sends no scroll events, but the page is still riding to the stop: look again later.
+    if (rolling() && rollStage.travelling) { nav.timer = setTimeout(endNav, NAV_IDLE_MS); return; }
     const { i, retried } = nav;
     clearTimeout(nav.timer);
     nav = null;
     // The browser drops a smooth scroll when a stray wheel tick lands on it: aim once more, then leave the page alone.
-    if (!retried && state.path && state.i === i && stopEls[i] && stopAtFocus() !== i) scrollToStop(i, true, true);
+    if (!retried && state.path && state.i === i && stopEls[i]) {
+      // A delayed autoplay gate or explorer can grow the sticky plate after the initial jump.
+      const covered = !rolling() && !matchMedia('(min-width: 900px)').matches &&
+        stopEls[i].getBoundingClientRect().top < $('figure').getBoundingClientRect().bottom;
+      if (covered || stopAtFocus() !== i) scrollToStop(i, true, true);
+    }
   }
   function takeOver(e) {
+    if (e?.target?.closest?.('#appearance, .model-tools')) return;
     const unit = !e ? 1 : e.deltaMode === 1 ? WHEEL_LINE_PX : e.deltaMode === 2 ? innerHeight : 1; // deltas arrive in lines or pages too
     const moved = e && e.deltaY != null ? (Math.abs(e.deltaY) + Math.abs(e.deltaX || 0)) * unit : Infinity;
     if (nav && moved < WHEEL_NOISE_PX) return;
     if (nav) { clearTimeout(nav.timer); nav = null; }
+    if (rolling()) rollStage.cancel(); // the reader's hand always wins over a rolling page
     userAt = performance.now();
   }
   addEventListener('wheel', takeOver, { passive: true });
   addEventListener('touchmove', takeOver, { passive: true });
   addEventListener('keydown', e => {
+    if (e.target.closest('#appearance, .model-tools')) return;
     if (!state.path || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const onInteractive = Boolean(e.target.closest('button,a,summary,input,textarea,select,[contenteditable]'));
     // A button or link keeps focus after a click, and it uses neither arrow key: a reader who just clicked a stop
@@ -1809,21 +1945,24 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     return $('figure').getBoundingClientRect().bottom + 28;
   }
   function stopAtFocus() {
+    if (rolling()) return rollStage.stopAt();
     const y = focusLine();
     let best = 0;
     for (let k = 0; k < stopEls.length; k++) { if (stopEls[k].getBoundingClientRect().top <= y) best = k; else break; }
     return best;
   }
   // A click, key or Next jump (force) goes where it was aimed even right after a wheel tick; an automatic advance yields to a reader who is scrolling.
-  function scrollToStop(i, force, retried) {
+  function scrollToStop(i, force, retried, advance) {
     if (!force && userDriving()) return;
+    syncFigHeight();
     beginNav(i, retried);
+    if (rolling()) { rollStage.goTo(i, advance); return; }
     stopEls[i].scrollIntoView({ behavior: isReduced() ? 'auto' : 'smooth', block: 'start' });
   }
   function keepVisible(node) {
     if (userDriving()) return;
     const r = node.getBoundingClientRect();
-    const limit = innerHeight - 48;
+    const limit = rolling() ? rollStage.readLimit() : innerHeight - 48;
     if (r.bottom > limit) scrollBy({ top: r.bottom - limit + innerHeight * 0.2, behavior: isReduced() ? 'auto' : 'smooth' });
   }
 
@@ -1914,7 +2053,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     const techBtn = $('techBtn');
     techBtn.hidden = !path.stops.some((s) => s.tech);
     if (!techBtn.hidden) {
-      techBtn.title = 'Also read the equation steps aloud (' + fmt(window.DeepTech.total) + ' more)';
+      techBtn.title = 'Show extra equation steps for silent reading (' + fmt(window.DeepTech.total) + ' more)';
       syncTech();
     }
     $('barPath').hidden = false;
@@ -1942,6 +2081,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     const route = resolved.route;
     const isPath = route === 'quick' || route === 'story' || route === 'deep';
     stopPlayback();
+    looks?.route(route);
     if (!isPath) {
       $('entry').hidden = route === 'appendix';
       $('appendix').hidden = route !== 'appendix';
@@ -1998,10 +2138,16 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     get rafActive() { return Boolean(fig.raf); },
     get token() { return state.path ? state.path.token : TS.PRESETS.sat; },
     get stageStats() { return pool ? pool.stats() : null; },
+    get playbackTime() { const s = state.path?.stops[state.i]; return s ? clipProgress() * s.dur : 0; },
     go: (idx) => { if (state.path) go(clamp(idx, 0, state.path.stops.length - 1), { manual: true }); },
     setPaused,
     setMuted
   });
+  const looks = window.ReaderLooks?.mount({
+    ensure3d, ensurePool, hide3d, kickFrame, isReduced,
+    loadModel: () => Promise.all([loadScript('./shared/engine/reader-camera.js'), loadScript('./shared/engine/restaged.js')])
+  });
+  addEventListener('pagehide', e => { if (!e.persisted) pool?.destroy(); });
   const initPromise = show(location.hash);
   if (initPromise) initPromise.finally(() => { window.__ready = true; });
   else window.__ready = true;

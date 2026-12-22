@@ -38,6 +38,8 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     ghostTower: new THREE.LineBasicMaterial({ color: colors.grid, transparent: true, opacity: .34, depthWrite: false }),
     dash: new THREE.LineDashedMaterial({ color: colors.ink, dashSize: 0.3, gapSize: 0.22 }),
     ghostDash: new THREE.LineDashedMaterial({ color: colors.hardwareFrame, dashSize: 0.13, gapSize: 0.11 }),
+    hollow: new THREE.MeshBasicMaterial({ color: colors.hardwarePale, transparent: true, opacity: 0, depthWrite: false, visible: false }),
+    hollowEdge: new THREE.LineBasicMaterial({ color: colors.grid }),
     tokEdge: new THREE.LineBasicMaterial({ color: colors.mark }),
     cache: fill(colors.cache),
     cacheLine: new THREE.LineBasicMaterial({ color: colors.cache }),
@@ -150,7 +152,14 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     return {update,tokPos,tokShape,slot,total,rib,pcs,piece,ribStart:()=>ribPos(o.ti,0)};
   }
   function blade(G,BX){G.add(at(box(0.06,2.3,1.9),BX,1.55,0),at(box(1.0,0.5,2.3),BX,2.95,0),at(box(1.0,0.12,2.3),BX,0.06,0));}
-  function hollowTile(w,h,d){return box(w,h,d,null,MAT.ghostDash);}
+  const hollowEdges=[];
+  let hollowTheme='';
+  function hollowTile(w,h,d,edge=MAT.ghostDash){
+    const g=box(w,h,d,MAT.hollow,edge);
+    g.userData.mesh.userData.placeholderFace=true;
+    hollowEdges.push({line:g.userData.edge,original:edge});
+    return g;
+  }
 
   /* ---------- stations ---------- */
   const ST=[];
@@ -556,7 +565,13 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     const NI=12,TI=9;
     const row=[...Array(NI)].map((_,i)=>{if(i===TI) return null;const b=box(0.34,0.34,0.34);G.add(b);return b;});
     const rpos=(i,t)=>{const p0=V(-12+i*0.52,0.17,0),p1=V(TX-2.2+i*0.4,0.95,0),p2=V(TX-2.2+i*0.4,T.top-0.3,0);if(t<0.06) return p0;if(t<0.12) return p0.lerp(p1,seg(t,0.06,0.12));return p1.lerp(p2,lin(t,0.12,0.5));};
-    const others=[-2.4,2.4].map(z=>[...Array(8)].map((_,i)=>{const b=hollowTile(0.34,0.34,0.34);G.add(b);return {b,z,i};}));
+    const others=[-2.4,2.4].map(z=>[...Array(8)].map((_,i)=>{
+      const b=hollowTile(0.34,0.34,0.34);
+      const face = new THREE.Mesh(bg(.34,.34,.34), z < 0 ? MAT.cache : MAT.tool);
+      b.add(face);
+      G.add(b);
+      return {b,z,i,face};
+    }));
     const slotW=K.tokSlot.clone().add(V(4.2,0,0));
     return {
       update(t){
@@ -567,7 +582,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
         const fillShelves=t>=0.5?12:shelves;
         K.set(3*fillShelves,0);
         K.setDense(KV_MODE==='dense'?4*fillShelves:0);
-        others.forEach(set=>set.forEach(o=>{const u=seg(t,0.66,0.86);o.b.visible=t>0.62;o.b.position.set(lerp(-12+o.i*0.5,TX-2.0+o.i*0.5,u),0.95,o.z);}));
+        others.forEach(set=>set.forEach(o=>{const u=seg(t,0.66,0.86);o.b.visible=t>0.62;o.face.visible=batching;o.b.position.set(lerp(-12+o.i*0.5,TX-2.0+o.i*0.5,u),0.95,o.z);}));
       },
       tok:track([{t:0,p:V(-12,0.45,0)},{t:0.06,p:rpos(TI,0)},{t:0.5,f:t=>rpos(TI,t)},{t:0.62,p:slotW},{t:0.92,p:slotW},{t:1,p:V(12,0.45,0)}]),
       shape:shp([[0,CUBE],[0.06,V(0.5,0.5,0.5)],[0.5,V(0.5,0.5,0.5)],[0.62,SLICE]]),
@@ -590,7 +605,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     G.add(at(box(8.8,0.1,1.7),7.7,0.05,0));
     const pos=k=>V(3.6+(k%14)*0.6,0.33,k<14?-0.38:0.38);
     // Thinking tokens stay hollow (the raw reasoning is not returned) but are inked, not ghosted, so they read as tokens piling up.
-    const thinkTile=()=>box(0.48,0.48,0.48,null,MAT.dash);
+    const thinkTile=()=>hollowTile(0.48,0.48,0.48,MAT.dash);
     const tiles=[...Array(28)].map((_,k)=>{const b=thinkTile();b.position.copy(pos(k));G.add(b);return b;});
     const fly=thinkTile();G.add(fly);
     const slotW=K.tokSlot.clone().add(V(0.2,0,0));
@@ -854,11 +869,17 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     return follow.g;
   }
 
-  let activeStepId = '';
+  let activeStepId = '', batching = false;
   function update(state, aspect, viewportWidth) {
+    const nextHollowTheme=state.palette?.theme||'';
+    if(nextHollowTheme!==hollowTheme){
+      for(const {line,original} of hollowEdges) line.material=nextHollowTheme?MAT.hollowEdge:original;
+      hollowTheme=nextHollowTheme;
+    }
     const settings = state.settings || {};
     const stepHint = (!state.opening && !state.recap && !state.overview && state.stepId) ? String(state.stepId) : '';
-    const nextSettings = [settings.kv, settings.cache, settings.effort, !!state.reducedMotion, stepHint].join('|');
+    batching = ['4d', '23-batching'].includes(state.model?.id);
+    const nextSettings = [batching, settings.kv, settings.cache, settings.effort, !!state.reducedMotion, stepHint].join('|');
     if (settingsKey !== nextSettings) {
       KV_MODE = settings.kv === 'dense' ? 'dense' : 'sparse';
       CACHE_MODE = settings.cache === 'miss' ? 'miss' : 'hit';
@@ -869,8 +890,18 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       settingsKey = nextSettings;
     }
 
-    const g = followPose(state);
-    const moving = follow.moving;
+    const d = state.director, m = state.model;
+    const program = d?.diagramFor(m.id);
+    const clock = state.reducedMotion ? .5 : state.localT;
+    // Use the exact animation phase for the thing in view. Following the old
+    // scroll spring here would keep moving the mechanism after audio paused.
+    let g;
+    if (program) {
+      const [station, start, end, cues] = program;
+      g = station + start + (end - start) * d.time(m, clock, cues);
+    } else g = followPose(state);
+    let moving = !program && follow.moving;
+    let frame;
     const { p, s, i, t } = tokenAt(g);
     const compact = (typeof window !== 'undefined' ? window.innerWidth < 768 : viewportWidth < 500) || aspect < 0.85;
     const fullLine = Boolean(state.overview || (state.recap && state.camera === 'overhead'));
@@ -881,6 +912,8 @@ const lerp=(a,b,u)=>a+(b-a)*u;
         : fullLine || station.i === i
           || (station.i === i - 1 && t < 0.04) || (station.i === i + 1 && t > 0.94);
     }
+    // The image branch bypasses the text tokenizer.
+    TOKEN.visible = m?.id !== '1d';
     TOKEN.position.copy(p);
     TOKEN.scale.copy(s).multiplyScalar(state.opening ? 1.65 : 1);
     setLine(fullLine ? LINE1 : p.x);
@@ -894,9 +927,21 @@ const lerp=(a,b,u)=>a+(b-a)*u;
         ? { b, az: -26, el: 66 }
         : { b, az: az - (compact ? 14 : 5), el: el + (compact ? 5 : 2) };
     }
-    const scale = state.opening ? 0.94 : (state.camera === 'close' || compact ? 0.99 : 0.86);
-    const shift = state.recap || state.present ? 0.09 : 0.0;
-    frameCam(camera, shot, aspect, scale, scale, shift);
+    if (program || (d && fullLine)) {
+      const pose = program ? d.diagram({ ...state, localT: clock }, aspect, p, ST[i].G.position.x)
+        : d.explore(d.track([
+          [0,5.5*SP,5,0,145,99,-68,13], [.19,5.5*SP,5,0,120,106,-73,16],
+          [.44,2*SP,5,0,63,48,-63,21], [.72,5.5*SP,5,0,156,103,-68,14],
+          [1,9.5*SP,5,0,87,53,-59,17]
+        ], d.time(m, clock, [.1,.19,.64]), aspect, false), m);
+      const directed = d.direct(state, camera, aspect, pose, performance.now());
+      moving = directed.moving;
+      frame = { ...directed.frame, beat: m.id, station: i };
+    } else {
+      const scale = state.opening ? 0.94 : (state.camera === 'close' || compact ? 0.99 : 0.86);
+      const shift = state.recap || state.present ? 0.09 : 0.0;
+      frameCam(camera, shot, aspect, scale, scale, shift);
+    }
 
     const station = ST[i];
     let activeCoverage;
@@ -925,12 +970,40 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       const uPool = clamp((t - s0) / Math.max(0.01, e0 - s0), 0, 0.999);
       active = pool[Math.min(pool.length - 1, Math.floor(uPool * pool.length))];
     }
+    // Several clips share a station. Favor the object in the current shot
+    // instead of cycling through all the labels that happen to be eligible.
+    if (program) {
+      const label = (text, x, y, z = 0) => [text, V(x, y, z)];
+      switch (m.id) {
+        case '1c':
+          if (t >= .45) active = label('ID 11111 (DeepSeek-V4)',5.34,4.5,-4.6);
+          break;
+        case '1d':
+          active = label('image → patches → vectors', lerp(3,7.2,seg(t,.64,.84)),1,4.4);
+          break;
+        case '2c': active = label('Accelerator cluster',-4.95,.2,3.85); break;
+        case '3f': if (t > .63) active = label('Weights frozen',p.x-i*SP,p.y); break;
+        case '4d': case '23-batching':
+          active = label('Illustrative continuous batching',lerp(-10,-3,seg(t,.66,.86)),.95,2.4);
+          break;
+        case '6d':
+          active = t < .52 ? label('Sampler',-6,15) : t < .76
+            ? label('Selected token',p.x-i*SP,p.y,p.z) : station.labels[3];
+          break;
+        case '7c': case '30-prefixcache':
+          active = t < .43 ? station.labels[7] : t < .55 ? station.labels[2] : station.labels[5];
+          break;
+        case '7d':
+          active = t < .68 ? station.labels[5] : station.labels[4];
+          break;
+      }
+    }
     // token: where the token block sits, so a host page can dock its own token marker onto the drawing.
-    const token = p.clone();
-    if (state.opening || state.recap || fullLine || !active) return { anchor: p, label: '“ Paris”', activeCoverage, moving, token };
+    const token = TOKEN.visible ? p.clone() : null;
+    if (state.opening || state.recap || fullLine || !active) return { anchor: p, label: '“ Paris”', activeCoverage, moving, token, frame };
     const [label, position] = active;
     const anchor = typeof position === 'function' ? position(t) : position.clone();
-    return { anchor: anchor.add(V(i * SP, 0, 0)), label: typeof label === 'function' ? label(t) : label, moving, token };
+    return { anchor: anchor.add(V(i * SP, 0, 0)), label: typeof label === 'function' ? label(t) : label, moving, token, frame };
   }
 
   // Opening, story and full-line shots are different framings of the hall, not one path.

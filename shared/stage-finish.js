@@ -139,6 +139,22 @@ void main() {
       uGrain: { value: 0 }
     });
 
+    // Compiling a whole scene's shaders on its first frame froze the page for over half a second. Where the browser
+    // can compile in the background, the first request only starts that; the caller draws once it has finished.
+    // three's own wait never ends if a material is disposed meanwhile, so it is given a limit.
+    const WARM_LIMIT_MS = 2000;
+    const warmed = new WeakMap(); // scene -> true once compiled, or the promise that says when
+    function warmUp(scene, camera) {
+      const known = warmed.get(scene);
+      if (known) return known === true ? null : known;
+      if (!renderer.compileAsync || !renderer.extensions.has('KHR_parallel_shader_compile')) { warmed.set(scene, true); return null; }
+      const done = () => { warmed.set(scene, true); };
+      const limit = new Promise((resolve) => { setTimeout(resolve, WARM_LIMIT_MS); });
+      const wait = Promise.race([renderer.compileAsync(scene, camera), limit]).then(done, done); // a failed compile is reported by the draw itself
+      warmed.set(scene, wait);
+      return wait;
+    }
+
     function draw(material, target) {
       quadMesh.material = material;
       renderer.setRenderTarget(target);
@@ -174,7 +190,7 @@ void main() {
       draw(blurMat, dst);
     }
 
-    /* opts: { tier, toneMapping, exposure }. Returns the scene pass's draw stats. */
+    /* opts: { tier, toneMapping, exposure }. Returns the scene pass's draw stats, or { pending } while its shaders compile. */
     function render(scene, camera, opts = {}) {
       const cfg = TIERS[opts.tier] || TIERS.high;
       renderer.getDrawingBufferSize(bufferSize);
@@ -200,7 +216,8 @@ void main() {
       const fogColor = scene.fog?.color;
       if (fogColor) { prevFog.copy(fogColor); fogColor.convertLinearToSRGB(); }
       renderer.setRenderTarget(sceneTarget);
-      renderer.render(scene, camera);
+      const pending = warmUp(scene, camera);
+      if (!pending) renderer.render(scene, camera);
       if (fogColor) fogColor.copy(prevFog);
       if (swapBackground) {
         scene.background = background;
@@ -209,6 +226,7 @@ void main() {
       const stats = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
       renderer.toneMapping = prevToneMapping;
       renderer.toneMappingExposure = prevExposure;
+      if (pending) { renderer.setRenderTarget(prevTarget); return { pending }; }
 
       const u = compositeMat.uniforms;
       u.uAO.value = 0;
