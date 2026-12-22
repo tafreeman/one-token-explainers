@@ -107,6 +107,21 @@
     return Object.hasOwn(SKINS, raw) ? raw : 'light';
   }
 
+  const readerSkins = new WeakMap();
+  function readerSkin(p) {
+    if (!readerSkins.has(p)) {
+      const hex = key => parseInt(p[key].slice(1), 16);
+      readerSkins.set(p, {
+        bgHex: hex('paper'), pinBg: p.paper, pinInk: p.ink, pinBorder: p.wire,
+        diagramEdge: hex('thread'), diagramPaper: hex('case'), diagramPale: hex('deck'),
+        diagramGrid: hex('lines'), diagramAttention: hex('wire'), diagramMark: hex('hot'),
+        spatialFloorTint: hex('floor'), spatialGridTint: hex('lines'),
+        hemiSky: hex('key'), hemiGround: hex('rim'), hemiIntensity: p.light
+      });
+    }
+    return readerSkins.get(p);
+  }
+
   function inferSlotSkin(slot) {
     const raw = slot?.dataset?.skin;
     if (raw && Object.hasOwn(SKINS, raw)) return raw;
@@ -266,6 +281,7 @@
 
     let THREE = null;
     let renderer = null;
+    let appearance = null;
     let software = false;
     let cpuDriver = false;
     let revision = null;
@@ -307,6 +323,7 @@
     let pixelRatio = 0;
     let moving = false;
     let snapNext = false;
+    let cameraRig, lastSet, entrance;
     let suspended = false;
     let lost = false;
     let failed = false;
@@ -380,7 +397,7 @@
 
     function applySkin(engine, currentSceneObj, skinName) {
       const skin = normalizeSkin(skinName);
-      const spec = SKINS[skin];
+      const spec = externalState.palette ? readerSkin(externalState.palette) : SKINS[skin];
       const scene = currentSceneObj?.scene;
 
       hostEl.style.setProperty('--pin-bg', spec.pinBg);
@@ -389,7 +406,13 @@
 
       if (!scene || !THREE) return skin;
       // Studio scenes own their background and materials; only the pin colours follow the skin.
-      if (engine === 'studio') return skin;
+      if (engine === 'restaged') return skin;
+      if (window.ReaderAppearance) {
+        appearance ??= window.ReaderAppearance.create(THREE, window.ReaderTheme, renderer,
+          window.ReaderStudio?.geometryKit(THREE).softbox);
+        appearance.apply(scene, externalState.palette || null, engine);
+        if (externalState.palette || engine === 'studio') return skin;
+      } else if (engine === 'studio') return skin;
 
       if (scene.background?.isColor) scene.background.setHex(spec.bgHex);
       else scene.background = new THREE.Color(spec.bgHex);
@@ -430,7 +453,8 @@
       return skin;
     }
 
-    function placePin(pinState, camera, w, h) {
+    function placePin(pinState, camera, w, h, reducedMotion) {
+      if (reducedMotion) pinFrom = null;
       const activeToken = externalState.token !== undefined ? externalState.token : token;
       const label = normalizeCalloutLabel(pinState?.label, activeToken);
       const anchor = pinState?.anchor;
@@ -468,7 +492,7 @@
 
       const stay = pinState.moving && pinLabel === label ? PIN_STAY_FLIGHT : PIN_STAY;
       if (pinLabel !== label) {
-        if (pinLabel && !reduced.matches && pinEl.animate) {
+        if (pinLabel && !reducedMotion && pinEl.animate) {
           pinEl.animate([{ opacity: 0 }, { opacity: 1 }], {
             duration: PIN_FADE_MS,
             easing: 'cubic-bezier(.16, 1, .3, 1)'
@@ -554,7 +578,7 @@
       }
 
       const now = performance.now();
-      if (pinShown && bestIndex !== pinSide && !reduced.matches) {
+      if (pinShown && bestIndex !== pinSide && !reducedMotion) {
         pinFrom = pinShown;
         pinStart = now;
       }
@@ -642,7 +666,8 @@
     }
 
     function tierFor(engine) {
-      return finish && (engine === 'spatial' || engine === 'studio')
+      if (externalState.palette?.theme === 'schematic') return 'off';
+      return finish && (engine === 'spatial' || engine === 'studio' || engine === 'restaged')
         ? window.StageFinish.resolveTier({ quality: qualityTier, software, param: finishParam })
         : 'off';
     }
@@ -651,7 +676,8 @@
       const ds = slot.dataset || {};
       const requested = externalState.engine || ds.engine;
       // 'studio' falls back to the diagram engine when ReaderStudio did not load.
-      const engine = requested === 'spatial' ? 'spatial'
+      const engine = requested === 'restaged' && window.ReaderRestaged ? 'restaged'
+        : requested === 'spatial' ? 'spatial'
         : (requested === 'studio' && window.ReaderStudio ? 'studio' : 'diagram');
       const skin = normalizeSkin(externalState.skin || inferSlotSkin(slot));
       const stepId = externalState.stepId ?? ds.step ?? '';
@@ -695,9 +721,12 @@
           camera,
           studioBeat,
           skin,
-          bgHex: (SKINS[skin] || SKINS.light).bgHex,
+          bgHex: externalState.palette ? readerSkin(externalState.palette).bgHex : SKINS[skin].bgHex,
+          palette: externalState.palette,
+          reducedMotion: Boolean(externalState.reducedMotion || externalState.model?.reduced),
+          model: externalState.model,
           token: activeToken,
-          look: engine === 'studio' && tierFor(engine) === 'off' ? 'schematic' : 'studio',
+          look: externalState.palette?.theme || (engine === 'studio' && tierFor(engine) === 'off' ? 'schematic' : 'studio'),
           labels,
           settings: { ...settings }
         }
@@ -725,6 +754,11 @@
         s.camera,
         s.studioBeat,
         s.look,
+        s.palette?.theme,
+        s.reducedMotion,
+        s.model?.id,
+        s.model?.version,
+        s.model?.playing,
         s.settings.cache,
         s.settings.kv,
         s.settings.effort,
@@ -750,7 +784,8 @@
       }
 
       const { engine, skin, sceneState } = resolveSlotState(slot);
-      const api = engine === 'spatial' ? window.ReaderSpatial
+      const api = engine === 'restaged' ? window.ReaderRestaged
+        : engine === 'spatial' ? window.ReaderSpatial
         : (engine === 'studio' ? window.ReaderStudio : window.ReaderDiagram);
       if (!api || !window.ReaderTheme) {
         hideOverlay();
@@ -760,10 +795,13 @@
       const w = Math.max(1, Math.round(rect.width));
       const h = Math.max(1, Math.round(rect.height));
 
-      // Align fixed overlay to the active slot without triggering layout reads after writes.
+      // Dock the interactive model in its clipping container, including the scrollable entry.
+      const docked = !!sceneState.model;
+      const parent = docked ? slot : hostParent;
+      if (hostEl.parentNode !== parent) parent.appendChild(hostEl);
       const radius = getComputedStyle(slot).borderRadius;
-      hostEl.style.left = Math.round(rect.left) + 'px';
-      hostEl.style.top = Math.round(rect.top) + 'px';
+      hostEl.style.left = docked ? '0px' : Math.round(rect.left) + 'px';
+      hostEl.style.top = docked ? '0px' : Math.round(rect.top) + 'px';
       hostEl.style.width = w + 'px';
       hostEl.style.height = h + 'px';
       hostEl.style.borderRadius = radius || '0px';
@@ -789,32 +827,57 @@
       }
 
       try {
-        const current = scenes[engine] ?? (scenes[engine] = api.create(THREE, window.ReaderTheme, renderer));
+        const current = scenes[engine] ?? (scenes[engine] = api.create(THREE, window.ReaderTheme, renderer, schedule));
         if (engine === 'spatial' && appliedSpatialQuality !== qualityTier) {
+          appearance?.reset(current.scene, engine);
           current.setQuality?.(qualityTier);
           appliedSpatialQuality = qualityTier;
         }
-
-        applySkin(engine, current, skin);
 
         const spatialToneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
         renderer.shadowMap.enabled = engine === 'spatial' && !software && !lowPower && qualityTier === 'high';
         // The finish covers Spatial and Studio; Diagram keeps its direct render.
         // Computed before update() because Studio picks its look from the tier.
         finishTier = tierFor(engine);
-        if (engine === 'studio') sceneState.look = finishTier !== 'off' ? 'studio' : 'schematic';
+        if (engine === 'studio' && !sceneState.palette) sceneState.look = finishTier !== 'off' ? 'studio' : 'schematic';
 
         const started = performance.now();
         const snapCamera = slotChanged || engineChanged || resized || snapNext;
+        const reducedMotion = reduced.matches || sceneState.reducedMotion;
+        const model = sceneState.model;
+        const set = model?.space || (model && (model.shot === 'stream' ? 'monitor' : 'tower'));
+        const cut = lastSet && set && lastSet !== set;
+        if (model) cameraRig ??= window.ReaderCamera.createRig();
+        else cameraRig?.reset();
+        // Different physical sets meet through a short fade from the stage paper.
+        // Within a set the rig joins from the last rendered pose, even when the
+        // toolbar has changed the viewport height at the same instant.
+        if (cut || entrance !== model?.id || !model?.continuation) {
+          entrance = cut && model?.continuation ? model.id : null;
+        }
+        let opacity = 1;
+        if (model?.playing && !reducedMotion && model.duration) {
+          const age = sceneState.localT * model.duration;
+          const left = model.duration - age;
+          if (entrance === model.id) opacity = window.ReaderCamera.ramp(0, .38, age);
+          if (model.nextSpace && model.nextSpace !== set) opacity *= window.ReaderCamera.ramp(0, .28, left);
+        }
+        canvas.style.opacity = opacity < 1 ? String(.07 + .93 * opacity) : '';
+        const join = model?.continuation && lastSet === set && !slotChanged && !engineChanged;
+        lastSet = set;
         const pinState = current.update(
-          { ...sceneState, reducedMotion: reduced.matches, snapCamera },
+          { ...sceneState, reducedMotion, snapCamera: join ? snapNext : snapCamera,
+            rig: model ? cameraRig : null, director: model ? window.ReaderCamera : null },
           width / height,
           width
         );
+        // Scene updates can restore their own environment and light state.
+        // Apply the selected finish to the complete, current assembly.
+        applySkin(engine, current, skin);
         snapNext = false;
         moving = Boolean(pinState?.moving);
 
-        const studio = engine === 'studio';
+        const studio = engine === 'studio' || engine === 'restaged';
         if (finishTier !== 'off') {
           const drawn = finish.render(current.scene, current.camera, {
             tier: finishTier,
@@ -824,9 +887,9 @@
           calls = drawn.calls;
           lastTriangles = drawn.triangles;
         } else {
-          if (studio) {
+          if (studio || sceneState.palette) {
             renderer.toneMapping = sceneState.look === 'studio' ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-            renderer.toneMappingExposure = current.exposure ?? 1;
+            renderer.toneMappingExposure = studio ? (current.exposure ?? 1) : 1.08;
           } else {
             renderer.toneMapping = engine === 'spatial' ? spatialToneMapping : THREE.NoToneMapping;
             renderer.toneMappingExposure = engine === 'spatial' ? (current.exposure ?? 1.04) : 1;
@@ -853,9 +916,17 @@
         for (const s of slots) s.classList.toggle('is-live', s === slot);
 
         publishToken(slot, pinState?.token, current.camera, width, height);
-        const gliding = placePin(pinState, current.camera, width, height);
-        if ((moving || gliding) && !reduced.matches) schedule();
+        const gliding = placePin(pinState, current.camera, width, height, reducedMotion);
+        if ((moving || gliding) && !reducedMotion) schedule();
       } catch (err) {
+        if (engine === 'restaged' && options.onModelError) {
+          hideOverlay();
+          scenes.restaged?.dispose();
+          delete scenes.restaged;
+          console.warn('Interactive model unavailable:', err);
+          options.onModelError();
+          return;
+        }
         failed = true;
         cancel();
         hideOverlay();
@@ -886,6 +957,13 @@
 
     function sync(scrollState = {}) {
       if (destroyed) return;
+      if (externalState.engine === 'restaged' && scrollState?.engine !== 'restaged') scenes.restaged?.deactivate();
+      if (externalState.model && !scrollState?.model) {
+        cameraRig?.reset();
+        lastSet = null;
+        entrance = null;
+        canvas.style.opacity = '';
+      }
       if (scrollState && typeof scrollState === 'object') {
         const nextExt = { ...scrollState };
         delete nextExt.slot;
@@ -909,6 +987,7 @@
       }
 
       if (!candidate || !candidate.isConnected) {
+        cancel();
         activeSlot = null;
         lastSignature = '';
         hideOverlay();
@@ -927,6 +1006,7 @@
       const { engine, skin, sceneState } = resolveSlotState(candidate);
       const sig = stateSignature(candidate, engine, skin, sceneState, rect);
       if (sig === lastSignature && !moving && renderedSlot === candidate && hostEl.classList.contains('is-visible')) {
+        if (sceneState.model) return;
         // Keep exact overlay coordinates synced with scroll without re-rendering WebGL.
         hostEl.style.left = Math.round(rect.left) + 'px';
         hostEl.style.top = Math.round(rect.top) + 'px';
@@ -942,13 +1022,15 @@
       try {
         const probe = document.createElement('canvas');
         const gl = probe.getContext?.('webgl2') || probe.getContext?.('webgl');
-        if (gl) {
-          const info = gl.getExtension('WEBGL_debug_renderer_info');
-          const label = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
-          software = /swiftshader|basic render|warp|llvmpipe|softpipe|software/i.test(label);
-          cpuDriver = /basic render|warp|llvmpipe|softpipe/i.test(label);
-          gl.getExtension('WEBGL_lose_context')?.loseContext();
+        if (!gl) {
+          failed = true;
+          return;
         }
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        const label = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+        software = /swiftshader|basic render|warp|llvmpipe|softpipe|software/i.test(label);
+        cpuDriver = /basic render|warp|llvmpipe|softpipe/i.test(label);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
       } catch {}
       if (cpuDriver && qualityParam !== 'high') qualityTier = 'low';
 
@@ -990,6 +1072,8 @@
       height = 0;
       pixelRatio = 0;
       scenes.spatial?.contextRestored?.();
+      scenes.restaged?.contextRestored();
+      appearance?.invalidate();
       createFinish();
       appliedSpatialQuality = null;
       lastSignature = '';
@@ -1051,6 +1135,11 @@
     return {
       mountSlots,
       sync,
+      pick(slot, shot, x, y) {
+        if (lost || failed || renderedEngine !== 'restaged' || renderedSlot !== slot || lastFrame?.beat !== shot) return -1;
+        // Pass the rendered CSS viewport and preserve both numeric hits and attention pairs.
+        return scenes.restaged?.pick(shot, x, y, width, height) ?? -1;
+      },
       suspend() {
         suspended = true;
         cancel();
@@ -1065,6 +1154,7 @@
         qualityTier = tier;
         quality = tier === 'low' ? 0.85 : 1;
         appliedSpatialQuality = null;
+        appearance?.invalidate();
         lastSignature = '';
         if (activeSlot) schedule();
       },
@@ -1119,6 +1209,8 @@
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('resize', onResize);
         reduced.removeEventListener('change', onReducedChange);
+        for (const scene of Object.values(scenes)) scene.dispose?.();
+        appearance?.dispose();
         finish?.dispose();
         renderer?.dispose?.();
         hostEl.remove();

@@ -24,7 +24,7 @@
 
   /* the studio floor is the page's own background (state.bgHex); these are only the fallback when the host does not pass it */
   const SKIN_BG = { light: 0xf6f5ef, key: 0x141d28, bp: 0x0f3358 };
-  const DARK_BG = 0x12151A;
+  const DARK_BG = 0x12151A, SCHEMATIC_BG = 0xF4F2EC;
   const bgLuma = (hex) => (((hex >> 16) & 255) * 0.2126 + ((hex >> 8) & 255) * 0.7152 + (hex & 255) * 0.0722) / 255;
 
   const BEAT_BY_ID = Object.freeze(Object.fromEntries(BEATS.map((b) => [b.id, b])));
@@ -172,6 +172,67 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
+  // The original side stage and the interactive tower use the same softboxes,
+  // bevels and screen-space ribbon buffers. Each pool scene owns its resources.
+  function geometryKit(T) {
+    function softbox(renderer, palette = {}) {
+      const col = (h, k) => new T.Color(h).multiplyScalar(k);
+      const s = new T.Scene();
+      s.add(new T.Mesh(new T.BoxGeometry(30, 16, 30), new T.MeshBasicMaterial({ color: palette.floor ?? 0x14171c, side: T.BackSide })));
+      const panel = (w, h, pos, c, k) => {
+        const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: col(c, k), side: T.DoubleSide }));
+        m.position.set(pos[0], pos[1], pos[2]); m.lookAt(0, 0, 0); s.add(m);
+      };
+      panel(12, 6, [-8, 7, 7], palette.key ?? 0xfff3e6, 3.6);
+      panel(4, 9, [10, 3, 2], palette.rim ?? 0xbcd2ff, 2.6);
+      panel(16, 1.2, [0, 6, -11], 0xffffff, 4.5);
+      panel(6, 6, [0, 14, 0], 0xffffff, 2.2);
+      panel(20, 4, [0, -7, 6], palette.hot ?? 0xff9a6a, 0.35);
+      const pm = new T.PMREMGenerator(renderer);
+      const target = pm.fromScene(s, 0.035);
+      pm.dispose();
+      s.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+      return target;
+    }
+    function roundedBox(w, h, d, r) {
+      const s = new T.Shape(), x = -w / 2, y = -h / 2;
+      s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r);
+      s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+      s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+      const b = Math.min(r * 0.6, d * 0.25);
+      const geo = new T.ExtrudeGeometry(s, { depth: d - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 2, curveSegments: 3 });
+      geo.center(); geo.computeVertexNormals();
+      return geo;
+    }
+    function ribbonGeometry(paths) {
+      let n = 0; for (const p of paths) n += p.pts.length * 2;
+      const pos = new Float32Array(n * 3), prv = new Float32Array(n * 3), nxt = new Float32Array(n * 3);
+      const side = new Float32Array(n), u = new Float32Array(n), w = new Float32Array(n), kind = new Float32Array(n), dd = new Float32Array(n * 2);
+      const idx = []; let v = 0;
+      for (const p of paths) {
+        const m = p.pts.length, base = v;
+        for (let k = 0; k < m; k++) {
+          const P = p.pts[k], A = p.pts[Math.max(0, k - 1)], B = p.pts[Math.min(m - 1, k + 1)];
+          for (const s of [-1, 1]) {
+            pos.set([P.x, P.y, P.z], v * 3); prv.set([A.x, A.y, A.z], v * 3); nxt.set([B.x, B.y, B.z], v * 3);
+            side[v] = s; u[v] = k / (m - 1); w[v] = p.w ?? 1; kind[v] = p.kind ?? 0;
+            dd[v * 2] = p.d0 ?? 0; dd[v * 2 + 1] = p.d1 ?? 1; v++;
+          }
+        }
+        for (let k = 0; k < m - 1; k++) { const a = base + k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aPrev', new T.BufferAttribute(prv, 3));
+      g.setAttribute('aNext', new T.BufferAttribute(nxt, 3)); g.setAttribute('aSide', new T.BufferAttribute(side, 1));
+      g.setAttribute('aU', new T.BufferAttribute(u, 1)); g.setAttribute('aW', new T.BufferAttribute(w, 1));
+      g.setAttribute('aKind', new T.BufferAttribute(kind, 1)); g.setAttribute('aD', new T.BufferAttribute(dd, 2));
+      g.setIndex(idx);
+      g.boundingSphere = new T.Sphere(new T.Vector3(), 60);
+      return g;
+    }
+    return { roundedBox, ribbonGeometry, softbox };
+  }
+
   /* ---------------- create ---------------- */
   function create(THREE, theme, renderer) {
     const T = THREE;
@@ -188,7 +249,7 @@ void main(){
 
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(FOV, 1.4, 0.5, 600);
-    const BG = { studio: new T.Color(DARK_BG), lite: new T.Color(SKIN_BG.light), schematic: new T.Color(0xF4F2EC) };
+    const BG = { studio: new T.Color(DARK_BG), lite: new T.Color(SKIN_BG.light), schematic: new T.Color(SCHEMATIC_BG) };
     scene.background = BG.studio;   // set again per look in setLook
     const keyLight = new T.DirectionalLight(0xfff0de, 2.1), rimLight = new T.DirectionalLight(0x9db8ff, 1.0);
     keyLight.position.set(-6, 12, 9); rimLight.position.set(7, 5, -10);
@@ -196,25 +257,11 @@ void main(){
     lights.forEach((l) => scene.add(l));
 
     /* softbox environment, built once on the first studio frame (schematic never samples it) */
+    const { roundedBox, ribbonGeometry, softbox } = geometryKit(T);
     let env = null;
     function studioEnv() {
-      if (env || !renderer || !T.PMREMGenerator) return env;
-      const s = new T.Scene();
-      s.add(new T.Mesh(new T.BoxGeometry(30, 16, 30), new T.MeshBasicMaterial({ color: 0x14171c, side: T.BackSide })));
-      const panel = (w, h, pos, c, k) => {
-        const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: col(c, k), side: T.DoubleSide }));
-        m.position.set(pos[0], pos[1], pos[2]); m.lookAt(0, 0, 0); s.add(m);
-      };
-      panel(12, 6, [-8, 7, 7], 0xfff3e6, 3.6);
-      panel(4, 9, [10, 3, 2], 0xbcd2ff, 2.6);
-      panel(16, 1.2, [0, 6, -11], 0xffffff, 4.5);
-      panel(6, 6, [0, 14, 0], 0xffffff, 2.2);
-      panel(20, 4, [0, -7, 6], 0xff9a6a, 0.35);
-      const pm = new T.PMREMGenerator(renderer);
-      env = pm.fromScene(s, 0.035).texture;
-      pm.dispose();
-      s.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
-      return env;
+      if (!env && renderer && T.PMREMGenerator) env = softbox(renderer);
+      return env?.texture || null;
     }
 
     /* ---- shared uniforms and placeholder materials ---- */
@@ -224,16 +271,6 @@ void main(){
     const BOX = new T.BoxGeometry(1, 1, 1);
     const SPHERE = new T.SphereGeometry(0.5, 20, 14);
 
-    function roundedBox(w, h, d, r) {
-      const s = new T.Shape(), x = -w / 2, y = -h / 2;
-      s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r);
-      s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
-      s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
-      const b = Math.min(r * 0.6, d * 0.25);
-      const geo = new T.ExtrudeGeometry(s, { depth: d - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.8, bevelSegments: 2, curveSegments: 3 });
-      geo.center(); geo.computeVertexNormals();
-      return geo;
-    }
     const TILE = roundedBox(0.94, 0.36, 0.62, 0.07);
     const TILE_BOX = new T.BoxGeometry(0.94, 0.36, 0.62);   // tiles are outlined as plain boxes: bevel facets only add noise
     const TILE_EDGES = new T.EdgesGeometry(TILE_BOX);
@@ -396,32 +433,6 @@ void main(){
     }
 
     /* ---- ribbons ---- */
-    function ribbonGeometry(paths) {
-      let n = 0; for (const p of paths) n += p.pts.length * 2;
-      const pos = new Float32Array(n * 3), prv = new Float32Array(n * 3), nxt = new Float32Array(n * 3);
-      const side = new Float32Array(n), u = new Float32Array(n), w = new Float32Array(n), kind = new Float32Array(n), dd = new Float32Array(n * 2);
-      const idx = []; let v = 0;
-      for (const p of paths) {
-        const m = p.pts.length, base = v;
-        for (let k = 0; k < m; k++) {
-          const P = p.pts[k], A = p.pts[Math.max(0, k - 1)], B = p.pts[Math.min(m - 1, k + 1)];
-          for (const s of [-1, 1]) {
-            pos.set([P.x, P.y, P.z], v * 3); prv.set([A.x, A.y, A.z], v * 3); nxt.set([B.x, B.y, B.z], v * 3);
-            side[v] = s; u[v] = k / (m - 1); w[v] = p.w ?? 1; kind[v] = p.kind ?? 0;
-            dd[v * 2] = p.d0 ?? 0; dd[v * 2 + 1] = p.d1 ?? 1; v++;
-          }
-        }
-        for (let k = 0; k < m - 1; k++) { const a = base + k * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-      }
-      const g = new T.BufferGeometry();
-      g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('aPrev', new T.BufferAttribute(prv, 3));
-      g.setAttribute('aNext', new T.BufferAttribute(nxt, 3)); g.setAttribute('aSide', new T.BufferAttribute(side, 1));
-      g.setAttribute('aU', new T.BufferAttribute(u, 1)); g.setAttribute('aW', new T.BufferAttribute(w, 1));
-      g.setAttribute('aKind', new T.BufferAttribute(kind, 1)); g.setAttribute('aD', new T.BufferAttribute(dd, 2));
-      g.setIndex(idx);
-      g.boundingSphere = new T.Sphere(V3(0, 0, 0), 60);
-      return g;
-    }
     /* kinds: 0 attention-blue, 1 token-orange, 2 thin mix, 3 thread. d0..d1 is the slice of uReveal the path draws in. */
     function setPaths(z, paths) {
       if (!z.ribbon) {
@@ -532,9 +543,10 @@ void main(){
         z.tok.set(-4.35, TY, 0.1);
         z.anchor.set(TX - TW / 2 + 0.3, TY + TH / 2 + 0.45, 0.1);   // just above the table so the pin never sits on its edge
       };
-      z.pose = (tm) => {
-        const slide = ease(span(tm, 0.1, 0.9));
+      z.pose = (tm, beat, token, directed) => {
+        const slide = directed ? ease(span(tm, .29, .81)) : ease(span(tm, 0.1, 0.9));
         row.position.set(TX, yRow + (SY - yRow) * slide, 0.1 + 0.5 * slide);
+        z.subject = row.position;
         row.scale.set(TW, 0.1 * (1 - slide) + 1e-3, 0.12);
         setVis(row, slide > 0.02 && slide < 0.98);
         z.pulse.value = tm;
@@ -602,6 +614,25 @@ void main(){
       return z;
     }
 
+    function tracePulses(z, paths) {
+      const markers = paths.map(() => {
+        const dot = put(z, new T.Mesh(SPHERE, PLACE), 'glow', 'f');
+        dot.scale.setScalar(.23);
+        setVis(dot, false);
+        return dot;
+      });
+      return (phase, active) => {
+        for (let i = 0; i < markers.length; i++) {
+          const p = paths[i].pts, dot = markers[i];
+          const u = phase(i);
+          setVis(dot, active && u > 0 && u < 1);
+          if (!dot.visible) continue;
+          const a = u * (p.length - 1), k = Math.floor(a);
+          dot.position.copy(p[k]).lerp(p[k + 1], a - k);
+        }
+      };
+    }
+
     function buildCompressed() {
       const z = newZone('compressed');
       const OLD = 24, G = 3, H = 8, NC = OLD / G, NH = OLD / H, ROW = -2.6, LC = 0.3, LH = 3.1, XR = 4.7, WP = 0.95;
@@ -657,10 +688,19 @@ void main(){
           paths.push({ pts: curve(from, V3((XR + bx) / 2 + 1.6, (top + LH) / 2, -1.4), V3(bx, LH - 0.5, -0.5)), kind: 0, w: 0.7 });
         }
         setPaths(z, paths);
+        if (!z.pulses) z.pulses = tracePulses(z, paths);
+        else z.paths.splice(0, z.paths.length, ...paths);
+        z.paths ??= paths;
+        const targets = paths.slice(0, chosen.size).map(path => path.pts.at(-1));
+        z.targets = { start: from, first: targets[0], last: targets.at(-1), summary: paths[chosen.size + 1].pts.at(-1) };
         z.tok.set(XR, ROW, 0.05);
         z.anchor.set(x1 + 0.8, LH + 0.6, -0.6);   // right of the lane's own label, with headroom above for the pin
       };
-      z.pose = (tm) => { z.pulse.value = tm; };
+      z.pose = (tm, beat, token, directed) => {
+        z.pulse.value = tm;
+        z.pulses(i => i < chosen.size ? span(tm, .2 + i*.04, .54 + i*.04)
+          : span(tm, .48 + (i-chosen.size)*.04, .76 + (i-chosen.size)*.04), directed);
+      };
       z.view = () => ({ min: [geom.x0 - 0.4, -5.0, -1.0], max: [XR + 1.0, 7.3, 0.8], az: -8, el: 11, margin: 1.06 });
       return z;
     }
@@ -687,12 +727,16 @@ void main(){
       for (let s = 0; s < S; s++) {
         paths.push({ pts: curve(V3(BX - 1.45, BY + 0.55, 0.2), V3((BX + lx(s)) / 2, 2.9 + 0.2 * s, 0.25), V3(lx(s) + 0.1, 2.1, 0.12)), kind: 1, w: 0.8 });
       }
+      z.block = block.position;
+      z.merge = V3(XC, 2.1, .12);
+      const pulses = tracePulses(z, paths.slice(S * S));
       z.layout = () => { setPaths(z, paths); z.anchor.set(XC, YT + 0.5, 0.1); };
       addLabel(z, `${S} streams × ${fmt(spec.width)} numbers`, [lx(0) - 0.3, YB - 0.1, 0.3], { cx: 0, cy: 1 });
       addLabel(z, 'learned mixing', [lx(S - 1) + 0.6, -2.3, 0.3], { cx: 0, cy: 0.5 });
       addLabel(z, 'attention or experts', [BX, BY - 1.35, 0.3], { cx: 0.5, cy: 1, role: 'c' });
       addLabel(z, 'adds back', [BX - 1.0, BY + 1.25, 0.3], { cx: 0, cy: 0 });
-      z.pose = (tm) => {
+      z.pose = (tm, beat, token, directed) => {
+        pulses(i => i === 0 ? span(tm, .36, .55) : span(tm, .56, .77), directed);
         const y = YB + 0.5 + (YT - YB - 1.4) * ease(tm);
         for (let s = 0; s < S; s++) beads.set(s, lx(s), y, 0.12, 0.36, 0.36, 0.36);
         beads.commit(S);
@@ -778,6 +822,7 @@ void main(){
       const lblA = addLabel(z, `${L} distinct layers`, [-3.3, H * 0.62, 1.1], { cx: 1, cy: 0.5 });
       const lblB = addLabel(z, 'added back after every layer', [RX + 0.2, H * 0.22, 1.0], { cx: 1, cy: 0.5 });
       const lblC = addLabel(z, 'weights fixed', [-5.2, H / 2 + 1.25, 0.3], { cx: 0.5, cy: 0 });
+      z.lock = lock.position;
       z.frost = 0; z.frostGoal = 0;
       const ice = { studio: new T.Color(0x9bb8d8), lite: new T.Color(0x9bb8d8), schematic: new T.Color(0xdde8f5) };
       const pal = { studio: [0x4f7cff, 0x2fbfa3, 0xe0a83e, 0x9b7bff], lite: [0x4f7cff, 0x2fbfa3, 0xe0a83e, 0x9b7bff], schematic: [0x1E4EC8, 0x1C6B4C, 0x855D14, 0x6a4cc4] };
@@ -800,7 +845,7 @@ void main(){
         showLabel(lblC, fr > 0.5, fr); showLabel(lblA, fr < 0.5, 1 - fr);
       };
       z.layout = () => { z.recolor(); z.lastKey = ''; };
-      z.pose = (tm, beat) => {
+      z.pose = (tm, beat, token, directed) => {
         const frozen = beat === 'frozen';
         const key = z.frost + '|' + curLook;
         if (z.lastKey !== key) { z.recolor(); z.lastKey = key; }
@@ -817,7 +862,7 @@ void main(){
         flow.commit(frozen ? 5 : 0);
         showLabel(lblB, true, 1);
         setText(lblB, frozen ? 'activations still flow through' : 'added back after every layer');
-        z.tok.set(RX, frozen ? ((tm + 0.0) % 1) * H : y, 0.9);
+        z.tok.set(RX, frozen ? (directed ? tm : tm % 1) * H : y, 0.9);
         z.anchor.set(0, H + 0.25, D / 2);
       };
       z.view = (beat) => ({ min: [beat === 'frozen' ? -6.8 : -4.6, -0.5, -1.2], max: [5.6, H + 1.9, 1.4], az: -14, el: 18, margin: 1.04 });
@@ -958,6 +1003,53 @@ void main(){
       return [goal + (ch + tmp) * e, (v - omega * tmp) * e];
     }
 
+    // The camera follows actual assembly coordinates. The floating orange
+    // pulses use the same sampled curves as the rendered ribbons.
+    function journey(zone, state, t, aspect, now) {
+      const d = state.director, m = state.model;
+      let keys, point, label;
+      if (zone.name === 'embed') {
+        const { x, y, z } = zone.subject;
+        // Once a row is picked, hold its full width (table x −3.1…5.5) and the token tile.
+        keys = [[0,-.6,.1,0,14,12,-19,14], [.22,-3,2.8,0,6.6,4.6,-28,10],
+          [.37,.6,y,z,11.2,4.6,-8,6], [.67,x,y,z,10.6,5.3,9,20],
+          [.82,x,-3.2,.1,11.2,5,3,9], [1,x,-2.2,0,12,8,-9,12]];
+        point = t < .25 ? zone.tok : zone.subject;
+        label = t < .25 ? (state.token.idKnown === false ? state.token.word : 'Token ID ' + state.token.id) : t < .64 ? 'Selected row' : 'Vector · ' + fmt(spec.width) + ' numbers';
+      } else if (zone.name === 'compressed') {
+        const { start, first, last, summary } = zone.targets;
+        const center = (first.x + last.x) / 2;
+        const span = Math.max(8, Math.abs(first.x - last.x) + 3.4);
+        keys = [[0,-1.8,0,0,16,10,-11,13], [.18,start.x-1.7,start.y,0,8,5,20,27],
+          [.36,(start.x + center) / 2,-1,.3,12,6,10,17], [.52,center,.25,-.2,span,6,-17,22],
+          [.61,center,.45,-.2,span,6,-22,18],
+          [.75,summary.x,2.7,-.3,10,5,-24,12], [.85,summary.x,2.7,-.3,10,5,-16,10],
+          [1,-1.8,0,0,16,10,5,16]];
+        point = t < .3 ? start : t < .66 ? first : summary;
+        label = t < .3 ? 'Recent window' : t < .66 ? 'Selected blocks' : 'Tighter summaries';
+      } else if (zone.name === 'residual') {
+        const { x, y } = zone.tok;
+        keys = [[0,.9,0,0,12,10,-24,15], [.23,x,y,0,6.6,5,-34,24],
+          [.41,x+.9,y,0,7.8,5.6,-10,10], [.58,2.2,1,.1,10.4,6.1,24,16],
+          [.79,x+.65,2.1,.1,7,5,12,26], [1,.8,1,.1,12,8,-14,12]];
+        point = t < .46 ? zone.tok : t < .68 ? zone.block : zone.merge;
+        label = t < .46 ? 'Parallel streams' : t < .68 ? 'Layer update' : 'Add back';
+      } else {
+        const y = zone.tok.y, x = zone.tok.x;
+        keys = m.id === '20-training'
+          ? [[0,0,4,0,16,12,-22,15],[.32,-4.1,4,0,6.8,5,-38,9],
+            [.52,-2,4,1,9,6,-18,5],[.79,x-1.6,y,.9,8,6,26,16],[1,0,4,0,16,12,19,21]]
+          : [[0,x-1.4,1,.9,8,5,38,14],[.48,x-.8,y,.9,6.2,5,8,10],
+            [.82,x-1.8,y,.9,8,6,-17,18],[1,0,4,0,15,12,-24,16]];
+        const lock = m.id === '20-training' && t < .58;
+        point = lock ? zone.lock : zone.tok;
+        label = lock ? 'Weights fixed' : 'Activations move';
+      }
+      const goal = d.explore(d.track(keys, t, aspect), m);
+      const result = d.direct(state, camera, aspect, goal, now);
+      return { ...result, point, label };
+    }
+
     let lastAspect = 0;
     function update(state, aspect, viewportWidth) {
       state = state || {};
@@ -971,10 +1063,14 @@ void main(){
       const vw = viewportWidth > 0 ? viewportWidth : 800, vh = vw / aspect;
       if (!curTok || curTok.key !== tk.key) relayoutAll(tk);
       if (!lookApplied || look !== curLook) setLook(look);
-      if (!schematic) BG[look].setHex(bg);
+      BG[look].setHex(schematic && !state.palette ? SCHEMATIC_BG : bg);
+      // Reattach the authored background after an external theme finish.
+      // Original can use the same internal look as Schematic on a low tier.
+      scene.background = BG[look];
       const tm = clamp(Number.isFinite(state.localT) ? state.localT : 0);
 
-      const snap = Boolean(state.reducedMotion || state.snapCamera) || !cam.ready;
+      const directed = !!state.director;
+      const snap = directed || Boolean(state.reducedMotion || state.snapCamera) || !cam.ready;
       const now = typeof performance !== 'undefined' ? performance.now() : 0;
       const gap = cam.ready ? Math.min(Math.max(0, (now - cam.clock) / 1000), 0.05) : 0;
       cam.clock = now;
@@ -993,30 +1089,38 @@ void main(){
         else { zone.frost += (zone.frostGoal - zone.frost) * (1 - Math.exp(-dt * 6)); if (Math.abs(zone.frostGoal - zone.frost) < 0.01) zone.frost = zone.frostGoal; }
         if (zone.frost !== zone.frostGoal) busy = true;
       }
-      zone.pose(tm, beat.id, tk);
-
-      const goal = fit(zone.view(beat.id), aspect, 0);
-      const omega = 2 / 0.2;
-      if (snap) { cam.p = goal.p.slice(); cam.t = goal.t.slice(); cam.vp = [0, 0, 0]; cam.vt = [0, 0, 0]; }
-      else if (dt) {
-        for (let i = 0; i < 3; i++) {
-          [cam.p[i], cam.vp[i]] = spring(cam.p[i], cam.vp[i], goal.p[i], dt, omega);
-          [cam.t[i], cam.vt[i]] = spring(cam.t[i], cam.vt[i], goal.t[i], dt, omega);
+      const action = directed ? state.reducedMotion ? .5 : state.director.phase(state.model, tm) : tm;
+      zone.pose(action, beat.id, tk, directed);
+      let shot;
+      if (directed) {
+        shot = journey(zone, state, action, aspect, now);
+        cam.ready = false; // Original must reconstruct its own lens when restored.
+        lastAspect = 0;
+      } else {
+        const goal = fit(zone.view(beat.id), aspect, 0);
+        const omega = 2 / 0.2;
+        if (snap) { cam.p = goal.p.slice(); cam.t = goal.t.slice(); cam.vp = [0, 0, 0]; cam.vt = [0, 0, 0]; }
+        else if (dt) {
+          for (let i = 0; i < 3; i++) {
+            [cam.p[i], cam.vp[i]] = spring(cam.p[i], cam.vp[i], goal.p[i], dt, omega);
+            [cam.t[i], cam.vt[i]] = spring(cam.t[i], cam.vt[i], goal.t[i], dt, omega);
+          }
         }
-      }
-      const eps = 0.004 * goal.dist;
-      let err = 0, vel = 0;
-      for (let i = 0; i < 3; i++) { err = Math.max(err, Math.abs(cam.p[i] - goal.p[i]), Math.abs(cam.t[i] - goal.t[i])); vel = Math.max(vel, Math.abs(cam.vp[i]), Math.abs(cam.vt[i])); }
-      if (snap || (err < eps && vel < eps * 0.5)) { cam.p = goal.p.slice(); cam.t = goal.t.slice(); cam.vp = [0, 0, 0]; cam.vt = [0, 0, 0]; err = 0; }
-      cam.ready = true;
-      cam.moving = !snap && (err > 0 || busy);
+        const eps = .004 * goal.dist;
+        let err = 0, vel = 0;
+        for (let i = 0; i < 3; i++) { err = Math.max(err, Math.abs(cam.p[i] - goal.p[i]), Math.abs(cam.t[i] - goal.t[i])); vel = Math.max(vel, Math.abs(cam.vp[i]), Math.abs(cam.vt[i])); }
+        if (snap || (err < eps && vel < eps * 0.5)) { cam.p = goal.p.slice(); cam.t = goal.t.slice(); cam.vp = [0, 0, 0]; cam.vt = [0, 0, 0]; err = 0; }
+        cam.ready = true;
+        cam.moving = !snap && (err > 0 || busy);
 
-      camera.aspect = aspect;
-      camera.position.set(cam.p[0], cam.p[1], cam.p[2]);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(cam.t[0], cam.t[1], cam.t[2]);
-      if (aspect !== lastAspect) { camera.updateProjectionMatrix(); lastAspect = aspect; }
-      camera.updateMatrixWorld();
+        camera.aspect = aspect;
+        camera.position.set(cam.p[0], cam.p[1], cam.p[2]);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(cam.t[0], cam.t[1], cam.t[2]);
+        if (aspect !== lastAspect) { camera.updateProjectionMatrix(); lastAspect = aspect; }
+        camera.updateMatrixWorld();
+
+      }
 
       const pr = renderer?.getPixelRatio ? renderer.getPixelRatio() : 1;
       if (renderer?.getDrawingBufferSize) renderer.getDrawingBufferSize(U.res.value);
@@ -1031,7 +1135,15 @@ void main(){
         z.group.visible = z.fade > 0.003;
         if (z.group.visible) { applyFades(z); if (z.labels.some((L) => L.dirty)) relabel = true; }
       }
-      if (relabel) { scaleLabels(vw, vh); zones.forEach((z) => z.labels.forEach((L) => { L.dirty = false; })); }
+      if (!shot && relabel) { scaleLabels(vw, vh); zones.forEach((z) => z.labels.forEach((L) => { L.dirty = false; })); }
+      if (shot) {
+        // One anchored callout instead of clamping distant chips onto the
+        // edges of a close-up. The inspector keeps provenance visible.
+        for (const L of zone.labels) if (L.spr) L.spr.visible = false;
+        lastScaleKey = '';
+        return { moving: shot.moving, anchor: shot.point, label: shot.label,
+          frame: { ...shot.frame, zone: zone.name, beat: beat.id, look: state.look } };
+      }
       clampLabels(zone, aspect);
 
       return {
@@ -1056,7 +1168,7 @@ void main(){
     return { scene, camera, exposure: 1.08, update, dispose };
   }
 
-  const api = Object.freeze({ BEATS, create, causalMask, causalLinks, pickExperts, attnWeights, vocabScores, tokenInfo });
+  const api = Object.freeze({ BEATS, create, geometryKit, causalMask, causalLinks, pickExperts, attnWeights, vocabScores, tokenInfo });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.ReaderStudio = api;
 })(typeof window === 'undefined' ? null : window);

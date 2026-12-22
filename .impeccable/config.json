@@ -75,6 +75,24 @@
         ],
         "createdAt": "2026-12-07T14:42:55.975Z",
         "reason": "Claude judgment, not user confirmed: CSS shows .workbench padding clamp(16px,2vw,28px) and section padding-top clamp(28px,4vw,54px); detector flags flush children that are inset by the wrapper"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-15T00:47:15.837Z",
+        "reason": "Agent review in Chrome at 390 and 1440 px found compact display headings and short stage labels. Body text uses 1.6 line spacing and the lead transcript uses 1.5, matching the Original reader."
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-15T00:47:15.915Z",
+        "reason": "Agent review confirmed the amber gradient depicts the tracked token inside the 42 by 36 px Studio theme swatch in the picker. It previews the requested lighting."
       }
     ]
   }

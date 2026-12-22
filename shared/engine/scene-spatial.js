@@ -1085,7 +1085,15 @@ function beadPoseAt(jVal, towerX, opening, b, flow) {
 }
 
 function update(state, aspect, viewportWidth) {
-  const { b, u, j: jGoal, flow, scrollLesson } = locate(state);
+  const d = state.director;
+  const clip = state.model?.id;
+  if (d && state.reducedMotion) state = { ...state, localT: .5 };
+  const { b, u, j: rail, flow, scrollLesson } = locate(state);
+  // The overview stages normally park the camera and the token. Animate the
+  // actual request rail for the incoming call and bring the trained tower to
+  // the eval gate with the two named post-training cues.
+  const jGoal = d && clip === 'p4' ? J('request', sstep(.14,.89,u))
+    : d && clip === 'p3' ? lerp(J('ship-post',0), J('ship-rel',.48), sstep(0,.83,u)) : rail;
   exposure = b.exposure ?? (b.A ? 1.06 : 1);
   const compact = (typeof window !== 'undefined' ? window.innerWidth < 768 : viewportWidth < 500) || aspect < .85;
   const corpusOpening = !!state.opening && compact;
@@ -1099,7 +1107,7 @@ function update(state, aspect, viewportWidth) {
   const hasClock = typeof performance !== 'undefined', clock = hasClock ? performance.now() : 0;
   const gap = rig.ready ? Math.max(0, (clock - rig.t) / 1000) : 0;
   rig.t = clock;
-  const snap = !hasClock || !rig.ready || S.reducedMotion || state.snapCamera;
+  const snap = !!d || !hasClock || !rig.ready || S.reducedMotion || state.snapCamera;
   const step = Math.min(gap, Math.max(STEP_FLOOR, rig.pace * STEP_PACE_CAP));
   // Idle gaps are not frame pace; only frames inside a flight teach it.
   if (rig.moving && !snap) rig.pace += (step - rig.pace) * PACE_RATE;
@@ -1116,7 +1124,7 @@ function update(state, aspect, viewportWidth) {
 
   const towerRule = flow?.tower || b.tower;
   S.tower = towerFromJ(jGoal);
-  if (towerRule) {
+  if (towerRule && !(d && clip === 'p3')) {
     const [pos, trained] = towerRule;
     S.tower.x = Array.isArray(pos) ? lerp(...pos, ease(clamp(u / .7))) : pos;
     S.tower.trained = Array.isArray(trained) ? lerp(...trained, u) : trained;
@@ -1178,6 +1186,35 @@ function update(state, aspect, viewportWidth) {
     Object.assign(S.v, { corpus: 1, chop: 1, grad: +(sk === 'absorb'), lane: 1, bench: 1, screen: 1,
       flicker: +(sk === 'train-up' || sk === 'absorb'), thinking: +(sk === 'decode'), scan: +(sk === 'ship-rel') });
   }
+  // The chapter overviews used to keep these mechanisms parked. Bring up
+  // the same models used in the lesson as their landmarks come into view.
+  if (d) {
+    switch (clip) {
+      case 'p1':
+        S.v.vision = sstep(.57, .78, u);
+        break;
+      case 'p2':
+        S.v.logits = sstep(.28, .48, u);
+        S.v.cluster = sstep(.48, .66, u);
+        break;
+      case 'p3':
+        S.v.sft = 1 - sstep(.28, .46, u);
+        S.v.rl = sstep(.12, .27, u) * (1 - sstep(.52, .71, u));
+        S.v.scan = sstep(.52, .71, u);
+        break;
+      case 'p4':
+        S.v.template = sstep(.53, .72, u);
+        S.v.intakeTokenizer = sstep(.71, .89, u);
+        break;
+      case 'p6':
+        S.v.thinking = sstep(.29, .42, u) * (1 - sstep(.56, .7, u));
+        S.v.sampler = sstep(.48, .63, u);
+        break;
+      case 'ledger':
+        Object.assign(S.v, { corpus: 1, chop: 1, lane: 1, screen: 1 });
+        break;
+    }
+  }
   if (b === B['5d'] && settings.kv === 'dense') {
     S.v.attn = 1;
     S.v.attnS = 0;
@@ -1210,6 +1247,18 @@ function update(state, aspect, viewportWidth) {
   Post.update(S); Gate.update(S); Serve.update(S); Callouts.update(S);
   Tokenizer.g.visible = Tower.g.visible = Serve.g.visible = !corpusOpening;
   Post.g.visible = Gate.g.visible = S.tower.x < X_TOWER - 1;
+
+  if (d) {
+    const move = d.spatial(state, aspect, key => TAGS[key][1](), S.bead.pos, S.tower.x, TOWER_TOP);
+    if (move) {
+      const shot = d.direct(state, camera, aspect, move.pose, clock);
+      scene.fog.near = shot.pose.distance * 1.25;
+      scene.fog.far = shot.pose.distance * 2.6;
+      const point = move.pin ? TAGS[move.pin][1]() : S.bead.visible ? S.bead.pos : V3(S.tower.x,6,0);
+      const label = move.pin ? TAGS[move.pin][0] : S.bead.visible ? '“ Paris”' : 'model weights';
+      return lightSubject({ anchor: point, label, frame: { ...shot.frame, beat: clip } }, shot.moving, S, scale);
+    }
+  }
 
   // Frame camera goals from canonical (undamped) token and tower poses so flights stay exact at any Hz.
   const livePos = S.bead.pos.clone(), liveVis = S.bead.visible, liveTowerX = S.tower.x;
@@ -1340,6 +1389,10 @@ function update(state, aspect, viewportWidth) {
     pinState = S.bead.visible ? { anchor: S.bead.pos, label: state.labels?.bead ?? '“ Paris”', activeCoverage, frame }
       : { anchor: V3(S.tower.x, TOWER_TOP, 0), label: state.labels?.weights ?? 'model weights', frame };
   }
+  return lightSubject(pinState, moving, S, scale);
+}
+
+function lightSubject(pinState, moving, S, scale) {
   // One motivated studio accent follows the active mechanism; neutral hardware stays desaturated.
   if (hwShadows && qualityTier === 'high') {
     keyTarget.position.set(pinState.anchor.x, 0, pinState.anchor.z);

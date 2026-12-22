@@ -123,6 +123,7 @@ npm run verify:browser
 | `npm test` | Runs the unit, server, narration, lab and engine tests (`tools/*.test.cjs`) with Node's built-in test runner (`node --test`). |
 | `npm run build` | Runs the syntax, fact, lab and entry-page checks. It does not create a bundle. |
 | `npm run verify:browser` | Starts a local server and drives the pages in headless Chromium with [Playwright](https://playwright.dev/), a browser automation tool. It checks the entry page, the three paths, the Appendix pages, redirects, loading from disk with no network, keyboard and focus behavior, and the pause control, on desktop, tablet and phone sizes. It also runs [axe-core](https://github.com/dequelabs/axe-core) accessibility checks and confirms the pages log no console errors. |
+| `npm run verify:graphics` | Visits all 48 Deep beats in Studio and Schematic at desktop and phone sizes. Checks shared scene and floor colors, complete tower outlines, overflow, console errors, the single pooled viewport, idle rendering and restoration of Original. Use `-- --chrome` for installed Chrome; `JOURNEY_SCREENSHOTS` retains the stage captures. |
 | `npm run verify:warp` | Windows only. Renders the 3D scenes with Microsoft WARP (software rendering, no graphics card) and checks draw calls, idle frames and frame time. The default frame-time budget is 160 ms; CI sets `WARP_P95_BUDGET_MS=150`. |
 
 Useful options:
