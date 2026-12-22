@@ -127,6 +127,9 @@
         "2.1",
         "2.2"
       ],
+      "stepCues": {
+        "2.2": 2
+      },
       "title": "Byte-pair encoding & vocabulary",
       "engine": "diagram",
       "beat": "1c",
@@ -207,6 +210,9 @@
         "3.1",
         "3.2"
       ],
+      "stepCues": {
+        "3.2": 2
+      },
       "title": "Forward in parallel, score the guess",
       "engine": "diagram",
       "beat": "2a",
@@ -413,6 +419,9 @@
         "4.3",
         "4.4"
       ],
+      "stepCues": {
+        "4.4": 1
+      },
       "title": "Principles & staying near the anchor",
       "engine": "diagram",
       "beat": "3c",
@@ -437,6 +446,9 @@
         "5.1",
         "5.2"
       ],
+      "stepCues": {
+        "5.2": 2
+      },
       "title": "Evaluate, red-team & set safeguards",
       "engine": "diagram",
       "beat": "3e",
@@ -569,6 +581,9 @@
         "6.2",
         "6.3"
       ],
+      "stepCues": {
+        "6.3": 1
+      },
       "title": "Rendered in order & tokenized",
       "engine": "diagram",
       "beat": "4b",
@@ -904,6 +919,9 @@
         "9.1",
         "9.2"
       ],
+      "stepCues": {
+        "9.2": 2
+      },
       "title": "Adaptive thinking & summaries",
       "engine": "diagram",
       "beat": "6b",
@@ -1006,6 +1024,9 @@
         "10.2",
         "10.4"
       ],
+      "stepCues": {
+        "10.4": 1
+      },
       "title": "Sample & “Paris”, again",
       "engine": "diagram",
       "beat": "6d",
@@ -1031,6 +1052,9 @@
         "11.2",
         "11.3"
       ],
+      "stepCues": {
+        "11.3": 1
+      },
       "title": "Detokenize, stream SSE & stop reason",
       "engine": "diagram",
       "beat": "6e",

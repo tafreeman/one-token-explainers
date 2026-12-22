@@ -1141,6 +1141,89 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     }
   });
 
+  // Clips that narrate several lesson steps. A number is the caption that starts the step; null shares the time evenly.
+  const STEP_STARTS = {
+    '1b': { '1.3': null }, '1c': { '2.2': 2 }, '2a': { '3.2': 2 }, '3c': { '4.4': 1 }, '3e': { '5.2': 2 },
+    '4b': { '6.3': 1 }, '6a': { '8.2': null }, '6b': { '9.2': 2 }, '6d': { '10.4': 1 }, '6e': { '11.2': null, '11.3': 1 },
+  };
+  // Moves the clip's audio to a time and returns the state the next frame hands to pool.sync.
+  const drawnAt = (vmEnv, seconds) => {
+    vmEnv.audio.currentTime = seconds;
+    vmEnv.poolCalls.length = 0;
+    vmEnv.flushRaf();
+    return vmEnv.poolCalls.filter((c) => c.engine).pop();
+  };
+
+  test('Deep figures play every lesson step their clip narrates, in time with its captions', () => {
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#deep');
+    const clips = MANIFESTS.deep.clips;
+    assert.deepEqual(clips.filter((c) => c.stepIds.length > 1).map((c) => c.id).sort(), Object.keys(STEP_STARTS).sort());
+    const played = new Set();
+    for (const [index, clip] of clips.entries()) {
+      const first = syncAt(vmEnv, index);
+      if (first.engine === 'diagram' && !first.overview) played.add(first.stepId);
+      if (!STEP_STARTS[clip.id]) {
+        assert.equal(drawnAt(vmEnv, clip.dur * 0.9).stepId, clip.stepId, `${clip.id} stays on its one step`);
+        assert.equal(first.stepT, undefined, `${clip.id} has nothing to split`);
+        continue;
+      }
+      assert.deepEqual([first.stepId, first.stepT], [clip.stepIds[0], 0], `${clip.id} opens on its first step`);
+      // Where each step should start: at its caption, or evenly between the starts around it.
+      const starts = clip.stepIds.map((id, k) => (k ? clip.cues[STEP_STARTS[clip.id][id]]?.t : 0));
+      starts.push(clip.dur);
+      starts.forEach((t, k) => { if (t === undefined) starts[k] = (starts[k - 1] + starts[k + 1]) / 2; });
+      clip.stepIds.forEach((id, k) => {
+        const [from, to] = [starts[k], starts[k + 1]];
+        if (k) assert.equal(drawnAt(vmEnv, from - 0.05).stepId, clip.stepIds[k - 1], `${clip.id}: ${id} does not start early`);
+        const seen = [0.02, 0.5, 0.98].map((u) => drawnAt(vmEnv, from + (to - from) * u));
+        assert.deepEqual(seen.map((s) => s.stepId), [id, id, id], `${clip.id} plays ${id} from ${from}s to ${to}s`);
+        [0.02, 0.5, 0.98].forEach((u, n) => assert.ok(Math.abs(seen[n].stepT - u) < 0.005, `${clip.id} ${id} is ${seen[n].stepT} through at ${u}`));
+        assert.ok(Math.abs(seen[1].localT - (from + to) / 2 / clip.dur) < 0.005, `${clip.id} localT stays the clip clock for the themes`);
+        played.add(id);
+      });
+      const last = drawnAt(vmEnv, clip.dur);
+      assert.deepEqual([last.stepId, last.stepT], [clip.stepIds.at(-1), 1], `${clip.id} ends on its last step`);
+    }
+    // Studio replaces the five stage 7 steps on purpose; Deep plays every other step.
+    assert.deepEqual(StopsManifest.stops.map((s) => s.id).filter((id) => !played.has(id)), ['7.1', '7.2', '7.3', '7.4', '7.5']);
+  });
+
+  test('stepCues name a later step of their clip and a caption that starts after the one before', () => {
+    for (const track of PATH_ROUTES) {
+      for (const clip of MANIFESTS[track].clips.filter((c) => c.stepCues)) {
+        const cues = clip.stepIds.slice(1).filter((id) => id in clip.stepCues).map((id) => clip.stepCues[id]);
+        assert.equal(cues.length, Object.keys(clip.stepCues).length, `${track}/${clip.id} names only its later steps`);
+        cues.forEach((cue, k) => assert.ok(Number.isInteger(cue) && cue > (cues[k - 1] ?? 0) && cue < clip.cues.length, `${track}/${clip.id} caption ${cue}`));
+      }
+    }
+  });
+
+  test('paused, reduced-motion and linked Deep stops draw the step the narration is on', () => {
+    const at = (id) => MANIFESTS.deep.clips.findIndex((c) => c.id === id);
+    const late = MANIFESTS.deep.clips[at('6e')].dur - 1;
+    const vmEnv = bootIndexHtmlVm();
+    vmEnv.navigate('#step-11.3'); // a Reader link opens the clip that covers the step, from its start
+    assert.equal(vmEnv.api.stopIndex, at('6e'));
+    assert.deepEqual([syncAt(vmEnv, at('6e'))].map((s) => [s.stepId, s.stepT]), [['11.1', 0]]);
+    vmEnv.api.setPaused(true);
+    vmEnv.flushRaf();
+    vmEnv.audio.currentTime = late;
+    vmEnv.audio.emit('seeked');
+    vmEnv.flushRaf();
+    assert.equal(vmEnv.poolCalls.filter((c) => c.engine).pop().stepId, '11.3', 'a paused seek redraws at the new time');
+    assert.equal(vmEnv.rafCount(), 0, 'with one frame, not a loop');
+
+    const still = bootIndexHtmlVm({ search: '?rm=1' });
+    still.navigate('#deep');
+    syncAt(still, at('6e'));
+    still.audio.currentTime = late;
+    still.audio.emit('timeupdate');
+    still.flushRaf();
+    assert.equal(still.poolCalls.filter((c) => c.engine).pop().stepId, '11.3', 'reduced motion follows the captions too');
+    assert.equal(still.rafCount(), 0);
+  });
+
   test('a scroll that settles after leaving the path does not navigate the old one', () => {
     const vmEnv = bootIndexHtmlVm();
     vmEnv.navigate('#story');
@@ -1647,6 +1730,23 @@ describe('3. 3D Engine Exhaustive Pose Determinism & Numerical Soundness', () =>
       }
     }
     assert.equal(seenStages.size, 12, 'all 12 stages must be represented');
+  });
+
+  test('diagram: a glide over a skipped step names the step it is heading for', () => {
+    const clock = { now: 100 };
+    const api = createHeadlessEngine('diagram', 1280, clock);
+    const stop = (id) => StopsManifest.stops.find((s) => s.id === id);
+    settleEngine(api, clock, makeStopState(stop('10.2'), 1)); // clip 6d plays 10.2 then 10.4; 10.3 belongs to 6c-draft
+    const next = makeStopState(stop('10.4'), 0.1);
+    const labels = [];
+    let res = api.update(next, 1.5, 1280);
+    while (res.moving && labels.length < 360) {
+      labels.push(res.label);
+      clock.now += 1000 / 60;
+      res = api.update(next, 1.5, 1280);
+    }
+    assert.ok(labels.length > 3, 'the figure still glides there');
+    assert.deepEqual([...new Set(labels)], [res.label], 'and never names the step in between');
   });
 
   for (const view of ['diagram', 'spatial']) {

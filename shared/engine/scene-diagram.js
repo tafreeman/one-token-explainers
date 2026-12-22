@@ -959,7 +959,10 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       camera.updateProjectionMatrix();
       activeCoverage = size.y * zoom / 2;
     }
-    const matches = station.labels.filter(([text, , start, end]) => text && t >= start && t <= end);
+    // A glide can pass over steps the narration skips, so name the step it is heading for.
+    const goal = program ? g : poseGoal(state);
+    const labelT = Math.floor(goal) === i ? goal - i : t;
+    const matches = station.labels.filter(([text, , start, end]) => text && labelT >= start && labelT <= end);
     let active = matches[0];
     if (matches.length > 1) {
       // Prefer interactive mode labels (functions) or narrower step-specific intervals over broad station spans.
@@ -967,7 +970,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
       const specific = matches.filter(([lbl, , s0, e0]) => typeof lbl === 'function' || (e0 - s0) <= minSpan + 0.12);
       const pool = specific.length ? specific : matches;
       const [s0, e0] = [pool[0][2], pool[0][3]];
-      const uPool = clamp((t - s0) / Math.max(0.01, e0 - s0), 0, 0.999);
+      const uPool = clamp((labelT - s0) / Math.max(0.01, e0 - s0), 0, 0.999);
       active = pool[Math.min(pool.length - 1, Math.floor(uPool * pool.length))];
     }
     // Several clips share a station. Favor the object in the current shot

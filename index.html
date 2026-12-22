@@ -908,12 +908,26 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     };
   }
 
+  // The lesson steps a clip plays in turn, each from and to a time in seconds. stepCues names the caption that starts a
+  // step, so a re-recording moves the figure with it; steps no caption marks share the time around them evenly.
+  function stepSpans(c) {
+    const from = c.stepIds.map((id, k) => (k ? c.cues[c.stepCues?.[id]]?.t : 0));
+    from.push(c.dur);
+    for (let k = 1; k < c.stepIds.length; k++) {
+      if (from[k] != null) continue;
+      const next = from.findIndex((t, j) => j > k && t != null);
+      from[k] = from[k - 1] + (from[next] - from[k - 1]) / (next - k + 1);
+    }
+    return c.stepIds.map((id, k) => ({ id, from: from[k], to: from[k + 1] }));
+  }
+
   function buildDeep(man) {
     const token = tokenFor(man.token);
     const stops = man.clips.map((c) => {
       const intro = c.stage === 0;
       const s = Math.max(0, (c.stage || 1) - 1);
       const studioBeat = STUDIO_DEEP[c.id];
+      const engine = studioBeat ? 'studio' : (c.engine || 'diagram');
       return {
         id: c.id,
         title: c.title || null,
@@ -929,10 +943,11 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
         figTitle: intro ? 'Before stage 1' : `Stage ${s + 1} of 12 · ${c.title || ''}`,
         vis: {
           mode: '3d',
-          engine: studioBeat ? 'studio' : (c.engine || 'diagram'),
+          engine,
           ...(studioBeat ? { studioBeat } : {}),
           skin: 'light',
           stepId: c.stepId,
+          ...(engine === 'diagram' && c.stepIds?.length > 1 ? { steps: stepSpans(c) } : {}),
           beat: c.beat || c.id,
           overview: Boolean(c.overview)
         }
@@ -1266,6 +1281,12 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
           narrated: true,
           token: state.path.token
         };
+        if (fig.three.steps) {
+          const at = sceneProg * fig.stop.dur;
+          const step = fig.three.steps.findLast(x => at >= x.from);
+          st.stepId = step.id;
+          st.stepT = Math.round(clamp((at - step.from) / (step.to - step.from)) * LOCAL_T_STEPS) / LOCAL_T_STEPS;
+        }
         if (fig.three.engine === 'spatial') st.spatialBeat = fig.three.beat;
         if (fig.three.engine === 'studio') st.studioBeat = fig.three.studioBeat;
         if (fig.three.overview) st.overview = true;
@@ -1788,9 +1809,9 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     tick();
   }
 
-  // A paused seek has no playback loop to redraw the new camera pose.
+  // A paused seek has no playback loop to redraw the figure at its new time.
   audio.addEventListener('seeked', () => {
-    if (looks?.directed && state.path && state.paused) kickFrame();
+    if (state.path && state.paused) kickFrame();
   });
   audio.addEventListener('timeupdate', () => {
     if (state.path && !state.finished && state.i >= 0 && state.i < state.path.stops.length && state.silentStart == null && !state.paused) {
