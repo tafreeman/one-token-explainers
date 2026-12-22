@@ -1057,7 +1057,7 @@
       #detailPanel {
         left: 12px; right: 12px; width: auto; max-width: none;
         top: auto; bottom: calc(var(--ftr-h) + 6px);
-        height: min(60%, calc(100% - var(--hdr-h) - var(--ftr-h) - 96px));
+        height: min(46%, calc(100% - var(--hdr-h) - var(--ftr-h) - 96px)); /* the machine needs the other half */
         transform: translateY(calc(100% + var(--ftr-h) + 24px));
       }
       #detailPanel.open { transform: translateY(0); }
@@ -1810,7 +1810,7 @@ window.obs={};window.obs.ready=new Promise((resolve,reject)=>{window.__obsResolv
     // =========================================================================
     let scene = null, camera = null, renderer = null, controls = null;
     let hemiLight = null, keyLight = null, rimLight = null;
-    let focusSpot = null, focusSpotTarget = null;
+    let focusSpot = null, focusSpotTarget = null, coreWarmLight = null;
     let studioFloorMesh = null, schematicBoardMesh = null, pcbDarkTex = null, blueprintLightTex = null, pbrLib = null;
     let raycaster = null, pointerNDC = null, clock = null;
 
@@ -1846,6 +1846,8 @@ let gantryShell=null;
     let isolatedTime = 0;
     let activeShowcase = 'TRAINING';
     let focusedCompIndex = -1;
+    const FOCUS_LIFT = 0.8, FOCUS_SCALE = 1.18;
+    const FOCUS_FILL = 1.03; // margin around a focused part, as a share of the space it has
     let hoveredCompIndex = -1;
     let lastBannerStepIdx = -1;
 
@@ -2219,11 +2221,11 @@ let gantryShell=null;
       const L = pbrLib || {};
       const palette = {
         aluminum: () => register(new THREE.MeshStandardMaterial({
-          color: 0xd4cfc5, metalness: 0.56, roughness: 0.34,
+          color: 0xb8b6b1, metalness: 0.56, roughness: 0.34,
           bumpMap: L.brushedBump || null, bumpScale: 0.014
         })),
         steelDark: () => register(new THREE.MeshStandardMaterial({
-          color: 0x878279, metalness: 0.48, roughness: 0.38,
+          color: 0x565c66, metalness: 0.48, roughness: 0.38,
           bumpMap: L.brushedBump || null, bumpScale: 0.016
         })),
         ceramicSlate: () => register(new THREE.MeshStandardMaterial({
@@ -2231,7 +2233,7 @@ let gantryShell=null;
           bumpMap: L.chassisBump || null, bumpScale: 0.020
         })),
         ceramicLight: () => register(new THREE.MeshStandardMaterial({
-          color: 0xede9e0, metalness: 0.08, roughness: 0.50,
+          color: 0xd9d3c6, metalness: 0.08, roughness: 0.50,
           bumpMap: L.chassisBump || null, bumpScale: 0.010
         })),
         walnutGraphite: () => register(new THREE.MeshStandardMaterial({
@@ -2284,7 +2286,8 @@ let gantryShell=null;
 
     // Helper: creates a 3D slab with printed top & side label faces + metallic edges
     function createPrintedSlab(w, h, d, mainText, subText, bgHex, fgHex, accentHex, P) {
-      return addShadow(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),P.custom(0xb0aba1,.34,.48)));
+      // The colour is the cue: blocked is red, passed is green, a token is blue
+      return addShadow(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), P.custom(new THREE.Color(accentHex).multiplyScalar(0.86).getHex(), 0.24, 0.46)));
     }
 
     // Small printed in-scene caption slab (lies flat, readable from above / front)
@@ -2382,6 +2385,7 @@ let gantryShell=null;
           const needTrans = m.userData.baseTransparent || fadeVal < 0.99;
           if (m.transparent !== needTrans) m.transparent = needTrans;
           m.opacity = targetOp;
+          m.visible = fadeVal > PERF_INVISIBLE_OPACITY;
           m.depthWrite = m.userData.baseDepthWrite && fadeVal >= 0.65;
           if (m.userData.baseEmissiveIntensity > 0) {
             m.emissiveIntensity = m.userData.baseEmissiveIntensity * fadeVal;
@@ -2467,6 +2471,106 @@ let gantryShell=null;
         return h + 0.06;
       };
 
+      // Shapes that mean the same thing on every machine
+      const solid = (geo, mat, x = 0, y = 0, z = 0, parent = grp) => {
+        const m = addShadow(new THREE.Mesh(geo, mat));
+        m.position.set(x, y, z);
+        parent.add(m);
+        return m;
+      };
+      const block = (w, h, d, mat, x, y, z, parent) => solid(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent);
+      const REJECT_RED = 0xb0392c, BRONZE = 0x8a6128, GUNMETAL = 0x4d5866;
+      // A pipe between two points
+      const pipe = (from, to, radius, mat, parent = grp) => {
+        const a = new THREE.Vector3(...from), run = new THREE.Vector3(...to).sub(a);
+        const m = solid(new THREE.CylinderGeometry(radius, radius, run.length(), 16), mat, 0, 0, 0, parent);
+        m.position.copy(a).addScaledVector(run, 0.5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), run.normalize());
+        return m;
+      };
+      // An open bin; the red one is where rejected items go
+      const openBin = (x, y, z, w, h, d, mat = P.custom(REJECT_RED)) => {
+        const wall = 0.07;
+        block(w, 0.06, d, mat, x, y + 0.03, z);
+        [-1, 1].forEach(s => {
+          block(w, h, wall, mat, x, y + h / 2, z + s * (d - wall) / 2);
+          block(wall, h, d, mat, x + s * (w - wall) / 2, y + h / 2, z);
+        });
+      };
+      // The residual stream: four parallel pipes (mHC keeps four copies)
+      const residualBundle = (bottom, top, spread = 0.27, radius = 0.20) => {
+        const mat = P.tealAnodized();
+        [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([x, z]) => pipe([x * spread, bottom, z * spread], [x * spread, top, z * spread], radius, mat));
+      };
+      // A vector: a row of bars. Scaling it changes every bar by the same factor, so the pattern stays.
+      const VECTOR_BARS = 8;
+      const vectorBars = (seed, parent) => {
+        const g = new THREE.Group();
+        const mats = [P.brass(), P.custom(BRONZE, 0.6, 0.34)];
+        for (let b = 0; b < VECTOR_BARS; b++) {
+          block(0.09, 0.16 + 0.36 * Math.abs(Math.sin(seed * 1.7 + b * 2.3)), 0.16, mats[b % 2], (b - (VECTOR_BARS - 1) / 2) * 0.112, 0, 0, g);
+        }
+        parent.add(g);
+        return g;
+      };
+      // RMSNorm: a camera iris. A loud vector and a quiet one go in along +Z and come out at the same level.
+      const leveler = (iris, upright = false) => {
+        const RIM = 0.92, OUT_LEVEL = 0.86;
+        solid(new THREE.TorusGeometry(RIM, 0.13, 14, 40), P.steelDark(), 0, 0, 0, iris);
+        const trim = P.brass();
+        [-0.11, 0.11].forEach(z => solid(new THREE.TorusGeometry(RIM - 0.10, 0.045, 10, 40), trim, 0, 0, z, iris));
+        const outline = [[0.08, -0.36], [0.08, 0.36], [-0.16, 0.38], [-0.40, 0.10], [-0.36, -0.12], [-0.16, -0.34]];
+        const bladeShape = new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.025, bevelEnabled: false });
+        const bladeMetal = P.custom(GUNMETAL, 0.55, 0.36);
+        const irisBlades = addShadow(new THREE.InstancedMesh(bladeShape, bladeMetal, 8));
+        // r128 culls an InstancedMesh by the single blade's bounds at the group origin.
+        irisBlades.frustumCulled = false;
+        irisBlades.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        iris.add(irisBlades);
+        const bladeMatrix = new THREE.Matrix4(), blades = [];
+        for (let i = 0; i < 8; i++) {
+          const pivot = new THREE.Group();
+          pivot.rotation.z = (i / 8) * Math.PI * 2;
+          pivot.updateMatrix();
+          const blade = new THREE.Object3D();
+          blade.userData.irisBlade = true;
+          blade.geometry = bladeShape;
+          blade.material = bladeMetal;
+          blade.position.set(RIM - 0.10, 0, -0.012);
+          blade.rotation.y = 0.09; // each blade lies over the next
+          pivot.add(blade);
+          iris.add(pivot);
+          blades.push(blade);
+        }
+        const vectors = [{ raw: 1.75, phase: 0 }, { raw: 0.42, phase: 0.5 }].map((v, i) => ({ ...v, mesh: vectorBars(i + 1, iris) }));
+        if (upright) vectors.forEach(v => { v.mesh.rotation.x = Math.PI / 2; });
+        return t => {
+          const breathe = (Math.sin(t * 1.7) + 1) * 0.5;
+          blades.forEach((b, i) => {
+            b.rotation.z = 0.10 + breathe * 0.22;
+            b.updateMatrix();
+            irisBlades.setMatrixAt(i, bladeMatrix.multiplyMatrices(b.parent.matrix, b.matrix));
+          });
+          irisBlades.instanceMatrix.needsUpdate = true;
+          vectors.forEach(v => {
+            const u = (t * 0.26 + v.phase) % 1.0, z = -0.92 + u * 2.05;
+            const through = THREE.MathUtils.smoothstep(z, -0.12, 0.22), shown = Math.max(0.02, Math.min(1, u / 0.07, (1 - u) / 0.07));
+            v.mesh.position.z = z;
+            v.mesh.scale.set(shown, (v.raw + (OUT_LEVEL - v.raw) * through) * shown, shown);
+          });
+        };
+      };
+      // A plate with holes cut through it, lying flat
+      const plateOutline = (w, d) => new THREE.Shape([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([x, y]) => new THREE.Vector2(x, y)));
+      const discOutline = r => { const s = new THREE.Shape(); s.absarc(0, 0, r, 0, Math.PI * 2, false); return s; };
+      const roundHole = (x, y, r) => { const h = new THREE.Path(); h.absarc(x, y, r, 0, Math.PI * 2, true); return h; };
+      const punched = (outline, holes, mat, depth = 0.10) => {
+        outline.holes = holes;
+        const m = addShadow(new THREE.Mesh(new THREE.ExtrudeGeometry(outline, { depth, bevelEnabled: false, curveSegments: 14 }), mat));
+        m.rotation.x = Math.PI / 2;
+        return m;
+      };
+
       switch (comp.id) {
         // ======================== ZONE 1 · TRAINING (7) ========================
         case 'TR-1': {
@@ -2477,7 +2581,7 @@ let gantryShell=null;
           grp.add(funnel);
 
           // 5 Intake Ducts (Books, Streaming Text, Code, Synthetic, Images)
-          const ductCols = [0x9e988e, 0xb2ada2, 0xc49c54, 0x8d887f, 0xc9c4b9];
+          const ductCols = [0x9a6238, 0x2d7488, 0x3f8a63]; // books, web text, code
           const intakeCoords = [];
           for(let i=0;i<3;i++){const ang=(i-1)*.59;
             const ix = -0.35 + Math.sin(ang) * 1.12;
@@ -2492,7 +2596,7 @@ let gantryShell=null;
           // Real Tangible Raw Source Media dropping into the 5 intake ducts:
           // 2 Hardcover Books, 2 Streaming Text ribbons, 1 Framed Image Mosaic
           const rawIngestItems = [
-            { mesh: createBookMesh(0xa3895d, P, 0.78),      duct: intakeCoords[0], offset: 0.00 },
+            { mesh: createBookMesh(0x9a6238, P, 0.92),      duct: intakeCoords[0], offset: 0.00 },
             { mesh: createPrintedSlab(0.68, 0.12, 0.34, 'TEXT...', 'STREAM', '#22384a', '#eef6ff', '#6ec6d9', P), duct: intakeCoords[1], offset: 0.22 },
             { mesh: createPrintedSlab(0.64, 0.12, 0.32, 'fn(x)', 'CODE', '#234a3c', '#e8fff3', '#4ec992', P),     duct: intakeCoords[2], offset: 0.68 },
           ];
@@ -2502,18 +2606,15 @@ let gantryShell=null;
           const makeSieve = (yPos, rad) => {
             const sv = new THREE.Group();
             sv.position.set(-0.35, yPos, -0.45);
-            sv.add(addShadow(new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, 0.08, 24), P.brass())));
-            for (let k = 0; k < 6; k++) {
-              const peg = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.12, 10), P.ceramicSlate()));
-              const a = (k / 6) * Math.PI * 2;
-              peg.position.set(Math.cos(a) * rad * 0.6, 0, Math.sin(a) * rad * 0.6);
-              sv.add(peg);
-            }
+            const holes = [];
+            for (let k = 0; k < 12; k++) holes.push(roundHole(Math.cos(k / 6 * Math.PI) * rad * 0.76, Math.sin(k / 6 * Math.PI) * rad * 0.76, rad * 0.13));
+            for (let k = 0; k < 6; k++) holes.push(roundHole(Math.cos(k / 3 * Math.PI) * rad * 0.40, Math.sin(k / 3 * Math.PI) * rad * 0.40, rad * 0.12));
+            sv.add(punched(discOutline(rad), holes, P.brass(), 0.08));
             grp.add(sv);
             return sv;
           };
-          const sieve1 = makeSieve(y0 + 0.94, 0.92);
-          const sieve2 = makeSieve(y0 + 0.64, 0.74);
+          const sieve1 = makeSieve(y0 + 0.96, 1.18);
+          const sieve2 = makeSieve(y0 + 0.62, 0.98);
 
           // Forward (+Z) Output Conveyor Apron pumping clean Word Slabs & Image Frames directly toward TR-2
           const outBelt = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 1.85), P.steelDark()));
@@ -2538,12 +2639,7 @@ let gantryShell=null;
           chute.rotation.z = -0.38;
           grp.add(chute);
 
-          const bin = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.72, 1.10), P.ceramicSlate()));
-          bin.position.set(1.66, y0 + 0.36, -0.45);
-          grp.add(bin);
-          const binTrim = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 1.14), P.ledRed()));
-          binTrim.position.set(1.66, y0 + 0.74, -0.45);
-          grp.add(binTrim);
+          openBin(1.70, y0, -0.45, 1.06, 0.66, 1.14);
 
           const wasteBlocks = [];
           for (let i = 0; i < 3; i++) {
@@ -2552,7 +2648,8 @@ let gantryShell=null;
             wasteBlocks.push({ mesh: wb, offset: i / 3 });
           }
 
-          // 3 Calibrated Brass Mixture Valve Wheels
+          // 3 Calibrated Brass Mixture Valve Wheels on their panel
+          block(0.54, 1.62, 0.16, P.steelDark(), -1.95, y0 + 0.81, 0.24);
           const valves = [];
           for (let v = 0; v < 3; v++) {
             const wheel = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.045, 8, 16), P.brass()));
@@ -2611,7 +2708,20 @@ let gantryShell=null;
           grp.add(arch);
 
           // Reciprocating Brass Slicer Blade oriented across X to slice incoming Z-moving word slabs
-          const blade = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.56, 0.08), P.brass()));
+          // A guillotine: a tall slanted blade with a bright cutting edge, hung from the arch by two rods
+          const blade = new THREE.Group();
+          const bladeShape = new THREE.Shape([[-0.82, 0.62], [0.82, 0.62], [0.82, -0.02], [-0.82, -0.34]].map(([x, y]) => new THREE.Vector2(x, y)));
+          const bladePlate = addShadow(new THREE.Mesh(new THREE.ExtrudeGeometry(bladeShape, { depth: 0.09, bevelEnabled: false }), P.custom(0xb0392c)));
+          bladePlate.position.z = -0.045;
+          const edgeShape = new THREE.Shape([[-0.82, -0.34], [0.82, -0.02], [0.82, -0.15], [-0.82, -0.47]].map(([x, y]) => new THREE.Vector2(x, y)));
+          const bladeEdge = addShadow(new THREE.Mesh(new THREE.ExtrudeGeometry(edgeShape, { depth: 0.05, bevelEnabled: false }), P.aluminum()));
+          bladeEdge.position.z = -0.025;
+          blade.add(bladePlate, bladeEdge);
+          [-0.5, 0.5].forEach(x => {
+            const rod = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 10), P.brass()));
+            rod.position.set(x, 1.0, 0);
+            blade.add(rod);
+          });
           blade.position.set(-0.55, y0 + 1.2, 0);
           grp.add(blade);
 
@@ -2660,7 +2770,7 @@ let gantryShell=null;
 
           animHooks.push((t) => {
             const slicePulse = Math.abs(Math.sin(t * 0.28 * Math.PI * 2));
-            blade.position.y = y0 + 0.58 + Math.pow(slicePulse, 0.6) * 0.85;
+            blade.position.y = y0 + 0.88 + Math.pow(slicePulse, 0.6) * 0.62;
 
             wordPairs.forEach((wp) => {
               const u = (t * 0.28 + wp.offset) % 1.0;
@@ -2697,28 +2807,17 @@ let gantryShell=null;
         case 'TR-3': {
           // Pretraining Hydraulic Press: Takes BPE Token Packages from -Z (TR-2) -> Applies & Adjusts Weights under Press -> Outputs Canonical Base Model Weight Box (BASE θ) toward TR-4!
           const y0 = addPlinth(4.9, 4.4);
-          const weightSliders = [];
-          [-1.42, 1.42].forEach((xPos, tIdx) => {
-            const tower = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.14, 2.78, 2.48), P.ceramicSlate()));
-            tower.position.set(xPos, y0 + 1.39, 0);
-            grp.add(tower);
-            for (let f = 0; f < 7; f++) {
-              const fin = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.08, 2.66), f % 2 === 0 ? P.copper() : P.aluminum()));
-              fin.position.set(xPos, y0 + 0.38 + f * 0.34, 0);
-              grp.add(fin);
-            }
-            const slider = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.14), P.brass()));
-            slider.position.set(xPos, y0 + 1.3, 1.32);
-            grp.add(slider);
-            weightSliders.push({ mesh: slider, idx: tIdx });
-          });
-          const crown = addShadow(new THREE.Mesh(new THREE.BoxGeometry(4.12, 0.34, 2.22), P.steelDark()));
-          crown.position.set(0, y0 + 2.90, 0);
-          grp.add(crown);
-
-          const upperPlaten = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.24, 1.64), P.brass()));
-          const lowerPlaten = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.24, 1.64), P.brass()));
-          grp.add(upperPlaten, lowerPlaten);
+          // An open press: four guide columns, a hydraulic ram, and the base model's weights on the bed
+          const steel = P.aluminum(), COLUMN_X = 1.62, COLUMN_Z = 0.92;
+          [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([x, z]) => pipe([x * COLUMN_X, y0, z * COLUMN_Z], [x * COLUMN_X, y0 + 3.0, z * COLUMN_Z], 0.15, steel));
+          block(4.0, 0.26, 2.50, P.steelDark(), 0, y0 + 0.13, 0);
+          block(4.0, 0.44, 2.50, P.steelDark(), 0, y0 + 3.06, 0);
+          solid(new THREE.CylinderGeometry(0.52, 0.52, 0.80, 28), P.copper(), 0, y0 + 3.66, 0);
+          solid(new THREE.CylinderGeometry(0.60, 0.60, 0.12, 28), P.brass(), 0, y0 + 4.08, 0);
+          const ram = solid(new THREE.CylinderGeometry(0.30, 0.30, 1, 24), P.aluminum());
+          const upperPlaten = block(2.50, 0.34, 1.60, P.brass(), 0, 0, 0);
+          // Weights being tuned: a slider on each front column
+          const weightSliders = [-1, 1].map((x, idx) => ({ mesh: solid(new THREE.CylinderGeometry(0.27, 0.27, 0.24, 20), P.brass(), x * COLUMN_X, y0 + 1.3, COLUMN_Z), idx }));
 
           // Incoming BPE Token Package entering from -Z (TR-2)
           const inTokenPkg = new THREE.Group();
@@ -2731,23 +2830,26 @@ let gantryShell=null;
           grp.add(inTokenPkg);
 
           // Forged Base Model Weight Box inside press & exiting +Z/+X toward TR-4 (same shape used by TR-4, TR-5, TR-6!)
-          const forgedModelBox = createModelBoxMesh('BASE θ', 'FP8/BF16', '#213a4a', '#4ea5b8', 0xc9a15a, P, 0.96);
-          forgedModelBox.position.set(0, y0 + 1.32, 0);
+          const forgedModelBox = createModelBoxMesh('BASE θ', 'FP8/BF16', '#213a4a', '#4ea5b8', 0xc9a15a, P, 1.4);
+          forgedModelBox.position.set(0, y0 + 0.78, 0);
           grp.add(forgedModelBox);
 
           const outModelBox = createModelBoxMesh('BASE θ', 'WEIGHTS', '#213a4a', '#4ea5b8', 0xc9a15a, P, 0.78);
           grp.add(outModelBox);
 
-          const gradRing = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.07, 10, 24), P.copper()));
+          // The loss signal climbs back up the ram
+          const gradRing = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 10, 28), P.copper()));
           gradRing.rotation.x = Math.PI / 2;
           grp.add(gradRing);
 
           animHooks.push((t) => {
             const surge = 1.0 + tr3HydraulicSurge * 1.1;
             const s = (Math.sin(t * 1.8 * surge) + 1) * 0.5;
-            upperPlaten.position.set(0, y0 + 1.94 + s * 0.40, 0);
-            lowerPlaten.position.set(0, y0 + 0.78 - s * 0.26, 0);
-            forgedModelBox.scale.y = 0.84 + s * 0.24;
+            const platenY = y0 + 1.46 + s * 0.84, ramFoot = platenY + 0.17, ramHead = y0 + 2.84;
+            upperPlaten.position.y = platenY;
+            ram.scale.y = ramHead - ramFoot;
+            ram.position.y = (ramHead + ramFoot) / 2;
+            forgedModelBox.scale.y = 1.36 + s * 0.04;
 
             // Animate external weight bars adjusting inside the Model Box during press
             if (forgedModelBox.userData.weightBars) {
@@ -2758,12 +2860,12 @@ let gantryShell=null;
 
             // Token package feeds in from -Z (TR-2); Forged Base Model Box exits straight +Z toward TR-4!
             const u = (t * 0.36) % 1.0;
-            inTokenPkg.position.set(0, y0 + 0.42, -2.05 + u * 1.45);
+            inTokenPkg.position.set(0, y0 + 0.32, -2.05 + u * 1.15);
             outModelBox.position.set(0, y0 + 0.56, 0.92 + u * 1.32);
 
-            gradRing.position.set(0, y0 + 2.65 - u * 2.25, 0);
+            gradRing.position.set(0, ramFoot + 0.08 + u * (ramHead - ramFoot - 0.16), 0);
             weightSliders.forEach(ws => {
-              ws.mesh.position.y = y0 + 1.1 + Math.sin(t * 1.5 + ws.idx * 1.8) * 0.55;
+              ws.mesh.position.y = y0 + 1.5 + Math.sin(t * 1.5 + ws.idx * 1.8) * 0.8;
             });
           });
           break;
@@ -2772,44 +2874,45 @@ let gantryShell=null;
         case 'TR-4': {
           // Mid-Training (Linear -Z -> +Z): Receives Base Model Box from TR-3 (-Z) -> Stretches telescoping context rails & adjusts weights -> Outputs Upgraded 1M-Context Model Box straight along +Z toward TR-5!
           const y0 = addPlinth(4.0, 4.9);
-          [-0.78, 0.78].forEach(xPos => {
-            const rail = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.25, 14), P.aluminum()));
-            rail.rotation.x = Math.PI / 2;
-            rail.position.set(xPos, y0 + 0.55, 0);
-            grp.add(rail);
+          // A telescope in four stages, 4K to 16K to 64K to 1M: each section is longer than the one it slides out of,
+          // and the last two are blue because sparse attention starts at 64K
+          const TUBE_X = 0.86, TUBE_Y = y0 + 1.06;
+          const stages = [[1.70, 0.62], [1.36, 0.80], [1.04, 1.02], [0.74, 1.62]].map(([size, length], i) => {
+            const g = new THREE.Group();
+            block(size, size, length, i < 2 ? P.brass() : P.tealAnodized(), 0, 0, length / 2, g);
+            block(size + 0.12, size + 0.12, 0.10, P.steelDark(), 0, 0, length - 0.05, g);
+            g.position.set(TUBE_X, TUBE_Y, 0);
+            grp.add(g);
+            return { mesh: g, length };
           });
+          block(1.20, 0.22, 0.60, P.steelDark(), TUBE_X, y0 + 0.11, -1.90);
 
-          const segs = [];
-          for (let i = 0; i < 6; i++) {
-            const seg = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.18, 0.20), i % 2 === 0 ? P.brass() : P.steelDark()));
-            seg.position.set(0, y0 + 0.88, -1.5 + i * 0.45);
-            grp.add(seg);
-            segs.push(seg);
-          }
-
-          const midModelBox = createModelBoxMesh('1M CTX θ', 'YaRN', '#1e4252', '#6ec6d9', 0xc49c54, P, 0.86);
+          // The model rides its own rail beside the telescope
+          block(0.96, 0.10, 4.40, P.steelDark(), -1.02, y0 + 0.05, 0);
+          const midModelBox = createModelBoxMesh('1M CTX θ', 'YaRN', '#1e4252', '#6ec6d9', 0xc49c54, P, 0.96);
           grp.add(midModelBox);
 
-          const dialHousing = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.22, 24), P.copper()));
+          // The gauge on the first section shows how far it is drawn out
+          const dialHousing = solid(new THREE.CylinderGeometry(0.26, 0.26, 0.10, 28), P.ceramicLight(), TUBE_X - 0.90, TUBE_Y, -1.90);
           dialHousing.rotation.z = Math.PI / 2;
-          dialHousing.position.set(-1.32, y0 + 1.45, 0);
-          grp.add(dialHousing);
-
-          const dialNeedle = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.06), P.ceramicLight()));
-          dialNeedle.position.set(-1.46, y0 + 1.45, 0);
+          solid(new THREE.TorusGeometry(0.27, 0.045, 10, 32), P.copper(), TUBE_X - 0.94, TUBE_Y, -1.90).rotation.y = Math.PI / 2;
+          const dialNeedle = new THREE.Group();
+          block(0.04, 0.22, 0.04, P.steelDark(), 0, 0.09, 0, dialNeedle);
+          dialNeedle.position.set(TUBE_X - 0.97, TUBE_Y, -1.90);
           grp.add(dialNeedle);
 
           animHooks.push((t) => {
             const expand = (Math.sin(t * 0.85) + 1) * 0.5;
-            const span = 0.28 + expand * 0.40;
-            segs.forEach((seg, i) => {
-              seg.position.z = (i - 2.5) * span;
+            let mouth = -2.20;
+            stages.forEach(stage => {
+              stage.mesh.position.z = mouth;
+              mouth += stage.length * (0.50 + expand * 0.47);
             });
             dialNeedle.rotation.x = -1.25 + expand * 2.5;
 
             // Model Box enters from -Z (TR-3) and glides straight out +Z toward TR-5!
             const u = (t * 0.30) % 1.0;
-            midModelBox.position.set(0, y0 + 1.78, -1.65 + u * 3.30);
+            midModelBox.position.set(-1.02, y0 + 0.46, -1.65 + u * 3.30);
             if (midModelBox.userData.weightBars) {
               midModelBox.userData.weightBars.forEach((wb, wi) => {
                 wb.scale.z = 0.85 + expand * 0.45;
@@ -2961,17 +3064,26 @@ let gantryShell=null;
           grp.add(passCkpt, failCkpt);
 
           const caliper = new THREE.Group();
-          caliper.add(addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.12, 0.18), P.brass())));
-          caliper.add(new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.04, 1.32), P.glass()));
+          caliper.add(addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.30, 0.46), P.brass())));
+          const scanLine = new THREE.Mesh(new THREE.BoxGeometry(2.30, 0.07, 0.50), P.ledRed());
+          scanLine.position.y = -0.18;
+          caliper.add(scanLine);
           caliper.position.set(0, y0 + 1.4, -0.15);
           grp.add(caliper);
 
           // Semaphore Release Gate on the +Z exit side
           const gatePivot = new THREE.Group();
           gatePivot.position.set(1.56, y0 + 1.15, 0.58);
-          const arm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.14, 0.12), P.brass()));
-          arm.position.set(-1.08, 0, 0);
-          gatePivot.add(arm);
+          // Striped barrier arm on a blue hub: down is held, up is released
+          const armWhite = P.ceramicLight(), armRed = P.custom(0xb0392c);
+          for (let i = 0; i < 6; i++) {
+            const band = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.24, 0.14), i % 2 ? armWhite : armRed));
+            band.position.x = -0.34 - i * 0.40;
+            gatePivot.add(band);
+          }
+          const hub = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.34, 20), P.tealAnodized()));
+          hub.rotation.x = Math.PI / 2;
+          gatePivot.add(hub);
           grp.add(gatePivot);
 
           const ledMat = P.ledGreen();
@@ -2979,8 +3091,8 @@ let gantryShell=null;
           led.position.set(1.56, y0 + 2.92, 0.15);
           grp.add(led);
 
-          const cGreen = new THREE.Color(0xc49c54);
-          const cRed = new THREE.Color(0xb8583e);
+          const cGreen = trueColor(new THREE.Color(), 0xc49c54);
+          const cRed = trueColor(new THREE.Color(), 0xb8583e);
           animHooks.push((t) => {
             const cyc = (t * 0.24) % 1.0;
             caliper.position.y = y0 + 0.65 + ((Math.sin(t * 2.4) + 1) * 0.5) * 1.35;
@@ -3111,14 +3223,24 @@ let gantryShell=null;
             { id: '#9041', txt: 'quant',     x:  1.18 }
           ];
           const drawers = [];
+          const VECTOR_BANDS = 8;
+          const bandMats = [P.brass(), P.custom(BRONZE, 0.6, 0.34)];
           for (let r = 0; r < 2; r++) {
             for (let c = -1; c <= 1; c++) {
               const dr = new THREE.Group();
-              const face = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.46, 0.14), P.aluminum()));
-              const rod = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.55, 14), c === 0 ? P.brass() : P.tealAnodized()));
-              rod.rotation.x = Math.PI / 2;
-              rod.position.z = -0.88;
-              dr.add(face, rod);
+              const face = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.46, 0.10), P.aluminum()));
+              const pull = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.10), P.brass()));
+              pull.position.set(0, 0.06, 0.09);
+              const tray = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.05, 1.10), P.steelDark()));
+              tray.position.set(0, -0.19, -0.58);
+              dr.add(face, pull, tray);
+              // One learned vector: a row of numbers, drawn as bands of different height and colour
+              for (let b = 0; b < VECTOR_BANDS; b++) {
+                const size = 0.14 + 0.16 * Math.abs(Math.sin((r * 3 + c + 2) * 1.7 + b * 2.3));
+                const band = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.095, size, 0.30), bandMats[b % 2]));
+                band.position.set(-0.40 + b * 0.115, -0.16 + size / 2, -0.24);
+                dr.add(band);
+              }
               dr.position.set(c * 1.18, y0 + 0.42 + r * 0.56, 0.94);
               grp.add(dr);
               drawers.push({ group: dr, baseZ: 0.94, phase: (r * 3 + c) * 0.9 });
@@ -3134,8 +3256,8 @@ let gantryShell=null;
 
           animHooks.push((t) => {
             drawers.forEach(d => {
-              const slide = Math.max(0, Math.sin(t * 1.4 + d.phase)) * 0.68;
-              d.group.position.z = d.baseZ - slide;
+              const slide = 0.16 + Math.max(0, Math.sin(t * 1.4 + d.phase)) * 0.52;
+              d.group.position.z = d.baseZ + slide;
             });
             incomingChips.forEach(ch => {
               const u = (t * 0.42 + ch.offset) % 1.0;
@@ -3147,89 +3269,25 @@ let gantryShell=null;
 
         case 'MD-2a':
         case 'MD-2f': {
-          // Pre-Norm RMSNorm: Residual stream passes STRAIGHT through spine tap un-normalized; a tapped copy passes through the side-mounted 8-blade iris collar for Attention (MD-2a -> +X) or MoE/FFN (MD-2f -> -X)!
-          const branchDir = (comp.id === 'MD-2a') ? 1 : -1;
-          const branchX = branchDir * 1.62;
+          // Pre-norm: the residual stream passes straight up, untouched. A tapped copy goes sideways through the leveling
+          // iris, to attention (MD-2a, +X) or to the experts (MD-2f, -X).
+          const side = (comp.id === 'MD-2a') ? 1 : -1, IRIS_X = side * 1.72;
+          residualBundle(-1.05, 1.05);
+          solid(new THREE.CylinderGeometry(0.60, 0.60, 0.40, 28), P.steelDark());
+          solid(new THREE.CylinderGeometry(0.63, 0.63, 0.10, 28), P.brass());
+          pipe([side * 0.5, 0, 0], [IRIS_X - side * 0.98, 0, 0], 0.17, P.copper());
 
-          // Un-normalized spine tap sleeve on center residual stream
-          const spineTap = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.44, 24), P.steelDark()));
-          grp.add(spineTap);
-          const tapArm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 0.36), P.aluminum()));
-          tapArm.position.set(branchDir * 0.85, 0, 0);
-          grp.add(tapArm);
-
-          // Side-mounted 8-Blade Calibration Iris Collar (normalizes ONLY the branch copy)
-          const irisGrp = new THREE.Group();
-          irisGrp.position.set(branchX, 0.16, 0);
-          const ringOuter = addShadow(new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.16, 14, 36), P.steelDark()));
-          ringOuter.rotation.x = Math.PI / 2;
-          irisGrp.add(ringOuter);
-
-          const ringBrass = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.06, 12, 32), P.brass()));
-          ringBrass.rotation.x = Math.PI / 2;
-          ringBrass.position.y = 0.10;
-          irisGrp.add(ringBrass);
-
-          const blades = [];
-          const bladeShape = new THREE.BoxGeometry(0.56, 0.06, 0.22);
-          const bladeMetal = P.aluminum();
-          const irisBlades = addShadow(new THREE.InstancedMesh(bladeShape, bladeMetal, 8));
-          // r128 culls an InstancedMesh by the single blade's bounds at the group origin.
-          irisBlades.frustumCulled = false;
-          irisBlades.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-          const bladeMatrix = new THREE.Matrix4();
-          irisGrp.add(irisBlades);
-          for (let i = 0; i < 8; i++) {
-            const ang = (i / 8) * Math.PI * 2;
-            const pivot = new THREE.Group();
-            pivot.rotation.y = ang;
-            pivot.updateMatrix();
-            const blade = new THREE.Object3D();
-            blade.userData.irisBlade = true;
-            blade.geometry = bladeShape;
-            blade.material = bladeMetal;
-            blade.position.set(0.52, 0, 0.14);
-            pivot.add(blade);
-            irisGrp.add(pivot);
-            blades.push(blade);
-          }
-          grp.add(irisGrp);
-
-          // 1) Residual Spine Ring passes straight up x=0 untouched (constant scale 1.0)
-          const spineRing = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.075, 10, 26), P.brass()));
-          spineRing.rotation.x = Math.PI / 2;
-          grp.add(spineRing);
-
-          // 2) Tapped Branch Copy visibly levels from jittery raw scale to calibrated 0.72x as it crosses the side iris!
-          const branchRing = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.08, 10, 26), P.tealAnodized()));
-          branchRing.rotation.x = Math.PI / 2;
-          grp.add(branchRing);
-
-          animHooks.push((t) => {
-            const shift = (comp.id === 'MD-2f' ? 1.5 : 0);
-            const breathe = (Math.sin(t * 1.7 + shift) + 1) * 0.5;
-            blades.forEach((b, i) => {
-              b.rotation.y = 0.22 + breathe * 0.42;
-              b.position.x = 0.46 + breathe * 0.15;
-              b.updateMatrix();
-              irisBlades.setMatrixAt(i, bladeMatrix.multiplyMatrices(b.parent.matrix, b.matrix));
-            });
-            irisBlades.instanceMatrix.needsUpdate = true;
-            const u = (t * 0.48 + shift * 0.2) % 1.0;
-            // Residual spine stays un-normalized
-            spineRing.position.set(0, -0.82 + u * 1.64, 0);
-            spineRing.scale.set(1.0, 1.0, 1.0);
-
-            // Branch copy splits sideways, then passes through the side iris and normalizes
-            const xPos = u < 0.25 ? branchX * (u / 0.25) : branchX;
-            const yPos = u < 0.25 ? -0.45 : (-0.45 + ((u - 0.25) / 0.75) * 1.38);
-            branchRing.position.set(xPos, yPos, 0);
-            const rawScale = 1.24 + Math.sin(t * 6.0) * 0.16;
-            const normScale = 0.74;
-            const blend = u < 0.55 ? 0 : Math.min(1, (u - 0.55) / 0.20);
-            const sc = rawScale * (1 - blend) + normScale * blend;
-            branchRing.scale.set(sc, sc, 1);
+          const iris = new THREE.Group();
+          iris.position.set(IRIS_X, 0, 0);
+          iris.rotation.y = side * Math.PI / 2;
+          grp.add(iris);
+          const strut = P.steelDark();
+          [1 / 2, 7 / 6, 11 / 6].forEach(k => {
+            const c = Math.cos(k * Math.PI), s = Math.sin(k * Math.PI);
+            pipe([c * 0.12, s * 0.12, -1.0], [c * 0.92, s * 0.92, -0.04], 0.045, strut, iris);
           });
+          const level = leveler(iris), shift = comp.id === 'MD-2f' ? 1.5 : 0;
+          animHooks.push(t => level(t + shift));
           break;
         }
 
@@ -3241,6 +3299,11 @@ let gantryShell=null;
           const qBox = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.66, 1.36, 1.46), P.aluminum()));
           qBox.position.set(-0.78, 0.80, 0);
           grp.add(qBox);
+          const feed = P.copper(), split = [0.10, 0.42, 1.52];
+          pipe([0.10, -0.40, 1.52], split, 0.17, feed);
+          solid(new THREE.SphereGeometry(0.24, 18, 14), feed, ...split);
+          pipe(split, [-0.70, 0.62, 0.70], 0.17, feed);
+          pipe(split, [0.92, 0.62, 0.50], 0.10, feed);
           const qPucks = [];
           for (let i = 0; i < 4; i++) {
             const xP = -1.32 + i * 0.36;
@@ -3326,13 +3389,17 @@ let gantryShell=null;
             grp.add(bar);
           }
 
-          // Triangular Causal Mask Shield physically blocking upper-right future attention slots
-          const maskPlate = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.72, 0.14), P.ceramicSlate()));
-          maskPlate.position.set(-0.35, 1.54, 0.28);
-          grp.add(maskPlate);
-          const maskTrim = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.05, 0.16), P.ledRed()));
-          maskTrim.position.set(-0.35, 1.92, 0.28);
-          grp.add(maskTrim);
+          // Crossbar frame, and the column rods the contacts slide past
+          const barFrame = P.steelDark(), columns = P.copper();
+          [-1.84, 0.14].forEach(x => block(0.10, 1.66, 0.34, barFrame, x, 0.94, 0));
+          for (let c = 0; c < 6; c++) pipe([-1.52 + c * 0.30, 0.11, -0.14], [-1.52 + c * 0.30, 1.92, -0.14], 0.028, columns);
+          // The causal wall: a staircase. Each row up may look at fewer positions; the red edge is where the future starts.
+          const wall = P.ceramicSlate(), wallEdge = P.custom(REJECT_RED), WALL_END = 0.08;
+          for (let row = 1; row < 4; row++) {
+            const from = -1.45 + (0.25 + (3 - row) * 0.22) * 1.6 + 0.16, y = 0.55 + row * 0.38;
+            block(WALL_END - from, 0.36, 0.40, wall, (from + WALL_END) / 2, y, 0.10);
+            block(0.07, 0.36, 0.48, wallEdge, from, y, 0.10);
+          }
 
           const contacts = [];
           for (let i = 0; i < 4; i++) {
@@ -3352,8 +3419,8 @@ let gantryShell=null;
           const kvTransferPuck = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.20, 0.24), P.tealAnodized()));
           grp.add(kvTransferPuck);
 
-          const rack = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.88, 1.66), P.ceramicSlate()));
-          rack.position.set(1.16, 1.04, 0);
+          const rack = block(1.36, 1.88, 0.10, P.ceramicSlate(), 1.16, 1.04, -0.72);
+          [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([x, z]) => block(0.10, 1.88, 0.10, barFrame, 1.16 + x * 0.68, 1.04, z * 0.72));
           const rackVent = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.68, 1.44), P.serverVent()));
           rackVent.position.set(1.86, 1.04, 0);
           const rackDie = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.08, 1.48), P.siliconDie()));
@@ -3399,35 +3466,34 @@ let gantryShell=null;
 
         case 'MD-2e': {
           // Output Projection + Residual Add 1: Attention output puck slides down angled pipe and visibly merges with spine bypass ring!
-          const collar = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.58, 28), P.steelDark()));
-          grp.add(collar);
-          const flange = addShadow(new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.10, 12, 32), P.brass()));
-          flange.rotation.x = Math.PI / 2;
-          flange.position.y = 0.28;
-          grp.add(flange);
-
-          const pipe = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 2.4, 18), P.aluminum()));
-          pipe.rotation.z = Math.PI / 3;
-          pipe.position.set(1.55, -0.55, -0.45);
-          grp.add(pipe);
-
-          const led = new THREE.Mesh(new THREE.TorusGeometry(1.20, 0.04, 10, 32), P.ledGreen());
-          led.rotation.x = Math.PI / 2;
-          led.position.y = -0.26;
-          grp.add(led);
+          // The residual bus: four streams come in, every one is mixed into every other, four go out
+          const MIX = 0.62, SPREAD = 0.50, ports = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => [x * SPREAD, z * SPREAD]);
+          residualBundle(-1.40, -MIX);
+          residualBundle(MIX, 1.40);
+          const straight = P.tealAnodized(), crossed = P.custom(0x86aebb, 0.3, 0.4);
+          ports.forEach((a, i) => ports.forEach((b, j) => pipe([a[0], -MIX, a[1]], [b[0], MIX, b[1]], i === j ? 0.10 : 0.038, i === j ? straight : crossed)));
+          [-MIX, MIX].forEach(y => {
+            solid(new THREE.CylinderGeometry(0.98, 0.98, 0.14, 36), P.steelDark(), 0, y, 0);
+            const band = solid(new THREE.TorusGeometry(0.99, 0.05, 10, 40), P.brass(), 0, y, 0);
+            band.rotation.x = Math.PI / 2;
+          });
+          // The manifold: head outputs gather into one pipe that joins the bus from the side
+          const headMat = P.brass(), joint = [1.92, -0.10, 0.72];
+          for (let i = 0; i < 5; i++) pipe([2.62, -0.98, -0.16 + i * 0.42], joint, 0.085, headMat);
+          block(0.16, 0.34, 2.10, P.steelDark(), 2.68, -1.00, 0.68);
+          solid(new THREE.SphereGeometry(0.31, 20, 16), P.copper(), ...joint);
+          pipe(joint, [0.90, MIX, 0.30], 0.21, P.copper());
 
           // Attention delta packet + Residual bypass ring merging into enriched ring
-          const attnDelta = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), P.brass()));
-          const resRing = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.08, 10, 24), P.tealAnodized()));
+          const attnDelta = addShadow(new THREE.Mesh(new THREE.SphereGeometry(0.29, 18, 14), P.brass()));
+          const resRing = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.06, 10, 28), P.brass()));
           resRing.rotation.x = Math.PI / 2;
           grp.add(attnDelta, resRing);
 
           animHooks.push((t) => {
             const u = (t * 0.55) % 1.0;
-            attnDelta.position.set(2.45 * (1 - u), -1.05 * (1 - u), -0.72 * (1 - u));
-            resRing.position.y = -0.8 + u * 1.65;
-            const mergeBoost = u > 0.5 ? 1.15 : 0.92;
-            resRing.scale.set(mergeBoost, mergeBoost, 1);
+            attnDelta.position.set(joint[0] - u * 1.02, joint[1] + u * (MIX - joint[1]), joint[2] - u * 0.42);
+            resRing.position.y = u < 0.5 ? -1.34 + u * 1.2 : 0.12 + u * 1.2;
           });
           break;
         }
@@ -3451,12 +3517,13 @@ let gantryShell=null;
           grp.add(rotor);
 
           // Score dial: 384 routed-expert slots on one annulus
-          const dial = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(2.28, 2.36, 0.12, 48), P.walnutGraphite()));
+          const dial = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(2.34, 2.42, 0.12, 64), P.custom(0x1d2632, 0.05, 0.85)));
           dial.position.y = -0.16;
           grp.add(dial);
-          const slotMat = P.custom(0xffffff, 0.2, 0.5);
+          const slotMat = P.custom(0xffffff, 0.05, 0.85);
           slotMat.userData.skinSkip = true;
-          const slots = new THREE.InstancedMesh(new THREE.BoxGeometry(0.022, 0.06, 0.28), slotMat, MOE_N);
+          const SLOT = [0.013, 0.14, 0.50];
+          const slots = new THREE.InstancedMesh(new THREE.BoxGeometry(...SLOT), slotMat, MOE_N);
           slots.castShadow = true;
           slots.receiveShadow = true;
           slots.userData.noEdges = true;
@@ -3473,13 +3540,13 @@ let gantryShell=null;
               const a = (i / MOE_N) * Math.PI * 2;
               const weight = lit.get(i) || 0;
               const strength = Math.sqrt(weight);
-              const r = 1.98;
-              dummy.position.set(Math.cos(a) * r, -0.08 + .15 * strength, Math.sin(a) * r);
+              const r = 1.96, tall = weight ? 4 + 3 * strength : 1;
+              dummy.position.set(Math.cos(a) * r, -0.10 + SLOT[1] * tall / 2, Math.sin(a) * r);
               dummy.rotation.set(0, Math.PI / 2 - a, 0);
-              dummy.scale.set(1 + .9 * strength, 1 + 4 * strength, 1 + .6 * strength);
+              dummy.scale.set(weight ? 10 : 1, tall, 1);
               dummy.updateMatrix();
               slots.setMatrixAt(i, dummy.matrix);
-              if (weight) boxes.push({ m: dummy.matrix.clone(), w: 0.022, h: 0.06, d: 0.28 });
+              if (weight) boxes.push({ m: dummy.matrix.clone(), w: SLOT[0], h: SLOT[1], d: SLOT[2] });
             }
             slots.instanceMatrix.needsUpdate = true;
             slotEdges.geometry.dispose();
@@ -3594,9 +3661,13 @@ let gantryShell=null;
         case 'MD-2i': {
           // Weighted Combine + Residual Add 2 (×N): 3 different-weight expert wafers converge radially into brass collector ring & ascend through ×N plates!
           grp.add(addShadow(new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.16, 0.52, 28), P.brass())));
-          for (let f = -1; f <= 1; f++) {
-            const plate = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(2.06, 2.06, 0.07, 32), f === 0 ? P.aluminum() : P.steelDark()));
-            plate.position.y = f * 0.34;
+          // Blocks repeat: a stack of plates, cut open towards the reader so the collector shows inside it
+          const plateMats = [P.ceramicLight(), P.tealAnodized()];
+          const openAt = Math.atan2(comp.camOffset[0], comp.camOffset[2]), PLATES = 9, WEDGE = 1.9;
+          for (let f = 0; f < PLATES; f++) {
+            const plate = addShadow(new THREE.Mesh(
+              new THREE.CylinderGeometry(2.06, 2.06, 0.085, 40, 1, false, openAt + WEDGE / 2, Math.PI * 2 - WEDGE), plateMats[f % 2]));
+            plate.position.y = -0.66 + f * 0.165;
             grp.add(plate);
           }
 
@@ -3623,25 +3694,20 @@ let gantryShell=null;
         }
 
         case 'MD-3': {
-          // Final RMSNorm: Heavy Crown Calibration Ring + Vernier Ticks calibrating the final ascending hidden-state ring
-          grp.add(addShadow(new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.72, 0.48, 36), P.aluminum())));
-          for (let k = 0; k < 12; k++) {
-            const ang = (k / 12) * Math.PI * 2;
-            const tick = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.06), P.brass()));
-            tick.position.set(Math.cos(ang) * 1.48, 0.28, Math.sin(ang) * 1.48);
-            tick.rotation.y = -ang;
-            grp.add(tick);
+          // Final RMSNorm: the same leveling iris, now lying across the main line, in a heavy calibrated ring
+          solid(new THREE.CylinderGeometry(1.42, 1.50, 0.16, 40), P.steelDark(), 0, -0.98, 0);
+          const crown = solid(new THREE.TorusGeometry(1.34, 0.17, 14, 48), P.brass());
+          crown.rotation.x = Math.PI / 2;
+          const post = P.aluminum();
+          for (let k = 0; k < 4; k++) {
+            const a = Math.PI / 4 + k * Math.PI / 2, x = Math.cos(a), z = Math.sin(a);
+            pipe([x * 1.34, -0.95, z * 1.34], [x * 1.34, 0, z * 1.34], 0.09, post);
+            pipe([x * 0.95, 0, z * 0.95], [x * 1.30, 0, z * 1.30], 0.06, post);
           }
-          const finalRing = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.08, 10, 28), P.brass()));
-          finalRing.rotation.x = Math.PI / 2;
-          grp.add(finalRing);
-
-          animHooks.push((t) => {
-            const u = (t * 0.50) % 1.0;
-            finalRing.position.y = -0.65 + u * 1.45;
-            const sc = 1.25 - u * 0.42;
-            finalRing.scale.set(sc, sc, 1);
-          });
+          const iris = new THREE.Group();
+          iris.rotation.x = -Math.PI / 2;
+          grp.add(iris);
+          animHooks.push(leveler(iris, true));
           break;
         }
 
@@ -3699,22 +3765,38 @@ let gantryShell=null;
           baseCol.position.y = y0 + 0.38;
           grp.add(baseCol);
 
-          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 2.02, 24), P.glass());
-          tube.position.y = y0 + 1.74;
+          // A clear pneumatic tube in brass hoops, with a flared mouth on top
+          const tubeMat = P.glass();
+          tubeMat.color.setHex(0x6db4cf);
+          tubeMat.opacity = tubeMat.userData.baseOpacity = 0.42;
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 2.30, 32, 1, true), tubeMat);
+          tube.position.y = y0 + 1.90;
           grp.add(tube);
+          const hoop = P.brass();
+          [0.80, 1.90, 3.02].forEach(y => { solid(new THREE.TorusGeometry(0.79, 0.075, 12, 36), hoop, 0, y0 + y, 0).rotation.x = Math.PI / 2; });
+          [0, 1, 2].forEach(k => {
+            const a = Math.PI / 6 + k * Math.PI * 2 / 3, x = Math.cos(a) * 0.86, z = Math.sin(a) * 0.86;
+            pipe([x, y0 + 0.74, z], [x, y0 + 3.02, z], 0.045, hoop);
+          });
+          const mouthMat = P.copper();
+          mouthMat.side = THREE.DoubleSide;
+          solid(new THREE.CylinderGeometry(1.12, 0.78, 0.36, 36, 1, true), mouthMat, 0, y0 + 3.24, 0);
 
-          const capRing = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.80, 0.08, 12, 28), P.brass()));
-          capRing.rotation.x = Math.PI / 2;
-          capRing.position.y = y0 + 2.74;
-          grp.add(capRing);
-
-          const reqCapsule = createPrintedSlab(0.88, 0.46, 0.62, 'PROMPT', 'HTTPS POST', '#214c59', '#eefaff', '#4ea5b8', P);
-          grp.add(reqCapsule);
+          // Prompt capsules: one arriving, one on its way down
+          const capsules = [0, 1].map(() => {
+            const g = new THREE.Group(), lid = P.brass();
+            g.add(createPrintedSlab(0.66, 0.50, 0.66, 'PROMPT', 'HTTPS POST', '#214c59', '#eefaff', '#4ea5b8', P));
+            [-0.30, 0.30].forEach(y => solid(new THREE.CylinderGeometry(0.52, 0.52, 0.12, 24), lid, 0, y, 0, g));
+            grp.add(g);
+            return g;
+          });
 
           animHooks.push((t) => {
-            const drop = (t * 0.45) % 1.0;
-            reqCapsule.position.y = y0 + 2.55 - drop * 1.88;
-            reqCapsule.rotation.y = drop * 0.8;
+            capsules.forEach((c, i) => {
+              const drop = (t * 0.32 + i * 0.5) % 1.0;
+              c.position.y = y0 + 3.86 - drop * 2.76;
+              c.rotation.y = drop * 1.2;
+            });
           });
           break;
         }
@@ -3722,48 +3804,51 @@ let gantryShell=null;
         case 'IN-2': {
           // Gateway / Router (Linear -Z in from IN-1 -> +Z out to IN-3!): Valid 'AUTH OK' prompts open shutters & glide straight along +Z; 'ABUSE' packets deflect sideways (+X) into discard bin!
           const y0 = addPlinth(4.6, 3.8);
-          const baffle = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.76, 1.10), P.ceramicSlate()));
-          baffle.position.set(-0.35, y0 + 0.88, 0);
-          grp.add(baffle);
+          // A gateway: two pillars, a lintel, and twin barred shutters that open only for a good request
+          const GATE_Z = -0.20, DOOR_W = 0.88, HINGES = [-1.22, 0.62];
+          const wallMat = P.ceramicSlate();
+          block(0.56, 2.24, 0.70, wallMat, -1.52, y0 + 1.12, GATE_Z);
+          block(0.56, 2.24, 0.70, wallMat, 0.92, y0 + 1.12, GATE_Z);
+          block(3.24, 0.50, 0.84, P.steelDark(), -0.30, y0 + 2.46, GATE_Z);
+          const [shutterL, shutterR] = HINGES.map((x, i) => {
+            const door = new THREE.Group(), bars = P.brass(), dir = i ? -1 : 1;
+            for (let b = 0; b < 5; b++) pipe([dir * (0.06 + b * 0.19), 0.10, 0], [dir * (0.06 + b * 0.19), 1.98, 0], 0.045, bars, door);
+            [0.22, 1.04, 1.86].forEach(y => block(DOOR_W, 0.09, 0.09, bars, dir * DOOR_W / 2, y, 0, door));
+            door.position.set(x, y0, GATE_Z);
+            grp.add(door);
+            return door;
+          });
 
-          const bucketGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1.48, 20), P.glass());
-          bucketGlass.position.set(-1.35, y0 + 1.0, -0.72);
+          // The rate limit: a bucket of tokens that fills up again and is spent by calls
+          const bucketMat = P.glass();
+          bucketMat.color.setHex(0x6db4cf);
+          bucketMat.opacity = bucketMat.userData.baseOpacity = 0.42;
+          const bucketGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 1.50, 28, 1, true), bucketMat);
+          bucketGlass.position.set(-1.72, y0 + 0.80, 1.08);
           grp.add(bucketGlass);
-          const piston = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.42, 18), P.brass()));
-          piston.position.set(-1.35, y0 + 0.85, -0.72);
+          const bucketRim = P.brass();
+          [0.07, 1.55].forEach(y => { solid(new THREE.TorusGeometry(0.41, 0.05, 10, 28), bucketRim, -1.72, y0 + y, 1.08).rotation.x = Math.PI / 2; });
+          const piston = new THREE.Group(), coin = P.brass(), coinEdge = P.copper();
+          for (let c = 0; c < 6; c++) solid(new THREE.CylinderGeometry(0.31, 0.31, 0.10, 24), c % 2 ? coinEdge : coin, 0, c * 0.115 - 0.29, 0, piston);
+          piston.position.set(-1.72, y0 + 0.70, 1.08);
           grp.add(piston);
 
-          const shutterL = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.12, 0.14), P.aluminum()));
-          const shutterR = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.12, 0.14), P.aluminum()));
-          shutterL.position.set(-0.62, y0 + 0.96, -0.62);
-          shutterR.position.set(0.02, y0 + 0.96, -0.62);
-          grp.add(shutterL, shutterR);
-
-          const blockChute = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.10, 0.64), P.steelDark()));
-          blockChute.position.set(1.02, y0 + 0.62, -0.62);
-          blockChute.rotation.z = -0.32;
-          grp.add(blockChute);
-
-          const rejectBin = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.62, 1.12), P.ceramicSlate()));
-          rejectBin.position.set(1.70, y0 + 0.31, -0.62);
-          const rejectTrim = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.99, 0.06, 1.16), P.ledRed()));
-          rejectTrim.position.set(1.70, y0 + 0.64, -0.62);
-          grp.add(rejectBin, rejectTrim);
+          openBin(1.80, y0, 0.46, 0.92, 0.60, 1.10);
 
           const ledMat = P.ledGreen();
           const led = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), ledMat);
-          led.position.set(-0.30, y0 + 1.92, -0.32);
+          led.position.set(-0.30, y0 + 2.46, 0.26);
           grp.add(led);
 
           const okPacket = createPrintedSlab(0.76, 0.34, 0.56, 'AUTH OK', '200 PASS', '#1c4f3a', '#e8fff3', '#3ba874', P);
           const blockedPacket = createPrintedSlab(0.76, 0.34, 0.56, 'ABUSE', '403 BLOCK', '#5c2024', '#ffe3e3', '#e0584e', P);
           grp.add(okPacket, blockedPacket);
 
-          const cPass = new THREE.Color(0xc49c54);
-          const cBlock = new THREE.Color(0xb8583e);
+          const cPass = trueColor(new THREE.Color(), 0xc49c54);
+          const cBlock = trueColor(new THREE.Color(), 0xb8583e);
 
           animHooks.push((t) => {
-            piston.position.y = y0 + 0.65 + ((Math.sin(t * 1.9) + 1) * 0.5) * 0.78;
+            piston.position.y = y0 + 0.52 + ((Math.sin(t * 1.9) + 1) * 0.5) * 0.56;
             const cyc = (t * 0.28) % 1.0;
 
             if (cyc < 0.5) {
@@ -3772,9 +3857,9 @@ let gantryShell=null;
               okPacket.visible = true;
               blockedPacket.visible = false;
               okPacket.position.set(-0.30, y0 + 0.68, -1.65 + u * 3.10);
-              const open = Math.sin(Math.min(1, u * 1.6) * Math.PI) * 0.42;
-              shutterL.position.x = -0.62 - open;
-              shutterR.position.x = 0.02 + open;
+              const open = Math.min(1, u / 0.25, (1 - u) / 0.15) * 1.45;
+              shutterL.rotation.y = -open;
+              shutterR.rotation.y = open;
               ledMat.color.copy(cPass);
               ledMat.emissive.copy(cPass);
             } else {
@@ -3782,8 +3867,7 @@ let gantryShell=null;
               const u = (cyc - 0.5) / 0.5;
               okPacket.visible = false;
               blockedPacket.visible = true;
-              shutterL.position.x = -0.62;
-              shutterR.position.x = 0.02;
+              shutterL.rotation.y = shutterR.rotation.y = 0;
               ledMat.color.copy(cBlock);
               ledMat.emissive.copy(cBlock);
               if (u < 0.38) {
@@ -3792,8 +3876,9 @@ let gantryShell=null;
                 blockedPacket.rotation.z = 0;
               } else {
                 const f = (u - 0.38) / 0.62;
-                blockedPacket.position.set(-0.30 + f * 2.0, y0 + 0.82 - f * 0.36, -0.80 + f * 0.18);
-                blockedPacket.rotation.z = -f * 0.85;
+                const across = Math.min(1, f / 0.55), down = Math.max(0, (f - 0.55) / 0.45); // along the shut gate, round the pillar, into the bin
+                blockedPacket.position.set(-0.30 + across * 2.10, y0 + 0.90 - down * down * 0.60, -0.80 + down * 1.26);
+                blockedPacket.rotation.z = -down * 0.85;
               }
             }
           });
@@ -3962,6 +4047,13 @@ let gantryShell=null;
           const platen = addShadow(new THREE.Mesh(new THREE.BoxGeometry(3.86, 0.36, 1.46), P.aluminum()));
           platen.position.set(0, y0 + 1.6, -0.35);
           grp.add(platen);
+          // The frame the platen hangs from, and one stamp for every lane
+          const frameMat = P.steelDark(), stampMat = P.copper();
+          [-2.18, 2.18].forEach(x => block(0.26, 2.70, 0.70, frameMat, x, y0 + 1.35, -0.35));
+          block(4.62, 0.36, 0.90, frameMat, 0, y0 + 2.80, -0.35);
+          const rams = [-1.1, 1.1].map(x => solid(new THREE.CylinderGeometry(0.15, 0.15, 1, 18), P.brass(), x, y0 + 2.2, -0.35));
+          for (let i = 0; i < 6; i++) block(0.44, 0.20, 0.92, stampMat, -1.55 + i * 0.62, -0.26, 0, platen);
+          for (let i = 0; i < 7; i++) block(0.05, 0.16, 1.70, frameMat, -1.86 + i * 0.62, y0 + 0.08, -0.35);
 
           const promptRow = [];
           for (let i = 0; i < 6; i++) {
@@ -3981,7 +4073,9 @@ let gantryShell=null;
 
           animHooks.push((t) => {
             const press = (Math.sin(t * 1.8) + 1) * 0.5;
-            platen.position.y = y0 + 0.68 + press * 0.92;
+            platen.position.y = y0 + 0.96 + press * 0.92;
+            const ramFoot = platen.position.y + 0.18, ramHead = y0 + 2.64;
+            rams.forEach(r => { r.scale.y = ramHead - ramFoot; r.position.y = (ramHead + ramFoot) / 2; });
             const zShift = Math.sin(t * 0.9) * 0.16;
             promptRow.forEach(tk => { tk.position.z = -0.35 + zShift; });
             kvCarts.forEach(kc => {
@@ -4090,35 +4184,37 @@ let gantryShell=null;
         case 'IN-8': {
           // Sampler: High-probability Top-p/Top-k winners ('patterns 64%', 'models 18%') drop cleanly through the aperture; low-probability tail candidates ('zebra 0.2%', 'noise 0.1%') deflect down the reject chute into the discard bin!
           const y0 = addPlinth(4.7, 3.8);
-          const frame = new THREE.Mesh(new THREE.BoxGeometry(2.55, 2.42, 1.92), P.glass());
-          frame.position.set(-0.45, y0 + 1.21, 0);
-          grp.add(frame);
+          // Open tower: four posts, so every tier can be seen
+          const postMat = P.steelDark();
+          [[-1.62, 0.84], [0.72, 0.84], [-1.62, -0.84], [0.72, -0.84]].forEach(([x, z]) => {
+            const post = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.5, 12), postMat));
+            post.position.set(x, y0 + 1.25, z);
+            grp.add(post);
+          });
+          const slotHole = (x, y, w, h) => new THREE.Path([[x, y], [x, y + h], [x + w, y + h], [x + w, y]].map(([a, b]) => new THREE.Vector2(a, b)));
 
           const tempPlate = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.11, 1.52), P.copper()));
           tempPlate.position.set(-0.45, y0 + 2.12, 0);
 
-          const topPSieve = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.14, 12, 28), P.aluminum()));
-          topPSieve.rotation.x = Math.PI / 2;
-          topPSieve.position.set(-0.45, y0 + 1.52, 0);
+          const sieveHoles = [];
+          for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) sieveHoles.push(roundHole(-0.84 + c * 0.42, -0.57 + r * 0.38, 0.13));
+          const topPSieve = punched(plateOutline(2.24, 1.62), sieveHoles, P.tealAnodized());
+          topPSieve.position.set(-0.45, y0 + 1.46, 0);
 
-          const rejectChute = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.10, 0.68), P.steelDark()));
+          const rejectChute = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.10, 0.68), P.custom(0xb0392c)));
           rejectChute.position.set(0.68, y0 + 1.22, 0);
           rejectChute.rotation.z = -0.44;
           grp.add(rejectChute);
 
-          const discardBin = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.72, 1.22), P.ceramicSlate()));
-          discardBin.position.set(1.58, y0 + 0.36, 0);
-          grp.add(discardBin);
+          openBin(1.58, y0, 0, 1.06, 0.62, 1.22);
 
-          const discardTrim = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.06, 1.26), P.ledRed()));
-          discardTrim.position.set(1.58, y0 + 0.74, 0);
-          grp.add(discardTrim);
+          // The grammar stencil: only the shapes cut into it can pass
+          const grammarPlate = punched(plateOutline(2.24, 1.62), [slotHole(-0.86, -0.5, 0.16, 1.0), slotHole(-0.52, -0.5, 0.42, 0.18), slotHole(-0.52, 0.32, 0.42, 0.18),
+            slotHole(0.12, -0.5, 0.42, 0.18), slotHole(0.12, 0.32, 0.42, 0.18), slotHole(0.72, -0.5, 0.16, 1.0)], P.brass());
+          grammarPlate.position.set(-0.45, y0 + 0.92, 0);
 
-          const grammarPlate = addShadow(new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.11, 1.42), P.brass()));
-          grammarPlate.position.set(-0.45, y0 + 0.88, 0);
-
-          const stopLatch = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.13, 0.18), P.ceramicSlate()));
-          stopLatch.position.set(0.02, y0 + 0.36, 0.88);
+          const stopLatch = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.20, 0.24), P.ceramicLight()));
+          stopLatch.position.set(-0.30, y0 + 0.40, 0.96);
           grp.add(tempPlate, topPSieve, grammarPlate, stopLatch);
 
           // Printed Low-Probability Tail Candidates that get DROPPED
@@ -4143,7 +4239,7 @@ let gantryShell=null;
 
           animHooks.push((t) => {
             tempPlate.rotation.z = Math.sin(t * 2.2) * 0.12;
-            topPSieve.rotation.z = t * 1.1;
+            topPSieve.position.x = -0.45 + Math.sin(t * 5.0) * 0.035; // the sieve shakes
             stopLatch.rotation.y = Math.sin(t * 1.4) * 0.34;
 
             droppedTailPucks.forEach((p, idx) => {
@@ -4174,23 +4270,34 @@ let gantryShell=null;
         case 'IN-9': {
           // Detokenize & Stream (Aligned straight -Z in from IN-8 -> +Z UTF-8 text ribbon out to IN-10!)
           const y0 = addPlinth(4.0, 4.4);
-          const spool1 = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.86, 24), P.brass()));
-          spool1.rotation.z = Math.PI / 2;
-          spool1.position.set(0.15, y0 + 0.96, -0.68);
-          const spool2 = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.86, 24), P.aluminum()));
-          spool2.rotation.z = Math.PI / 2;
-          spool2.position.set(0.15, y0 + 0.96, 0.78);
+          // Two flanged spools on stands, with one paper ribbon running over them under a print head
+          const RIBBON_X = 0.15, SPOOL_Y = y0 + 1.04;
+          const stand = P.steelDark(), flange = P.brass(), paper = P.ceramicLight();
+          const [spool1, spool2] = [-1.10, 0.92].map(z => {
+            const g = new THREE.Group();
+            solid(new THREE.CylinderGeometry(0.46, 0.46, 0.78, 28), paper, 0, 0, 0, g).rotation.z = Math.PI / 2;
+            [-0.44, 0.44].forEach(x => {
+              const holes = [0, 1, 2, 3, 4].map(k => roundHole(Math.cos(k * Math.PI * 0.4) * 0.36, Math.sin(k * Math.PI * 0.4) * 0.36, 0.11));
+              const wheel = punched(discOutline(0.62), holes, flange, 0.06);
+              wheel.rotation.set(0, Math.PI / 2, 0);
+              wheel.position.x = x - 0.03;
+              g.add(wheel);
+            });
+            g.position.set(RIBBON_X, SPOOL_Y, z);
+            grp.add(g);
+            [-0.60, 0.60].forEach(x => block(0.10, 1.16, 0.26, stand, RIBBON_X + x, y0 + 0.58, z));
+            solid(new THREE.CylinderGeometry(0.07, 0.07, 1.36, 14), stand, RIBBON_X, SPOOL_Y, z).rotation.z = Math.PI / 2;
+            return g;
+          });
+          block(0.74, 0.05, 2.30, paper, RIBBON_X, y0 + 1.53, 0.05);
+          // The print head stands over the ribbon
+          block(1.30, 0.34, 0.42, P.copper(), RIBBON_X, y0 + 2.14, -0.10);
+          [-0.60, 0.60].forEach(x => block(0.10, 2.0, 0.20, stand, RIBBON_X + x, y0 + 1.0, -0.10));
 
-          const ribbon = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, 3.10), P.ceramicLight()));
-          ribbon.position.set(0.15, y0 + 1.54, 0.05);
-
-          const stripTray = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.44, 0.76), P.ceramicSlate()));
-          stripTray.position.set(-1.18, y0 + 0.22, -0.72);
-          const stripTrim = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.05, 0.80), P.copper()));
-          stripTrim.position.set(-1.18, y0 + 0.46, -0.72);
-          const stripperArm = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.09, 0.14), P.copper()));
-          stripperArm.position.set(-0.48, y0 + 1.64, -0.92);
-          grp.add(spool1, spool2, ribbon, stripTray, stripTrim, stripperArm);
+          // Control tags are pushed off the ribbon into the red bin; readable text waits in the buffer
+          openBin(-1.32, y0, -0.72, 0.90, 0.56, 0.84);
+          const stripperArm = block(0.86, 0.10, 0.14, P.custom(REJECT_RED), -0.52, y0 + 1.66, -1.02);
+          openBin(RIBBON_X, y0, 1.86, 0.98, 0.50, 0.62, P.tealAnodized());
 
           const outTokens = [
             createPrintedSlab(0.64, 0.14, 0.54, 'Architect', '#4182', '#214c59', '#ffffff', '#6ec6d9', P),
@@ -4207,7 +4314,9 @@ let gantryShell=null;
             spool2.rotation.x = t * 1.8;
             outTokens.forEach((m, i) => {
               const u = (t * 0.34 + i / outTokens.length) % 1.0;
-              m.position.set(0.15, y0 + 1.66, -1.48 + u * 2.98);
+              const f = Math.max(0, (u - 0.80) / 0.20); // off the end of the ribbon and into the buffer
+              m.position.set(RIBBON_X, y0 + 1.64 - f * f * 1.30, -1.48 + u * 3.32);
+              m.rotation.x = f * 0.9;
             });
             const cu = (t * 0.26) % 1.0;
             if (cu < 0.38) {
@@ -4216,7 +4325,7 @@ let gantryShell=null;
               stripperArm.rotation.y = 0.22;
             } else {
               const f = (cu - 0.38) / 0.62;
-              ctrlChip.position.set(0.15 - f * 1.33, y0 + 1.66 - f * f * 1.15, -0.83 + f * 0.12);
+              ctrlChip.position.set(0.15 - f * 1.47, y0 + 1.66 - f * f * 1.36, -0.83 + f * 0.11);
               stripperArm.rotation.y = 0.22 + Math.sin(f * Math.PI) * 0.55;
             }
           });
@@ -4226,36 +4335,66 @@ let gantryShell=null;
         case 'IN-10': {
           // Output Filters & Logging (Aligned straight -Z in from IN-9 -> +Z clean stream out to Client!): Clean 'SAFE' UTF-8 text passes straight through prism; 'PII!' flagged chunk deflects sideways (+X) into redaction bin!
           const y0 = addPlinth(4.4, 4.0);
-          const prism = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 1.38, 3), P.glass());
-          prism.position.set(-0.22, y0 + 0.88, 0.0);
+          // A tall clear prism over the track, held by brass end plates
+          const prismMat = P.glass();
+          prismMat.color.setHex(0x1f93bd);
+          prismMat.opacity = prismMat.userData.baseOpacity = 0.62;
+          const prism = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 1.70, 3), prismMat);
+          prism.position.set(-0.10, y0 + 1.14, -0.30);
           grp.add(prism);
+          const prismEdge = P.brass();
+          solid(new THREE.CylinderGeometry(1.08, 1.08, 0.12, 3), prismEdge, -0.10, y0 + 0.24, -0.30);
+          const corners = [0, 1, 2].map(k => [-0.10 + Math.sin(k * Math.PI * 2 / 3) * 0.98, -0.30 + Math.cos(k * Math.PI * 2 / 3) * 0.98]);
+          corners.forEach(([x, z], k) => {
+            const [nx, nz] = corners[(k + 1) % 3];
+            pipe([x, y0 + 0.29, z], [x, y0 + 1.99, z], 0.035, prismEdge);
+            pipe([x, y0 + 1.99, z], [nx, y0 + 1.99, nz], 0.035, prismEdge);
+          });
 
-          const deck = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.36, 1.52), P.ceramicSlate()));
-          deck.position.set(-1.38, y0 + 0.72, 0.0);
-          grp.add(deck);
+          // The audit recorder: two reels on a deck that leans towards the reader
+          const recorder = new THREE.Group();
+          recorder.position.set(-1.62, y0 + 0.78, 0.10);
+          recorder.rotation.z = 0.82;
+          grp.add(recorder);
+          block(1.20, 0.22, 2.36, P.steelDark(), 0, 0, 0, recorder);
+          block(0.44, 0.72, 2.10, P.ceramicSlate(), -1.42, y0 + 0.36, 0.10);
+          const makeReel = z => {
+            const reel = new THREE.Group(), spokes = P.brass();
+            reel.position.set(0.02, 0.20, z);
+            solid(new THREE.CylinderGeometry(0.44, 0.44, 0.12, 32), P.custom(0x3a2a22, 0.1, 0.6), 0, -0.04, 0, reel); // the wound tape
+            const holes = [0, 1, 2].map(k => roundHole(Math.cos(k * Math.PI * 2 / 3) * 0.29, Math.sin(k * Math.PI * 2 / 3) * 0.29, 0.13));
+            const face = punched(discOutline(0.52), holes, spokes, 0.05);
+            face.position.y = 0.08;
+            reel.add(face);
+            solid(new THREE.CylinderGeometry(0.09, 0.09, 0.16, 16), P.steelDark(), 0, 0.08, 0, reel);
+            recorder.add(reel);
+            return reel;
+          };
+          const reelA = makeReel(-0.56), reelB = makeReel(0.56);
+          block(0.05, 0.05, 1.12, P.copper(), -0.42, 0.20, 0, recorder);
 
-          const reelA = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 10, 24), P.brass()));
-          const reelB = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 10, 24), P.brass()));
-          reelA.rotation.y = Math.PI / 2;
-          reelB.rotation.y = Math.PI / 2;
-          reelA.position.set(-0.82, y0 + 0.98, -0.36);
-          reelB.position.set(-0.82, y0 + 0.98, 0.36);
-          grp.add(reelA, reelB);
+          // The valve on the way out to the client
+          const spoutMat = P.copper();
+          spoutMat.side = THREE.DoubleSide;
+          const valve = solid(new THREE.CylinderGeometry(0.52, 0.52, 0.70, 32, 1, true), spoutMat, -0.22, y0 + 0.56, 1.40);
+          valve.rotation.x = Math.PI / 2;
+          [1.05, 1.75].forEach(z => solid(new THREE.TorusGeometry(0.53, 0.06, 10, 32), P.brass(), -0.22, y0 + 0.56, z));
+          const wheel = addShadow(new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 10, 20), P.brass()));
+          wheel.rotation.x = Math.PI / 2;
+          wheel.position.set(-0.22, y0 + 1.30, 1.40);
+          const stem = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.24, 10), P.brass()));
+          stem.position.set(-0.22, y0 + 1.18, 1.40);
+          grp.add(wheel, stem);
 
           // Redaction Reject Tray (+X) for flagged PII/Policy chunks
-          const piiBin = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.44, 0.92), P.ceramicSlate()));
-          piiBin.position.set(1.38, y0 + 0.22, 0.32);
-          const piiTrim = addShadow(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.05, 0.96), P.ledRed()));
-          piiTrim.position.set(1.38, y0 + 0.46, 0.32);
-          grp.add(piiBin, piiTrim);
+          openBin(1.42, y0, 0.32, 1.00, 0.52, 1.00);
 
           const safeOut = createPrintedSlab(0.72, 0.18, 0.48, 'SAFE', 'UTF-8 OK', '#d9d5cb', '#1e2530', '#3ba874', P);
           const piiOut = createPrintedSlab(0.72, 0.18, 0.48, 'PII!', 'REDACT', '#5c2024', '#ffe3e3', '#e0584e', P);
           grp.add(safeOut, piiOut);
 
           animHooks.push((t) => {
-            reelA.rotation.x = -t * 1.4;
-            reelB.rotation.x = -t * 1.4;
+            reelA.rotation.y = reelB.rotation.y = -t * 1.4;
             const cyc = (t * 0.30) % 1.0;
             if (cyc < 0.55) {
               // Enters from -Z (IN-9), passes prism, streams straight out +Z to Client!
@@ -4283,22 +4422,30 @@ let gantryShell=null;
         case 'IN-11': {
           // Agent Tool Loop: Printed '<|tool_call|>' brass capsule orbits to Sandbox stamp -> flips to emerald 'RESULT' capsule!
           const y0 = addPlinth(4.4, 4.4);
-          const railRing = addShadow(new THREE.Mesh(new THREE.TorusGeometry(1.66, 0.08, 12, 42), P.steelDark()));
+          const railRing = addShadow(new THREE.Mesh(new THREE.TorusGeometry(1.66, 0.08, 12, 56), P.copper()));
           railRing.rotation.x = Math.PI / 2;
           railRing.position.y = y0 + 0.25;
           grp.add(railRing);
 
-          const bench = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.86, 1.06, 1.76), P.ceramicSlate()));
-          bench.position.set(0.55, y0 + 0.55, 0);
-          grp.add(bench);
+          // The workbench: a wooden top on four legs, with a press frame standing on it
+          const wood = P.custom(0x94613a, 0.05, 0.62), benchSteel = P.steelDark();
+          block(2.06, 0.18, 1.76, wood, 0.55, y0 + 0.99, 0);
+          block(1.80, 0.10, 1.50, wood, 0.55, y0 + 0.40, 0);
+          [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([x, z]) => block(0.14, 0.92, 0.14, benchSteel, 0.55 + x * 0.88, y0 + 0.46, z * 0.74));
+          [-0.80, 0.80].forEach(x => block(0.14, 1.36, 0.30, benchSteel, 0.55 + x, y0 + 1.74, 0));
+          for (let k = 0; k < 8; k++) {
+            const a = k * Math.PI / 4;
+            block(0.10, 0.24, 0.10, benchSteel, Math.cos(a) * 1.66, y0 + 0.12, Math.sin(a) * 1.66);
+          }
 
-          const gantry = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.26, 0.46), P.aluminum()));
-          gantry.position.set(0.55, y0 + 2.28, 0);
+          const gantry = addShadow(new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.28, 0.46), P.aluminum()));
+          gantry.position.set(0.55, y0 + 2.50, 0);
           grp.add(gantry);
 
           const stamp = addShadow(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 0.66, 18), P.copper()));
           stamp.position.set(0.55, y0 + 1.68, 0);
           grp.add(stamp);
+          solid(new THREE.CylinderGeometry(0.12, 0.12, 1.1, 16), P.brass(), 0, 0.86, 0, stamp); // its rod runs up through the gantry
           agentStampHead = stamp;
           agentStampBaseY = y0 + 1.72;
 
@@ -4323,7 +4470,7 @@ let gantryShell=null;
             const active = isResultHalf ? resSlab : callSlab;
             active.position.set(px, y0 + 0.44, pz);
             active.rotation.y = -ang;
-            stamp.position.y = y0 + 1.32 + ((Math.sin(t * 2.4) + 1) * 0.5) * 0.56;
+            stamp.position.y = y0 + 1.42 + ((Math.sin(t * 2.4) + 1) * 0.5) * 0.46;
           });
           break;
         }
@@ -4777,7 +4924,7 @@ let gantryShell=null;
       scene.add(rimLight);
 
       // Warm subtle industrial accent bounce on the central supercomputer core
-      const coreWarmLight = new THREE.PointLight(0xffdca8, 0.55, 34, 1.8);
+      coreWarmLight = new THREE.PointLight(0xffdca8, 0.55, 34, 1.8);
       coreWarmLight.position.set(6, 12, 8);
       // Software tier skips this accent: one more full light pass per fragment (see pbrLib note).
       if (perf.tier !== 'low') scene.add(coreWarmLight);
@@ -5144,6 +5291,8 @@ let gantryShell=null;
           }
         });
 
+        // The part's own extent, for framing it in focus mode
+
         // Machined focus ground ring (visible during Pop-Out Focus or Showcase Wavefront)
         const focusRingMat = new THREE.MeshStandardMaterial({
           color: 0xc9a056, metalness: 0.85, roughness: 0.25, transparent: true, opacity: 0.0, depthWrite: false
@@ -5168,6 +5317,7 @@ let gantryShell=null;
           index,
           group: grp,
           basePos: new THREE.Vector3(...comp.pos),
+          fit: { center: new THREE.Vector3(), half: new THREE.Vector3() }, // measureFits() fills it in
           materials: matBucket,
           animHooks,
           focusRingMat,
@@ -5603,6 +5753,7 @@ let gantryShell=null;
         camera.position.copy(endPos);
         controls.target.copy(endTarget);
         if (controls.syncFromCamera) controls.syncFromCamera();
+        requestRender(2);
         return;
       }
       clock.getDelta();
@@ -5626,6 +5777,45 @@ let gantryShell=null;
         onPrefixCache: ratio => window.obs?.setPrefixCache?.(ratio),
         onPDDisagg: on => window.obs?.setPDDisagg?.(on)
       };
+    }
+    // The space each part takes up while it runs: moving pieces travel well outside the machine as built.
+    function measureFits() {
+      const box = new THREE.Box3(), moment = new THREE.Box3();
+      compRecords.forEach(rec => rec.animHooks.forEach(h => h(0.4, 0.016)));
+      perfGuardBatches(); // pieces that move leave their merged batch, so they can be measured
+      for (const rec of compRecords) {
+        box.makeEmpty();
+        for (const t of [1, 2.2, 3.4, 4.6, 5.8, 7]) {
+          rec.animHooks.forEach(h => h(t, 0.016));
+          box.union(moment.setFromObject(rec.group));
+        }
+        box.getCenter(rec.fit.center).sub(rec.basePos);
+        box.getSize(rec.fit.half).multiplyScalar(0.5);
+      }
+    }
+
+    // Where the camera stands for a focused part: far enough to hold all of it, aimed so that it sits in the middle of
+    // the space the index and the detail panel leave free.
+    function focusShot(rec) {
+      const center = rec.basePos.clone().add(new THREE.Vector3(0, FOCUS_LIFT, 0)).addScaledVector(rec.fit.center, FOCUS_SCALE);
+      const W = perf.viewW || window.innerWidth, H = perf.viewH || window.innerHeight;
+      const panel = document.getElementById('detailPanel'), index = document.getElementById('tocDrawer');
+      const sheet = isNarrowLayout();
+      const header = document.querySelector('.top-bar'), footer = document.querySelector('.bottom-bar');
+      const edge = { left: sheet || index.classList.contains('collapsed') ? 0 : index.offsetWidth + 12, right: sheet ? 0 : panel.offsetWidth + 12,
+        top: header.offsetTop + header.offsetHeight, bottom: H - (sheet ? panel : footer).offsetTop };
+      const freeW = Math.max(W * 0.3, W - edge.left - edge.right), freeH = Math.max(H * 0.3, H - edge.top - edge.bottom);
+      const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const back = new THREE.Vector3(...rec.data.camOffset).normalize();
+      const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), back).normalize();
+      const up = new THREE.Vector3().crossVectors(back, right).normalize();
+      // Half the part's size along a direction, as the camera sees it
+      const reach = axis => (rec.fit.half.x * Math.abs(axis.x) + rec.fit.half.y * Math.abs(axis.y) + rec.fit.half.z * Math.abs(axis.z)) * FOCUS_SCALE;
+      const dist = Math.max(reach(up) * H / freeH, reach(right) * H / freeW) * FOCUS_FILL / tan + reach(back) * 0.5; // near corners look larger
+      const pos = center.clone().addScaledVector(back, dist);
+      const unit = 2 * tan * dist / H; // world units per screen pixel at the part
+      const target = center.addScaledVector(right, (edge.right - edge.left) / 2 * unit).addScaledVector(up, (edge.top - edge.bottom) / 2 * unit);
+      return { pos, target };
     }
     function enterPopOutFocus(index) {
       if (index < 0 || index >= compRecords.length) return;
@@ -5686,20 +5876,8 @@ let gantryShell=null;
       const selToc = document.querySelector(`.toc-item[data-index="${index}"]`);
       if (selToc) selToc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 
-      // Frame component slightly LEFT of viewport center to account for 392px right detail panel
-      const compCenter = new THREE.Vector3(d.pos[0], d.pos[1] + 1.65, d.pos[2]);
-      const endPos = compCenter.clone().add(new THREE.Vector3(...d.camOffset));
-      const forward = new THREE.Vector3().subVectors(compCenter, endPos).normalize();
-      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
-      const panelOffset = window.innerWidth > 740 ? compCenter.distanceTo(endPos) * 0.145 : 0;
-      const endTarget = compCenter.clone().addScaledVector(right, panelOffset);
-      if (isNarrowLayout()) {
-        // Bottom-sheet layout: aim below the part so it sits in the visible upper area above the sheet
-        const camUp = new THREE.Vector3().crossVectors(right, forward).normalize();
-        endTarget.addScaledVector(camUp, -compCenter.distanceTo(endPos) * 0.15);
-      }
-
-      startCameraFlight(endPos, endTarget, 0.85);
+      const shot = focusShot(rec);
+      startCameraFlight(shot.pos, shot.target, 0.85);
     }
 
     function exitPopOutFocus() {
@@ -5840,12 +6018,58 @@ let gantryShell=null;
       document.getElementById('statusReadout').textContent = txt;
     }
 
+    // three r128 reads a material's hex as linear light and encodes it again on output, which bleached every colour here:
+    // copper came out pink and dark steel pale grey. The page writes its palette in sRGB, so convert it once, after the
+    // build. The two floors are painted by paintLights().
+    function trueColor(color, hex) {
+      color.setHex(hex);
+      return color.convertSRGBToLinear();
+    }
+    function linearizeColors() {
+      const done = new Set([studioFloorMesh.material, schematicBoardMesh && schematicBoardMesh.material]);
+      scene.traverse(o => (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+        if (!m || done.has(m)) return;
+        done.add(m);
+        if (m.color) m.color.convertSRGBToLinear();
+        if (m.emissive) m.emissive.convertSRGBToLinear();
+      }));
+      renderer.toneMappingExposure = STUDIO_EXPOSURE;
+    }
+
+    // Studio light for the overview, and for a focused part: the house goes down, one warm spot and a cool rim stay.
+    // `lights.house` runs 0 (overview) to 1 (focus); animate() eases it and paintLights() mixes the two rigs.
+    const STUDIO_EXPOSURE = 1.45, DAY_FLOOR_ENV = 0.35, STAGE_FLOOR_ENV = 0.1; // how much of the studio the floors mirror
+    const lights = {
+      house: 0,
+      light: { bg: 0xe8e5dc, floor: 0x9a958a, board: 0x9a958a, hemi: 1.05, key: 1.48, rim: 0.68, warm: 0.55 },
+      dark: { bg: 0x0e131b, floor: 0x3a4553, board: 0xffffff, hemi: 0.56, key: 1.24, rim: 0.48, warm: 0.55 },
+      stage: {
+        light: { bg: 0x18202b, floor: 0x18202b, board: 0x2c3643, hemi: 0.40, key: 0.70, rim: 1.10, warm: 0.10, spot: 2.2 },
+        dark: { bg: 0x0a0e14, floor: 0x0a0e14, board: 0x39434f, hemi: 0.34, key: 0.66, rim: 1.10, warm: 0.10, spot: 2.2 }
+      },
+      rimDay: new THREE.Color(0xebe8e1), rimStage: new THREE.Color(0x9fc2ff),
+      a: new THREE.Color(), b: new THREE.Color()
+    };
+    function paintLights() {
+      const day = isLightMode ? lights.light : lights.dark, stage = isLightMode ? lights.stage.light : lights.stage.dark;
+      const u = lights.house, mix = (k) => day[k] + (stage[k] - day[k]) * u;
+      const tint = (out, from, to) => out.copy(lights.a.setHex(from)).lerp(lights.b.setHex(to), u);
+      tint(scene.background, day.bg, stage.bg);
+      // Fog is output-encoded and the backdrop is not, so the stage's fog is given in linear light to meet it.
+      scene.fog.color.copy(lights.a.setHex(day.bg)).lerp(lights.b.setHex(stage.bg).convertSRGBToLinear(), u);
+      studioFloorMesh.material.color.copy(lights.a.setHex(day.floor).convertSRGBToLinear()).lerp(lights.b.setHex(stage.floor).convertSRGBToLinear(), u);
+      if (schematicBoardMesh) schematicBoardMesh.material.color.copy(lights.a.setHex(day.board).convertSRGBToLinear()).lerp(lights.b.setHex(stage.board).convertSRGBToLinear(), u);
+      // The floors also mirror the bright studio environment, which no lamp above controls.
+      for (const floor of [studioFloorMesh, schematicBoardMesh]) if (floor) floor.material.envMapIntensity = (isLightMode ? DAY_FLOOR_ENV : 1) * (1 - u) + STAGE_FLOOR_ENV * u;
+      hemiLight.intensity = mix('hemi');
+      keyLight.intensity = mix('key');
+      rimLight.intensity = mix('rim');
+      rimLight.color.copy(lights.rimDay).lerp(lights.rimStage, u);
+      coreWarmLight.intensity = mix('warm');
+    }
+
     // Applies isLightMode to the 3D scene and the toggle button (page CSS follows data-theme / media query)
     function applySceneTheme() {
-      const bgHex = isLightMode ? 0xe8e5dc : 0x0e131b;
-      scene.background.setHex(bgHex);
-      scene.fog.color.setHex(bgHex);
-      studioFloorMesh.material.color.setHex(isLightMode ? 0xe3e0d6 : 0x0b0f16);
       perfRequestRender(3);
       if (schematicBoardMesh) {
         schematicBoardMesh.visible = true;
@@ -5857,9 +6081,7 @@ let gantryShell=null;
       }
       hemiLight.color.setHex(isLightMode ? 0xf6f3ec : 0x9aa4b4);
       hemiLight.groundColor.setHex(isLightMode ? 0x6b665d : 0x161b24);
-      hemiLight.intensity = isLightMode ? 1.05 : 0.56;
-      keyLight.intensity = isLightMode ? 1.48 : 1.24;
-      rimLight.intensity = isLightMode ? 0.68 : 0.48;
+      paintLights();
       const btn = document.getElementById('btnThemeToggle');
       btn.textContent = isLightMode ? 'Blueprint Light' : 'PCB Dark';
       btn.setAttribute('aria-pressed', String(!isLightMode));
@@ -7101,7 +7323,8 @@ let gantryShell=null;
       isolatedTime += rawDt * Math.max(0.55, effectiveSpeed);
 
       // Frame-rate-independent exponential smoothing factor
-      const damp = 1 - Math.exp(-7.5 * rawDt);
+      const damp = prefersReducedMotion ? 1 : 1 - Math.exp(-7.5 * rawDt);
+      let easing = false; // a part, its neighbours or the lights are still on their way
 
       // --- 1. Cubic Ease-In-Out Camera Flight (Canceled immediately on user drag) ---
       if (camFlight.active) {
@@ -7241,7 +7464,7 @@ let gantryShell=null;
               agentCapsuleMat.map = agentCallTex;
               agentCapsuleMat.needsUpdate = true;
             }
-            agentCapsuleMat.color.setHex(agentCallTex ? 0xffffff : 0xc9a15a);
+            trueColor(agentCapsuleMat.color, agentCallTex ? 0xffffff : 0xc9a15a);
             agentCapsuleMat.opacity = 1.0;
             in7DecodeTickBoost = 0.0;
             waveTargets[COMP_BY_ID['IN-8']] = 0.95;
@@ -7258,7 +7481,7 @@ let gantryShell=null;
               agentCapsuleMat.map = targetTex;
               agentCapsuleMat.needsUpdate = true;
             }
-            agentCapsuleMat.color.setHex(targetTex ? 0xffffff : (u >= 0.5 ? 0xb69554 : 0xc49c54));
+            trueColor(agentCapsuleMat.color, targetTex ? 0xffffff : (u >= 0.5 ? 0xb69554 : 0xc49c54));
             agentCapsuleMat.opacity = 1.0;
             in7DecodeTickBoost = 0.0;
             waveTargets[COMP_BY_ID['IN-11']] = 1.0;
@@ -7272,7 +7495,7 @@ let gantryShell=null;
               agentCapsuleMat.map = agentResTex;
               agentCapsuleMat.needsUpdate = true;
             }
-            agentCapsuleMat.color.setHex(agentResTex ? 0xffffff : 0xb69554);
+            trueColor(agentCapsuleMat.color, agentResTex ? 0xffffff : 0xb69554);
             agentCapsuleMat.opacity = 1.0;
             in7DecodeTickBoost = 0.0;
             waveTargets[COMP_BY_ID['IN-6']] = 0.4 + u * 0.6;
@@ -7298,8 +7521,8 @@ let gantryShell=null;
           const y = 20.5 - p * 19.6;
           br.mesh.position.y = y;
           br.mesh.scale.setScalar(0.88 + Math.sin(p * Math.PI) * 0.28);
-          br.mat.color.setHex(backpropColorHex);
-          br.mat.emissive.setHex(backpropColorHex);
+          trueColor(br.mat.color, backpropColorHex);
+          trueColor(br.mat.emissive, backpropColorHex);
           const targetOp = Math.sin(p * Math.PI) * 0.72;
           br.mat.opacity += (targetOp - br.mat.opacity) * damp;
         });
@@ -7314,24 +7537,30 @@ let gantryShell=null;
       agentCapsuleMesh.visible = agentCapsuleMat.opacity > PERF_INVISIBLE_OPACITY;
 
       // Update Agent Rail opacities
-      const targetAgentRailOp = inFocusMode ? 0.06 : (activeShowcase === 'AGENT' ? 0.88 : 0.22);
+      const targetAgentRailOp = inFocusMode ? 0.0 : (activeShowcase === 'AGENT' ? 0.88 : 0.22);
       agentRailOutMat.opacity += (targetAgentRailOp - agentRailOutMat.opacity) * damp;
       agentRailRetMat.opacity += (targetAgentRailOp - agentRailRetMat.opacity) * damp;
 
       // --- 3. Smooth Focus SpotLight Tracking ---
       if (inFocusMode) {
         const rec = compRecords[focusedCompIndex];
-        tmpTargetPt.set(rec.basePos.x, rec.basePos.y + 1.8, rec.basePos.z);
+        tmpTargetPt.copy(rec.fit.center).multiplyScalar(FOCUS_SCALE).add(rec.basePos); tmpTargetPt.y += FOCUS_LIFT;
         tmpSpotPos.set(tmpTargetPt.x - 4.5, tmpTargetPt.y + 11.5, tmpTargetPt.z + 6.5);
         focusSpotTarget.position.lerp(tmpTargetPt, damp);
         focusSpot.position.lerp(tmpSpotPos, damp);
-        focusSpot.intensity += (2.1 - focusSpot.intensity) * damp;
+        focusSpot.intensity += ((isLightMode ? lights.stage.light : lights.stage.dark).spot - focusSpot.intensity) * damp;
       } else {
         focusSpot.intensity += (0.0 - focusSpot.intensity) * damp;
       }
+      const house = inFocusMode ? 1 : 0;
+      if (lights.house !== house) {
+        lights.house = Math.abs(house - lights.house) < 0.004 ? house : lights.house + (house - lights.house) * damp;
+        paintLights();
+        easing = true;
+      }
 
       // --- 4. Smoothly Fade Decks & Titanium Spine in Pop-Out Focus Mode ---
-      const targetDeckFade = inFocusMode ? 0.09 : 1.0;
+      const targetDeckFade = inFocusMode ? 0.0 : 1.0;
       for (let i = 0; i < deckRecords.length; i++) {
         const dr = deckRecords[i];
         dr.fade += (targetDeckFade - dr.fade) * damp;
@@ -7348,12 +7577,13 @@ let gantryShell=null;
         const isHovered = (hoveredCompIndex === i && !inFocusMode);
 
         // Smooth pop-out targets
-        const targetFade = inFocusMode ? (isFocused ? 1.0 : 0.08) : 1.0;
-        const targetElev=isFocused?.8:isHovered?.14:0; const targetScale=isFocused?1.18:isHovered?1.035:1;
+        const targetFade = inFocusMode ? (isFocused ? 1.0 : 0.0) : 1.0; // on stage alone: ghosts of the neighbours only hid it
+        const targetElev=isFocused?FOCUS_LIFT:isHovered?.14:0; const targetScale=isFocused?FOCUS_SCALE:isHovered?1.035:1;
 
         rec.fade += (targetFade - rec.fade) * damp;
         rec.elevate += (targetElev - rec.elevate) * damp;
         rec.scale += (targetScale - rec.scale) * damp;
+        if (Math.abs(targetFade - rec.fade) > 0.004 || Math.abs(targetElev - rec.elevate) > 0.002) easing = true;
         rec.waveHighlight += (waveTargets[i] - rec.waveHighlight) * damp;
 
         rec.group.position.set(rec.basePos.x, rec.basePos.y + rec.elevate, rec.basePos.z);
@@ -7365,7 +7595,7 @@ let gantryShell=null;
         // Update machined brass floor ring (Pop-Out Focus or Showcase Wavefront)
         const targetRingOp = isFocused ? 0.88 : (isHovered ? 0.45 : rec.waveHighlight * 0.72);
         rec.focusRingMat.opacity += (targetRingOp - rec.focusRingMat.opacity) * damp;
-        rec.focusRingMat.color.setHex(0xc9a15a);
+        trueColor(rec.focusRingMat.color, 0xc9a15a);
         rec.focusRing.visible = rec.focusRingMat.opacity > PERF_INVISIBLE_OPACITY;
 
         // Run component's mechanical animation hooks:
@@ -7382,6 +7612,8 @@ let gantryShell=null;
         }
 
       }
+
+      if (easing) settleFrames = Math.max(settleFrames, 2); // a paused page still finishes the move
 
       // --- 6. Update Conduits & Moving Typed Physical Objects ---
       // (v4 perf: runs before the label pass so every transform is final before the static-batch guard,
@@ -7413,13 +7645,14 @@ let gantryShell=null;
 
         let targetConduitFade;
         if (inFocusMode) {
-          targetConduitFade = connectedToFocus ? 0.65 : 0.05;
+          targetConduitFade = 0.0; // a cable cut off at the edge of the stage points at nothing
         } else {
           targetConduitFade=matchesShowcase?1:.14;
         }
 
         cr.fade += (targetConduitFade - cr.fade) * damp;
         cr.material.opacity = cr.baseOpacity * cr.fade;
+        cr.material.visible = cr.fade > PERF_INVISIBLE_OPACITY;
         cr.material.depthWrite = cr.fade >= 0.65;
 
         // Advance physical typed objects slowly along active conduits
@@ -7951,7 +8184,7 @@ let gantryShell=null;
       shadowDirty = true;
     }
     function paintMoe() {
-      const idle = currentSkinTok ? currentSkinTok.expertIdle : 0xc5c0b5;
+      const idle = currentSkinTok ? currentSkinTok.expertIdle : 0x222b37; // resting experts stay in the dark, the chosen six shine
       const lit = currentSkinTok ? currentSkinTok.expertLit : 0xb5893a;
       for (let v = 0; v < moeViews.length; v++) moeViews[v].paint(moeLit, idle, lit);
     }
@@ -8313,9 +8546,14 @@ let gantryShell=null;
         resize(w,h){if(w>0&&h>0){camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);perf.viewW=w;perf.viewH=h;requestRender()}},
         stats(){return {...perfInfo(),frames:frameCount,skin:SKIN,realm:currentRealm,flight:camFlight.active,playing:!isPaused,suspended,lit:moeLit.size,gateWeights:Object.fromEntries(moeLit)}}
       });
-      compRecords.forEach(r=>r.animHooks.forEach(h=>h(1,.016)));
+      measureFits();compRecords.forEach(r=>r.animHooks.forEach(h=>h(1,.016)));
       in7Kv?.setCount(4);if(SKIN)applySkin(SKIN);setRealmVisible(QS.get('realm')||'ALL');
-      if(QS.get('focus'))api.focus(QS.get('focus').split(','),{fly:false});if(QS.has('kv'))api.setKV(+QS.get('kv'));
+      if(QS.has('kv'))api.setKV(+QS.get('kv'));
+      const linked = (QS.get('focus') || '').split(',').filter(id => COMP_BY_ID[id] !== undefined);
+      if (linked.length) {
+        enterPopOutFocus(COMP_BY_ID[linked[0]]);
+        setHighlight(linked);
+      }
       deepLinkInit();
       window.addEventListener('hashchange', deepLinkInit);
     }
@@ -8453,6 +8691,7 @@ let gantryShell=null;
         buildStudioEnvironment();
         buildAll31Components();
         buildAllConduitsAndShowcases();
+        linearizeColors();
         // v4 perf: merge the unanimated parts of every assembly (guarded per frame, see perfGuardBatches)
         perfBuildStaticBatches();
         perfInitGpuTimer();
