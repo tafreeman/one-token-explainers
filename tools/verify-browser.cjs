@@ -228,6 +228,101 @@ async function verifyTechnicalSwitch(browser, base) {
   }
 }
 
+// A narrated clip can cover several lesson steps; in the Original theme its figure plays each one as the audio reaches it.
+async function verifyDeepStepsPlay(browser, base) {
+  const { clips } = require('../shared/narration/manifests/deep.js');
+  const RATE = 4;
+  // Stage 7 is left out: the Studio engine draws those clips and has no lesson steps.
+  const several = clips.map((clip, at) => ({ clip, at })).filter(({ clip }) => clip.stage !== 7 && clip.stepIds?.length > 1);
+  assert.deepEqual(several.flatMap(({ clip }) => clip.stepIds.slice(1)),
+    ['1.3', '2.2', '3.2', '4.4', '5.2', '6.3', '8.2', '9.2', '10.4', '11.2', '11.3']);
+  const open = async (hash, options = {}) => {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 760 }, ...options });
+    const errors = [];
+    page.on('console', (msg) => { if (failsGate(msg)) errors.push(msg.text()); });
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
+    await page.addInitScript((rate) => {
+      window.Audio = new Proxy(window.Audio, {
+        construct(Audio, args) {
+          window.lessonAudio = new Audio(...args);
+          window.lessonAudio.defaultPlaybackRate = window.lessonAudio.playbackRate = rate;
+          return window.lessonAudio;
+        }
+      });
+      // Every step the Diagram draws, with the first and last pose it drew there.
+      window.drawn = [];
+      let diagram;
+      Object.defineProperty(window, 'ReaderDiagram', {
+        get: () => diagram,
+        set(real) {
+          diagram = { create(...args) {
+            const api = real.create(...args);
+            return { ...api, update(state, ...rest) {
+              const last = window.drawn.at(-1);
+              const at = window.__oneToken?.stopIndex;
+              if (last?.step === state.stepId && last.at === at) last.to = state.diagramPose;
+              else window.drawn.push({ at, step: state.stepId, from: state.diagramPose, to: state.diagramPose });
+              return api.update(state, ...rest);
+            } };
+          } };
+        }
+      });
+    }, RATE);
+    await page.goto(base + hash, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready && window.__oneToken.route === 'deep' && window.drawn.length, null, { timeout: 60000 });
+    return { page, errors };
+  };
+  const cue = async (page, at, time) => {
+    await page.evaluate((i) => { window.__oneToken.setPaused(true); if (window.__oneToken.stopIndex !== i) window.__oneToken.go(i); window.__oneToken.setPaused(true); }, at);
+    await page.waitForFunction(() => window.lessonAudio.readyState >= 1);
+    await page.evaluate((t) => { window.lessonAudio.currentTime = t; }, time);
+  };
+  const drew = (page, step) => page.waitForFunction((id) => window.drawn.at(-1).step === id, step);
+  const idle = (page) => page.waitForFunction(() => !window.__oneToken.rafActive && !window.__oneToken.stageStats.rafActive);
+
+  const { page, errors } = await open('?theme=original#deep');
+  try {
+    for (const { clip, at } of several) {
+      await cue(page, at, 0);
+      await drew(page, clip.stepIds[0]);
+      await page.evaluate(() => { window.drawn.length = 0; window.__oneToken.setPaused(false); });
+      await page.waitForFunction((i) => window.__oneToken.stopIndex > i, at, { timeout: 60000 });
+      const played = (await page.evaluate(() => window.drawn)).filter((d) => d.at === at);
+      assert.deepEqual(played.map((d) => d.step), clip.stepIds, `${clip.id} plays its steps in order`);
+      for (const { step, from, to } of played) assert.ok(to - from > 0.05, `${clip.id} moves through ${step} (${from} to ${to})`);
+    }
+    // Paused, a seek redraws one frame of the step the narration is on, and the stage goes quiet again.
+    const { clip, at } = several.at(-1);
+    await cue(page, at, clip.dur * 0.95);
+    await drew(page, clip.stepIds.at(-1));
+    await idle(page);
+    await cue(page, at, 0.5);
+    await drew(page, clip.stepIds[0]);
+    await idle(page);
+    assert.deepEqual(errors, [], `Deep steps errors: ${errors.join('; ')}`);
+  } finally {
+    await page.close();
+  }
+
+  // A link to a step opens the clip that narrates it; with reduced motion the still frame changes with the step.
+  const still = await open('?theme=original#step-11.3', { reducedMotion: 'reduce' });
+  try {
+    const { clip, at } = several.at(-1);
+    assert.equal(await still.page.evaluate(() => window.__oneToken.stopIndex), at, '#step-11.3 opens the clip that covers it');
+    await cue(still.page, at, 0);
+    await drew(still.page, clip.stepIds[0]);
+    await still.page.evaluate(() => { window.drawn.length = 0; window.__oneToken.setPaused(false); });
+    await still.page.waitForFunction((i) => window.__oneToken.stopIndex > i, at, { timeout: 60000 });
+    const played = (await still.page.evaluate(() => window.drawn)).filter((d) => d.at === at);
+    assert.deepEqual(played.map((d) => d.step), clip.stepIds, 'reduced motion shows each step');
+    assert.deepEqual(still.errors, [], `Deep steps, reduced motion errors: ${still.errors.join('; ')}`);
+  } finally {
+    await still.page.close();
+  }
+  console.log('Deep figures played every step their clip narrates');
+}
+
 // Audio Studio with no TTS key: generating spends a key, so every action stays disabled, including after a filter or search re-renders the clips.
 async function verifyAudioStudioWithoutKey(browser, base) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
@@ -290,6 +385,7 @@ const BROWSER_CHECKS = [
   [['observatory', 'simple'], verifyObservatoryFlythroughAndContext],
   [['observatory', 'simple'], verifyObservatoryControls],
   [['paths', 'simple'], verifyTechnicalSwitch],
+  [['paths', 'simple', 'steps'], verifyDeepStepsPlay],
   [['paths', 'simple'], verifyAudioStudioWithoutKey],
   [['everyday', 'simple'], verifyEverydayTour],
 ];

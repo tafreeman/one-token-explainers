@@ -690,12 +690,14 @@
         ? Number(externalState.localT)
         : (ds.localT != null ? Number(ds.localT) : 0);
       const clampedT = Number.isFinite(localT) ? Math.max(0, Math.min(1, localT)) : 0;
+      // localT is the clip's clock. A clip that plays several lesson steps also sends stepT, its progress through stepId.
+      const stepT = externalState.stepT ?? clampedT;
 
       let diagramPose = externalState.diagramPose != null
         ? Number(externalState.diagramPose)
         : (ds.diagramPose != null ? Number(ds.diagramPose) : null);
       if (diagramPose == null || !Number.isFinite(diagramPose)) {
-        diagramPose = meta ? meta.pose[0] + (meta.pose[1] - meta.pose[0]) * clampedT : 0;
+        diagramPose = meta ? meta.pose[0] + (meta.pose[1] - meta.pose[0]) * stepT : 0;
       }
 
       const spatialBeat = externalState.spatialBeat || ds.spatialBeat || meta?.beat || 'hero';
