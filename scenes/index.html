@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en" data-theme-host="custom">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scenes the Paths Skip · One Token</title>
+<meta name="description" content="Play the 3D scenes that Quick, Story, Deep and the plain-language guide leave out.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316181A'/%3E%3Crect x='7' y='11' width='18' height='10' rx='5' fill='%23FF4A1C'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../shared/suite-nav.css">
+<link rel="stylesheet" href="../shared/spine-stage-pool.css">
+<style>
+@font-face { font-family: "Roboto Flex"; src: url("../shared/fonts/roboto-flex.woff2") format("woff2"); font-weight: 100 1000; font-stretch: 25% 151%; font-display: swap; }
+@font-face { font-family: "Martian Mono"; src: url("../shared/fonts/martian-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
+:root {
+  --ground: #F6F5F2; --plate: #FFFFFF; --inset: #ECEAE3; --line: #D6D3CB;
+  --ink: #16181A; --muted: #52575D;
+  --token: #FF4A1C;
+  --sans: "Roboto Flex", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: "Martian Mono", ui-monospace, Consolas, monospace;
+  --nav: 52px;
+  --gut: max(20px, env(safe-area-inset-left));
+  color-scheme: light;
+}
+@media (min-width: 900px) { :root { --gut: max(40px, env(safe-area-inset-left)); } }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.55 var(--sans); font-optical-sizing: auto; -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+h1, h2, h3, p, ul { margin: 0; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+[tabindex="-1"]:focus-visible { outline: none; }
+
+.skip-link { position: fixed; top: 8px; left: 8px; z-index: 40; padding: 10px 14px; border-radius: 8px; background: var(--ink); color: var(--ground); font-weight: 600; text-decoration: none; }
+.visually-hidden:where(:not(:focus-within, :active)) { position: absolute !important; clip-path: inset(50%) !important; overflow: hidden !important; width: 1px !important; height: 1px !important; margin: -1px !important; padding: 0 !important; border: 0 !important; white-space: nowrap !important; }
+
+main { max-width: 88rem; margin: 0 auto; padding: 28px var(--gut) 96px; }
+h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76%; line-height: 1; letter-spacing: -.02em; }
+.lede { margin-top: 10px; max-width: 58ch; color: var(--muted); }
+.layout { margin-top: 24px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+
+/* The pooled canvas is fixed at z-index 2 (.spine-pool-host): the viewer stays under it, and over the list. */
+.viewer { position: sticky; top: var(--nav); z-index: 1; background: var(--ground); padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.plate { height: 34svh; min-height: 220px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #F6F5EF; }
+.now { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.now h2 { font-size: 1.25rem; font-weight: 720; font-stretch: 86%; letter-spacing: -.01em; }
+.now p { color: var(--muted); font-size: 15px; }
+.now a { margin-left: auto; font-size: 15px; font-weight: 560; padding: 8px 0; }
+.controls { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
+.controls button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--plate); color: var(--ink); font: 560 14.5px/1 var(--sans); cursor: pointer; }
+.controls button:hover { border-color: var(--muted); }
+#play { min-width: 5.4rem; background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.controls input { flex: 1; min-width: 60px; height: 44px; accent-color: var(--token); }
+@media (max-width: 380px) {
+  .controls { flex-wrap: wrap; }
+  .controls input { flex-basis: 100%; order: -1; }
+}
+.no-3d { margin-top: 12px; color: var(--muted); }
+
+.index { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; align-content: start; }
+.index h2 { font-size: 1.35rem; font-weight: 720; font-stretch: 86%; letter-spacing: -.01em; }
+.index .note { margin-top: 4px; color: var(--muted); font-size: 15.5px; max-width: 52ch; }
+.index h3 { margin-top: 18px; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-size: 15px; font-weight: 680; }
+.index ul { list-style: none; padding: 0; }
+.index li { border-bottom: 1px solid var(--line); }
+.index li a { display: flex; align-items: center; min-height: 44px; padding: 8px 0; text-decoration: none; }
+.index li a:hover { text-decoration: underline; text-decoration-color: var(--token); text-decoration-thickness: 2px; }
+.index li a[aria-current="true"] { padding: 8px 12px; border-radius: 6px; background: var(--ink); color: var(--ground); font-weight: 600; }
+
+@media (min-width: 1000px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 22rem; gap: 48px; align-items: start; }
+  .viewer { top: calc(var(--nav) + 20px); border-bottom: 0; }
+  .plate { height: min(66svh, 720px); }
+}
+</style>
+</head>
+<body>
+<a class="skip-link visually-hidden" href="#sceneTitle">Skip to the scene</a>
+<header id="navHost"></header>
+
+<main>
+  <h1>Scenes the paths skip</h1>
+  <p class="lede">Quick, Story, Deep and the plain-language guide leave these out. Pick one to play it, or drag the slider to move through it by hand. They have no narration, and a few are still pictures.</p>
+
+  <div class="layout">
+    <section class="viewer" aria-labelledby="sceneTitle">
+      <div class="plate" aria-hidden="true"><div class="spine-stage-slot" id="slot" data-slot-id="scene" data-skin="light"></div></div>
+      <p class="no-3d" id="no3d" role="status" hidden>This browser could not start 3D graphics, so the scene can’t play here. Try a browser with WebGL turned on.</p>
+      <div class="now">
+        <h2 id="sceneTitle" tabindex="-1" aria-live="polite"></h2>
+        <p id="scenePart"></p>
+        <a id="deepLink">See this step in Deep →</a>
+      </div>
+      <div class="controls">
+        <button type="button" id="play">Pause</button>
+        <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Position in the scene">
+        <button type="button" id="prev">Previous</button>
+        <button type="button" id="next">Next</button>
+      </div>
+    </section>
+    <nav class="index" id="index" aria-label="All scenes"></nav>
+  </div>
+</main>
+
+<script src="../shared/suite-nav.js"></script>
+<script src="../shared/scene-catalog.js"></script>
+<script src="../shared/token-spec.js"></script>
+<script src="../shared/vendor/three-r160.min.js"></script>
+<script src="../shared/three-loader.js"></script>
+<script src="../shared/theme-tokens.js"></script>
+<script src="../shared/model-spec.js"></script>
+<script src="../shared/engine/stops-manifest.js"></script>
+<script src="../shared/engine/scene-diagram.js"></script>
+<script src="../shared/engine/spatial-models.js"></script>
+<script src="../shared/engine/spatial-materials.js"></script>
+<script src="../shared/engine/scene-spatial.js"></script>
+<script src="../shared/stage-finish.js"></script>
+<script src="../shared/spine-stage-pool.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const SCENE_SECONDS = 10;
+  const HOLD_SECONDS = 1;       // rest on the last frame before the scene starts over
+  const STILL_AT = 0.5;         // where a scene rests when the reader asked for less motion
+
+  const $ = (id) => document.getElementById(id);
+  const { GROUPS, scenes, find } = window.SceneCatalog;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const slot = $('slot'), scrub = $('scrub'), play = $('play');
+
+  window.OneTokenNav.mountNav($('navHost'), {
+    title: 'Scenes', rootHref: '../index.html', backHref: '../index.html#appendix', backLabel: '← Appendix'
+  });
+
+  const links = new Map();
+  for (const group of GROUPS) {
+    const section = document.createElement('section');
+    const h2 = document.createElement('h2');
+    h2.textContent = group.title;
+    const note = document.createElement('p');
+    note.className = 'note';
+    note.textContent = group.note;
+    section.append(h2, note);
+    for (const part of group.parts) {
+      const h3 = document.createElement('h3');
+      h3.textContent = part.title;
+      const list = document.createElement('ul');
+      for (const scene of part.scenes) {
+        const a = document.createElement('a');
+        a.href = '#' + scene.id;
+        a.textContent = scene.title;
+        links.set(scene.id, a);
+        const li = document.createElement('li');
+        li.append(a);
+        list.append(li);
+      }
+      section.append(h3, list);
+    }
+    $('index').append(section);
+  }
+
+  const pool = window.SpineStagePool.create({
+    quality: new URLSearchParams(location.search).get('quality') || undefined,
+    token: window.OneTokenSpec.PRESETS.paris
+  });
+  pool.mountSlots(document);
+
+  let scene = null, seconds = 0, playing = false, last = 0, raf = 0;
+  const position = () => Math.min(1, seconds / SCENE_SECONDS);
+
+  function draw() {
+    pool.sync({
+      slot, skin: 'light', settings: {}, ...scene.state,
+      localT: position(),
+      narrated: true, // the scene follows this page's clock, not the scroll position
+      reducedMotion: reduced.matches
+    });
+    if (pool.stats().failed) { $('no3d').hidden = false; setPlaying(false); }
+  }
+
+  function tick(now) {
+    raf = 0;
+    if (!playing) return;
+    seconds += Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (seconds > SCENE_SECONDS + HOLD_SECONDS) seconds = 0;
+    scrub.value = Math.round(position() * scrub.max);
+    draw();
+    if (playing) raf = requestAnimationFrame(tick);
+  }
+
+  function setPlaying(on) {
+    playing = on;
+    play.textContent = on ? 'Pause' : 'Play';
+    cancelAnimationFrame(raf);
+    if (!on) return;
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+
+  function show(next) {
+    if (scene) links.get(scene.id).removeAttribute('aria-current');
+    scene = next;
+    const link = links.get(scene.id);
+    link.setAttribute('aria-current', 'true');
+    $('sceneTitle').textContent = scene.title;
+    $('scenePart').textContent = scene.group.title + ' · ' + scene.part.title;
+    $('deepLink').hidden = !scene.step;
+    if (scene.step) $('deepLink').href = '../index.html#step-' + scene.step;
+    document.title = scene.title + ' · Scenes · One Token';
+    seconds = reduced.matches ? STILL_AT * SCENE_SECONDS : 0;
+    scrub.value = Math.round(position() * scrub.max);
+    draw();
+    setPlaying(!reduced.matches);
+  }
+
+  const fromHash = () => find(location.hash.slice(1));
+  const step = (by) => { location.hash = scenes[(scenes.findIndex((s) => s.id === scene.id) + by + scenes.length) % scenes.length].id; };
+
+  addEventListener('hashchange', () => { const next = fromHash(); if (next && next.id !== scene.id) show(next); });
+  $('prev').addEventListener('click', () => step(-1));
+  $('next').addEventListener('click', () => step(1));
+  play.addEventListener('click', () => {
+    if (!playing && position() >= 1) seconds = 0;
+    setPlaying(!playing);
+  });
+  scrub.addEventListener('input', () => {
+    setPlaying(false);
+    seconds = Number(scrub.value) / scrub.max * SCENE_SECONDS;
+    draw();
+  });
+  addEventListener('scroll', draw, { passive: true });
+  addEventListener('resize', draw);
+  reduced.addEventListener('change', () => { if (reduced.matches) setPlaying(false); draw(); });
+
+  show(fromHash() || scenes[0]);
+  // Read-only hook for the browser gate, like the reader's window.__oneToken.
+  window.__scenes = Object.freeze({
+    get id() { return scene.id; },
+    get playing() { return playing; },
+    get position() { return position(); },
+    get stage() { return pool.stats(); }
+  });
+  window.__ready = true;
+})();
+</script>
+</body>
+</html>

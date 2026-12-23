@@ -493,6 +493,20 @@ html.rm .stage-focus { transition-duration: 0s; }
 .ap-list a:hover strong { text-decoration: underline; text-decoration-color: var(--hue, var(--token)); text-decoration-thickness: 2px; }
 /* A lab names the chapter it belongs to in that chapter's hue, so the list reads as the route in miniature. */
 .ap-list li[data-hue] strong { color: var(--hue); }
+.ap-body { min-width: 0; border-top: 1px solid var(--ink); padding-top: 14px; }
+.ap-body > p { max-width: 58ch; color: var(--muted); font-size: 16px; text-wrap: pretty; }
+.ap-body h3 { margin-top: 28px; font-size: 1.05rem; font-weight: 680; }
+.ap-body .ap-list { margin-top: 14px; border-top-color: var(--line); }
+.ap-scenes { margin: 10px 0 0; border-top: 1px solid var(--line); }
+.ap-scenes > div { padding: 8px 0; border-bottom: 1px solid var(--line); }
+@media (min-width: 640px) { .ap-scenes > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); column-gap: 20px; } }
+.ap-scenes dt { padding: 6px 0; font-size: 16px; font-weight: 620; }
+.ap-scenes dd { margin: 0; display: flex; flex-wrap: wrap; column-gap: 20px; }
+.ap-scenes a { padding: 6px 0; font-size: 16px; text-decoration-color: var(--line); }
+.ap-scenes a:hover { text-decoration-color: var(--token); text-decoration-thickness: 2px; }
+.ap-body code { font: 500 .84em/1.5 var(--mono); }
+.ap-steps { margin: 18px 0 0; padding-left: 1.4em; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; font-size: 16px; max-width: 62ch; }
+.ap-steps pre { margin: 8px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--inset); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Path swap. The old view is already gone when the new one mounts, so nothing waits on it: the destination settles in, staggered
    and short. The reading column fades from a soft blur, the figure head's own language; it never moves, because
@@ -620,7 +634,7 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     <div class="entry-more">
       <div class="entry-foot">
         <p>Narration starts when you choose a path. Pause or mute it at any time.</p>
-        <p><a href="#appendix">Appendix</a>: hands-on labs, the 3D model, a plain-language version, sources.</p>
+        <p><a href="#appendix">Appendix</a>: hands-on labs, the 3D model, scenes the paths skip, a plain-language version, sources.</p>
       </div>
       <aside class="ref-card" aria-labelledby="refTitle">
         <h2 id="refTitle"><span class="ref-k">Reference model</span><span data-spec="{model.name}">DeepSeek-V4-Pro</span></h2>
@@ -685,6 +699,105 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
         <li><a href="./shared/obs-core.html?mode=flythrough"><strong>Cinema flythrough</strong><span>An automated camera flight through all 31 assemblies.</span></a></li>
       </ul>
     </div>
+    <div class="ap-group" id="apScenes">
+      <h2>Scenes the paths skip</h2>
+      <div class="ap-body">
+        <p>Animations that no path or page plays. Each opens in a viewer where you can pause it and drag through it.</p>
+        <h3>3D hall</h3>
+        <p>The whole journey as one building. The paths use it only for part openings and the finale.</p>
+        <dl class="ap-scenes">
+          <div><dt>The whole hall</dt><dd>
+            <a href="./scenes/index.html#hall-hero">Overview from above</a>
+            <a href="./scenes/index.html#hall-ledger">Overview, end of the line</a>
+          </dd></div>
+          <div><dt>Make the data</dt><dd>
+            <a href="./scenes/index.html#hall-1a">Pool the sources</a>
+            <a href="./scenes/index.html#hall-1b">Remove duplicates</a>
+            <a href="./scenes/index.html#hall-1b-filter">Filter and mix</a>
+            <a href="./scenes/index.html#hall-1c-vocab">A fixed vocabulary</a>
+            <a href="./scenes/index.html#hall-1d">Images take another road</a>
+          </dd></div>
+          <div><dt>Pretrain</dt><dd>
+            <a href="./scenes/index.html#hall-2a-loss">Score the guess</a>
+            <a href="./scenes/index.html#hall-2b-update">Update the weights</a>
+            <a href="./scenes/index.html#hall-2d">Stretch the context</a>
+          </dd></div>
+          <div><dt>Tune, test and ship</dt><dd>
+            <a href="./scenes/index.html#hall-3a">Imitate</a>
+            <a href="./scenes/index.html#hall-3b">Try, grade, reinforce</a>
+            <a href="./scenes/index.html#hall-3d">Verified reasoning rewards</a>
+            <a href="./scenes/index.html#hall-3c">Principles and the anchor</a>
+            <a href="./scenes/index.html#hall-3c-cons">Principles as feedback</a>
+            <a href="./scenes/index.html#hall-3c-ref">Stay near the anchor</a>
+            <a href="./scenes/index.html#hall-3e">Evaluate</a>
+            <a href="./scenes/index.html#hall-3e-safeguards">Red-team, then set safeguards</a>
+            <a href="./scenes/index.html#hall-3f">Ship the weights</a>
+          </dd></div>
+          <div><dt>Your request arrives</dt><dd>
+            <a href="./scenes/index.html#hall-4a">One call</a>
+            <a href="./scenes/index.html#hall-4b">The whole intake</a>
+            <a href="./scenes/index.html#hall-4b-template">Rendered in a fixed order</a>
+            <a href="./scenes/index.html#hall-4b-tokenizer">The same tokenizer</a>
+            <a href="./scenes/index.html#hall-4c">Check the prefix cache</a>
+            <a href="./scenes/index.html#hall-4d">Batched with strangers</a>
+          </dd></div>
+          <div><dt>Inside the model</dt><dd>
+            <a href="./scenes/index.html#hall-5a">Look up a vector</a>
+            <a href="./scenes/index.html#hall-5b">The residual stream</a>
+            <a href="./scenes/index.html#hall-5f">Up through every layer</a>
+            <a href="./scenes/index.html#hall-5g">Score the vocabulary</a>
+          </dd></div>
+          <div><dt>Prefill, think, decode</dt><dd>
+            <a href="./scenes/index.html#hall-6a">Prefill in parallel</a>
+            <a href="./scenes/index.html#hall-6a-kv">Fill the KV cache</a>
+            <a href="./scenes/index.html#hall-6b">Think first</a>
+            <a href="./scenes/index.html#hall-6b-summary">Readable reasoning is summarized</a>
+            <a href="./scenes/index.html#hall-6b-tool">Reasoning picks the tool</a>
+            <a href="./scenes/index.html#hall-6c">The decode loop</a>
+            <a href="./scenes/index.html#hall-6c-draft">Draft, then verify</a>
+            <a href="./scenes/index.html#hall-6d-tool">“Paris”, again</a>
+            <a href="./scenes/index.html#hall-6e">The whole output line</a>
+            <a href="./scenes/index.html#hall-6e-detok">Detokenize</a>
+            <a href="./scenes/index.html#hall-6e-stream">Stream</a>
+            <a href="./scenes/index.html#hall-6e-stop">Stop, with a reason</a>
+          </dd></div>
+          <div><dt>Loop with tools</dt><dd>
+            <a href="./scenes/index.html#hall-7b">A new request</a>
+            <a href="./scenes/index.html#hall-7c">A warm prefix</a>
+            <a href="./scenes/index.html#hall-7d">The answer</a>
+            <a href="./scenes/index.html#hall-7e">Long sessions</a>
+          </dd></div>
+        </dl>
+        <h3>Diagrams</h3>
+        <p>Deep now shows these five steps with newer 3D models. These are the earlier versions.</p>
+        <dl class="ap-scenes">
+          <div><dt>Inside the model</dt><dd>
+            <a href="./scenes/index.html#diagram-7.1">Look up a vector</a>
+            <a href="./scenes/index.html#diagram-7.2">Attend, sparsely</a>
+            <a href="./scenes/index.html#diagram-7.3">Route to a few experts</a>
+            <a href="./scenes/index.html#diagram-7.4">Add back, layer by layer</a>
+            <a href="./scenes/index.html#diagram-7.5">Score the vocabulary</a>
+          </dd></div>
+        </dl>
+        <h3>What-if versions</h3>
+        <p>The same diagrams with one setting changed. No page has a control for these.</p>
+        <dl class="ap-scenes">
+          <div><dt>Prefix cache misses</dt><dd>
+            <a href="./scenes/index.html#variant-cache-miss">First request, nothing cached</a>
+            <a href="./scenes/index.html#variant-cache-miss-loop">Tool loop, nothing cached</a>
+          </dd></div>
+          <div><dt>Attention</dt><dd>
+            <a href="./scenes/index.html#variant-dense-kv">Every earlier token kept</a>
+          </dd></div>
+          <div><dt>Thinking effort</dt><dd>
+            <a href="./scenes/index.html#variant-effort-low">Low effort</a>
+            <a href="./scenes/index.html#variant-effort-medium">Medium effort</a>
+            <a href="./scenes/index.html#variant-effort-xhigh">Extra-high effort</a>
+            <a href="./scenes/index.html#variant-effort-max">Maximum effort</a>
+          </dd></div>
+        </dl>
+      </div>
+    </div>
     <div class="ap-group">
       <h2>Plain language</h2>
       <ul class="ap-list">
@@ -696,6 +809,25 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
       <ul class="ap-list">
         <li><a href="./sources/index.html"><strong>Sources, limits &amp; glossary</strong><span>19 cited sources, which figures are published and which are illustrative, and a glossary of 26 terms you can search.</span></a></li>
       </ul>
+    </div>
+    <div class="ap-group" id="apBackend">
+      <h2>Run the backend</h2>
+      <div class="ap-body">
+        <p>You only need it for the narration studio. Everything else here is plain files: it works online, or from a copy on your computer if you open <code>index.html</code>.</p>
+        <ul class="ap-list">
+          <li><a href="./audio-studio/index.html"><strong>Narration studio</strong><span>Try voices and record clips. Its buttons work only when the page comes from your own server.</span></a></li>
+        </ul>
+        <ol class="ap-steps">
+          <li><strong>Get the code.</strong> Install Node.js from <code>nodejs.org</code>, then run:
+            <pre><code>git clone https://github.com/tafreeman/one-token-explainers.git
+cd one-token-explainers</code></pre></li>
+          <li><strong>Add a key if you want to make audio.</strong> Copy <code>.env.example</code> to <code>.env</code> and fill in <code>GEMINI_API_KEY</code>, <code>ELEVENLABS_API_KEY</code> or both. Recording also needs <code>ffmpeg</code> and <code>ffprobe</code> on your <code>PATH</code>. Making audio spends API credit, and saving a clip replaces the old recording.</li>
+          <li><strong>Start the server.</strong> On Windows, double-click <code>start.cmd</code>. It installs what’s missing and opens the site. It also stops anything already using port 3000. On macOS or Linux, run:
+            <pre><code>npm ci
+HOST=127.0.0.1 npm start</code></pre></li>
+          <li><strong>Open the studio</strong> at <code>http://127.0.0.1:3000/audio-studio/</code>. Press Ctrl+C in the terminal to stop the server.</li>
+        </ol>
+      </div>
     </div>
   </section>
 </main>

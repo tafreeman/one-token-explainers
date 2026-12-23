@@ -46,8 +46,10 @@ The root entry (`index.html`) presents one uncluttered landing screen with
   (equations with interactive symbol tooltips, sourced specs, and lab links).
 - **Appendix:** calm companion surfaces — **Interactive Labs** (`labs/index.html`),
   **Plain-Language Guide** (`everyday/index.html`), **3D Observatory**
-  (`shared/obs-core.html`, plus `?mode=flythrough` camera tour), and **Sources &
-  Glossary** (`sources/index.html`).
+  (`shared/obs-core.html`, plus `?mode=flythrough` camera tour), **Scenes the
+  paths skip** (`scenes/index.html`), and **Sources & Glossary**
+  (`sources/index.html`). It also says how to start the local server that the
+  narration studio needs.
 
 Every path enforces a clear **Training → Weights freeze (`θ*`) → Inference**
 phase boundary so learners never mistake training updates for runtime prompt

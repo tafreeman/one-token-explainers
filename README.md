@@ -46,6 +46,7 @@ Everything that goes deeper than the three paths lives in the Appendix drawer:
 | [`labs/index.html`](labs/index.html) | **Interactive Labs.** All 23 hands-on probes, grouped by the five stages of a model's life. Links such as `labs/index.html#<lab>` open one lab directly. |
 | [`everyday/index.html`](everyday/index.html) | **Plain-Language Guide.** Five short, jargon-free sections that follow " Paris", each with a small demo and a 3D scene, plus a narrated **Play** tour (6 clips, ~2.5 min). |
 | [`shared/obs-core.html`](shared/obs-core.html) | **3D Observatory.** A cutaway of 31 parts of the model that you can orbit and inspect. [`?mode=flythrough`](shared/obs-core.html?mode=flythrough) starts a guided camera tour. |
+| [`scenes/index.html`](scenes/index.html) | **Scenes the paths skip.** Plays the 3D scenes that are built into the engines but that no path or page shows. The list is [`shared/scene-catalog.js`](shared/scene-catalog.js), and `tools/scene-catalog.test.cjs` fails if a scene is neither played nor listed. |
 | [`sources/index.html`](sources/index.html) | **Sources & Glossary.** Which facts are documented (Anthropic API, DeepSeek-V4-Pro) and which are illustrative teaching models, with every primary citation and a filterable glossary. |
 
 ### Tokens and narration
@@ -128,7 +129,7 @@ npm run verify:browser
 
 Useful options:
 
-- Run part of the browser check: `npm run verify:browser -- --only=paths,layout`. The section names (`paths`, `layout`, `legacy`, `observatory`, `offline`, `everyday`, `simple`) are used near the top of [`tools/verify-browser.cjs`](tools/verify-browser.cjs).
+- Run part of the browser check: `npm run verify:browser -- --only=paths,layout`. The section names (`paths`, `layout`, `legacy`, `observatory`, `scenes`, `offline`, `everyday`, `simple`) are used near the top of [`tools/verify-browser.cjs`](tools/verify-browser.cjs).
 - Keep the layout screenshots: set `JOURNEY_SCREENSHOTS` to a folder path.
 
 The browser check is not a full accessibility audit. It runs in desktop Chromium with phone-sized windows, not on real phones.

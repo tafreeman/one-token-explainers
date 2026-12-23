@@ -36,6 +36,7 @@ async function verifyLayoutAndAxe(browser, base, artifacts) {
     ['Deep', '?rm=1&at=27#deep', 'window.__ready && window.__oneToken.route === "deep"'],
     ['Appendix', '#appendix', 'window.__ready && window.__oneToken.route === "appendix"'],
     ['Labs', 'labs/index.html#moe', 'window.__ready'],
+    ['Scenes', 'scenes/index.html#diagram-7.2', 'window.__ready && window.__scenes.stage.frames > 0'],
     ['Sources', 'sources/index.html', 'window.__ready'],
     ['Everyday', 'everyday/index.html', 'document.querySelector(".ot-nav")'],
     ['Observatory', 'shared/obs-core.html', 'window.__ready'],
@@ -307,6 +308,42 @@ async function verifyPathsAndInteractions(browser, base) {
   }
 }
 
+// The Appendix's scene links open a viewer that really shows the scene. The plate is compared as pixels because the pooled
+// canvas can render behind the page with healthy stats.
+async function verifySceneLibrary(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  try {
+    const errors = await attachErrorGate(page);
+    await page.goto(base + '#appendix', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready && window.__oneToken.route === 'appendix');
+    await page.locator('#apScenes a[href$="#hall-1a"]').click();
+    await page.waitForFunction(() => window.__scenes?.id === 'hall-1a' && window.__scenes.stage.frames > 0, null, { timeout: 60000 });
+    assert.equal(await page.evaluate(() => window.__scenes.playing), false, 'reduced motion opens a scene paused');
+
+    const settled = async () => {
+      await page.waitForFunction(() => document.getElementById('slot').classList.contains('is-live') && !window.__scenes.stage.moving);
+      await page.waitForTimeout(300);
+      return page.locator('.plate').screenshot();
+    };
+    const hall = await settled();
+    await page.locator('#index a[href="#diagram-7.2"]').click();
+    await page.waitForFunction(() => window.__scenes.id === 'diagram-7.2' && window.__scenes.stage.step === '7.2');
+    assert.equal(hall.equals(await settled()), false, 'the plate shows the chosen scene');
+
+    await page.locator('#next').click();
+    await page.waitForFunction(() => window.__scenes.id === 'diagram-7.3');
+    await page.locator('#play').click();
+    await page.waitForFunction(() => window.__scenes.playing && window.__scenes.position > 0.55);
+    await page.locator('#scrub').fill('250');
+    assert.deepEqual(await page.evaluate(() => [window.__scenes.playing, window.__scenes.position]), [false, 0.25], 'dragging pauses and seeks');
+    assert.equal(await page.locator('#deepLink').getAttribute('href'), '../index.html#step-7.3');
+    assert.deepEqual(errors, [], `Scene library console errors: ${errors.join('; ')}`);
+    console.log('Scene library: Appendix link, drawing, play, drag and Deep link passed');
+  } finally {
+    await page.close();
+  }
+}
+
 async function verifyOfflineFileMode(browser) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await context.setOffline(true);
@@ -337,13 +374,18 @@ async function verifyOfflineFileMode(browser) {
     await page.waitForFunction(() => window.__ready);
     assert.equal(await page.locator('#lab-bpe').evaluate((d) => d.open), true);
 
+    const scenesUrl = pathToFileURL(path.join(ROOT, 'scenes/index.html')).href + '#hall-7c';
+    await page.goto(scenesUrl, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready && window.__scenes.id === 'hall-7c' && window.__scenes.stage.frames > 0, null, { timeout: 60000 });
+    assert.equal(await page.evaluate(() => window.__scenes.stage.failed), false, 'file:// scene library draws');
+
     const sourcesUrl = pathToFileURL(path.join(ROOT, 'sources/index.html')).href;
     await page.goto(sourcesUrl, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__ready);
     assert.equal(await page.locator('#srcList li').count(), require('../shared/engine/deep-details.js').sources.length);
 
     assert.deepEqual(errors, [], `Offline file:// console errors: ${errors.join('; ')}`);
-    console.log('Offline file:// verification passed for root, Story 3D band, Deep, Labs, and Sources');
+    console.log('Offline file:// verification passed for root, Story 3D band, Deep, Labs, Scenes, and Sources');
   } finally {
     await context.close();
   }
@@ -540,6 +582,7 @@ module.exports = {
   verifySkipLinkKeepsPath,
   verifyLegacyLandings,
   verifyDeepWithoutBundledThree,
+  verifySceneLibrary,
   verifyOfflineFileMode,
   verifySimpleWarp,
 };
