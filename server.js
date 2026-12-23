@@ -11,6 +11,7 @@ const PUBLIC_DIRS = [
   'labs',
   'sources',
   'everyday',
+  'scenes',
   'simple',
   'one-token',
   'end-to-end-swiss',

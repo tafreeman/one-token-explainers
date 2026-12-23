@@ -123,6 +123,7 @@ test('static server serves all explainers, redirects bare dirs, and blocks priva
       '/labs',
       '/sources',
       '/everyday',
+      '/scenes',
       '/simple',
       '/one-token',
       '/end-to-end-swiss',

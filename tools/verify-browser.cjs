@@ -14,6 +14,7 @@ const {
   verifySkipLinkKeepsPath,
   verifyLegacyLandings,
   verifyDeepWithoutBundledThree,
+  verifySceneLibrary,
   verifyOfflineFileMode,
   verifySimpleWarp,
 } = require('./simple-browser.cjs');
@@ -381,6 +382,7 @@ const BROWSER_CHECKS = [
   [['paths', 'simple', 'legacy'], verifySkipLinkKeepsPath],
   [['paths', 'simple', 'legacy'], verifyLegacyLandings],
   [['paths', 'simple', 'legacy'], verifyDeepWithoutBundledThree],
+  [['scenes', 'simple'], verifySceneLibrary],
   [['offline', 'simple'], verifyOfflineFileMode],
   [['observatory', 'simple'], verifyObservatoryFlythroughAndContext],
   [['observatory', 'simple'], verifyObservatoryControls],
