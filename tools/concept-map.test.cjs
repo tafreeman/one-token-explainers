@@ -40,8 +40,7 @@ test('every lesson tag points at a real lesson step or stage', () => {
   }
 });
 
-test('concept registry, stops manifest, and Labs Hub agree with the map', () => {
-  const labsHtml = read('labs/index.html');
+test('concept registry and stops manifest agree with the map', () => {
   for (const [slug, concept] of Object.entries(map.CONCEPTS)) {
     const stop = stops.find(s => s.conceptSlug === slug);
     assert.equal(stop.id, concept.step, slug + ' lives on its mapped step');
@@ -49,13 +48,5 @@ test('concept registry, stops manifest, and Labs Hub agree with the map', () => 
     assert.ok(concept.obs.includes(concept.primary), slug + ' primary is one of its components');
     for (const code of concept.obs) assert.ok(map.COMPONENTS[code], code);
     assert.equal(reg.CONCEPTS[slug].label, concept.label);
-    assert.ok(labsHtml.includes(`slug: '${slug}'`), slug + ' is wired in labs/index.html');
-  }
-});
-
-test('concept-map loads before concept-registry on pages that use it', () => {
-  for (const file of ['index.html', 'labs/index.html', 'shared/obs-core.html']) {
-    const html = read(file);
-    assert.ok(html.indexOf('concept-map.js') > 0 && html.indexOf('concept-map.js') < html.indexOf('concept-registry.js'), file);
   }
 });

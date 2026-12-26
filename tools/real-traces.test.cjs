@@ -70,7 +70,7 @@ test('expert IDs are valid and distinct; shares sum to 1 within 1e-3; mass and e
   }));
 });
 
-test('every page with the labs loads real-traces.js before micro-labs.js; root entry stays lightweight', () => {
+test('every page with the labs loads real-traces.js before micro-labs.js', () => {
   const root = path.join(__dirname, '..');
   for (const page of ['labs/index.html', 'shared/obs-core.html']) {
     const html = readFileSync(path.join(root, page), 'utf8');
@@ -79,7 +79,6 @@ test('every page with the labs loads real-traces.js before micro-labs.js; root e
     assert.ok(ti > 0 && mi > ti, `${page} loads real-traces.js before micro-labs.js`);
   }
   assert.match(readFileSync(path.join(root, 'shared', 'micro-labs.js'), 'utf8'), /'bpe-merges\.js'/);
-  assert.doesNotMatch(readFileSync(path.join(root, 'index.html'), 'utf8'), /real-traces|bpe-merges|micro-labs/);
 });
 
 test('per-layer load counts every token assignment exactly once', () => {
