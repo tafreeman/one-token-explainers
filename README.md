@@ -132,7 +132,7 @@ npm run verify:graphics
 
 Useful options:
 
-- Run part of the browser check: `npm run verify:browser -- --only=paths,layout`. The section names (`paths`, `layout`, `legacy`, `observatory`, `scenes`, `offline`, `everyday`, `simple`) are used near the top of [`tools/verify-browser.cjs`](tools/verify-browser.cjs).
+- Run part of the browser check: `npm run verify:browser -- --only=paths,layout`. The section names (`paths`, `layout`, `legacy`, `observatory`, `scenes`, `offline`, `everyday`, `labs`, `simple`) are used near the top of [`tools/verify-browser.cjs`](tools/verify-browser.cjs).
 - Keep the layout screenshots: set `JOURNEY_SCREENSHOTS` to a folder path.
 
 The browser check is not a full accessibility audit. It runs in desktop Chromium with phone-sized windows, not on real phones.

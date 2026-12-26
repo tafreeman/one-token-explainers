@@ -374,6 +374,75 @@ async function verifyEverydayTour(browser, base) {
   }
 }
 
+// The labs mark a chosen or changed value in the token's orange. The pulse is read in the task that starts it,
+// so a slow runner cannot miss it; the chosen chip is waited for, however long its own pulse takes to settle.
+async function verifyLabFeedback(browser, base) {
+  // One chip row per stylesheet rule: micro-labs.css, component-math.css, and the two in learning-panels.css.
+  const chips = {
+    mix: '.ml-tokens button',
+    optimizer: '.component-math button',
+    loss: '.learning-chip',
+    handover: '.learning-handover .learning-chip',
+  };
+  for (const [mode, reducedMotion, still] of [['motion', 'no-preference', false], ['reduced motion', 'reduce', true], ['html.rm', 'no-preference', true]]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion });
+    try {
+      const errors = [];
+      page.on('console', (msg) => { if (failsGate(msg)) errors.push(msg.text()); });
+      page.on('pageerror', (err) => errors.push(err.message));
+      await page.goto(base + 'labs/index.html', { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__ready);
+      const orange = await page.evaluate((rm) => {
+        document.documentElement.classList.toggle('rm', rm);
+        const probe = document.body.appendChild(document.createElement('i'));
+        const read = (name) => { probe.style.backgroundColor = `var(${name})`; return getComputedStyle(probe).backgroundColor; };
+        const colors = { changed: read('--ml-orange'), chosen: read('--ml-orange-hi') };
+        probe.remove();
+        return colors;
+      }, mode === 'html.rm');
+      assert.notEqual(orange.changed, orange.chosen, 'the two oranges are defined and differ');
+
+      const background = (locator, color, what) => locator.evaluate((node, want) => new Promise((resolve) => {
+        const until = performance.now() + 20000;
+        const look = () => {
+          const now = getComputedStyle(node).backgroundColor;
+          if (now === want || performance.now() > until) resolve(now); else requestAnimationFrame(look);
+        };
+        look();
+      }), color).then((seen) => assert.equal(seen, color, `${what} (${mode})`));
+
+      for (const id of [...Object.keys(chips), 'kl']) {
+        await page.evaluate((lab) => { document.getElementById('lab-' + lab).open = true; }, id);
+        await page.waitForSelector(`#lab-${id} .lab-host svg`);
+      }
+      for (const [id, selector] of Object.entries(chips)) {
+        const row = page.locator(`#lab-${id} ${selector}`);
+        await row.first().click();
+        await row.last().click();
+        assert.equal(await row.last().getAttribute('aria-pressed'), 'true', `${id}: the clicked chip is chosen`);
+        await background(row.last(), orange.chosen, `${id}: the chosen chip settles to its orange`);
+        assert.equal(await row.first().getAttribute('aria-pressed'), 'false', `${id}: the earlier choice is dropped`);
+        assert.notEqual(await row.first().evaluate((node) => getComputedStyle(node).backgroundColor), orange.chosen, `${id}: only the chosen chip is orange (${mode})`);
+      }
+      for (const value of ['.ml-value', '.ml-num']) {
+        await background(page.locator(`#lab-kl ${value}`).first(), orange.chosen, `${value} sits on the orange`);
+      }
+
+      const pulse = await page.evaluate(() => {
+        const nodes = ['.ml-value', 'svg rect', 'svg text'].map((s) => document.querySelector('#lab-kl .lab-host ' + s));
+        window.MicroLabs.flashAll(nodes);
+        return { names: nodes.map((n) => getComputedStyle(n).animationName), background: getComputedStyle(nodes[0]).backgroundColor };
+      });
+      if (still) assert.deepEqual(pulse, { names: ['none', 'none', 'none'], background: orange.changed }, `${mode}: a change is a static highlight`);
+      else assert.deepEqual(pulse.names, ['ml-flash', 'ml-flash-fill', 'ml-flash-text'], 'a change pulses');
+      assert.deepEqual(errors, [], `Lab feedback errors (${mode}): ${errors.join('; ')}`);
+    } finally {
+      await page.close();
+    }
+  }
+  console.log('Labs mark chosen and changed values in orange, without animation under reduced motion');
+}
+
 // Each check runs when --only names one of its sections, or when --only is absent.
 const BROWSER_CHECKS = [
   [['layout', 'simple'], verifyLayoutAndAxe],
@@ -390,6 +459,7 @@ const BROWSER_CHECKS = [
   [['paths', 'simple', 'steps'], verifyDeepStepsPlay],
   [['paths', 'simple'], verifyAudioStudioWithoutKey],
   [['everyday', 'simple'], verifyEverydayTour],
+  [['labs', 'simple'], verifyLabFeedback],
 ];
 
 async function main() {
