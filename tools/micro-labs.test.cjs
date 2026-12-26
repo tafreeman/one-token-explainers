@@ -436,7 +436,8 @@ test('under prefers-reduced-motion setValue snaps and flash is only a static hig
   }
 });
 
-test('orange token marks selected and changed state; reduced motion removes the animation; text on orange is legible', () => {
+// Where the orange appears, and that reduced motion stills it, is checked on the page: verifyLabFeedback in tools/verify-browser.cjs.
+test('text on the orange token is legible', () => {
   const css = readFileSync(path.join(root, 'shared/micro-labs.css'), 'utf8');
   const hex = name => css.match(new RegExp('--' + name + ': *(#[0-9a-fA-F]{6})'))[1];
   const [orange, orangeHi, ink] = [hex('ml-orange'), hex('ml-orange-hi'), hex('ml-orange-ink')];
@@ -447,15 +448,6 @@ test('orange token marks selected and changed state; reduced motion removes the 
   const ratio = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
   assert.ok(ratio(ink, orange) >= 4.5, 'ink on #E5672F ' + ratio(ink, orange).toFixed(2));
   assert.ok(ratio(ink, orangeHi) >= 4.5, 'ink on #F2A65A ' + ratio(ink, orangeHi).toFixed(2));
-  assert.match(css, /\.ml-tokens button\[aria-pressed=true\][^{]*\{[^}]*background: var\(--ml-orange-hi\)/);
-  assert.match(css, /\.ml-value,\.ml-num \{ background: var\(--ml-orange-hi\)/);
-  assert.match(css, /\.is-changed \{ animation: ml-flash 650ms/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.is-changed,svg \.is-changed,svg text\.is-changed \{ animation: none \}/);
-  assert.match(css, /html\.rm \.is-changed,html\.rm svg \.is-changed,html\.rm svg text\.is-changed \{ animation: none \}/);
-  for (const file of ['shared/learning-panels.css', 'shared/component-math.css']) {
-    const src = readFileSync(path.join(root, file), 'utf8');
-    assert.match(src, /\[aria-pressed="true"\]\s*\{[^}]*background: var\(--ml-orange-hi/, file + ' selected chips use the orange token');
-  }
 });
 
 /* ---------- labs page mount contracts: window.JourneyMath and a bare handover container ---------- */
