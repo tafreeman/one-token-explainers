@@ -294,7 +294,7 @@ async function verifyPathsAndInteractions(browser, base) {
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     assert.deepEqual(await page.evaluate(() => window.__scrolled), [], 'phase link is not overridden by the ?lab= query');
 
-    // Muon (window.JourneyMath), handover (bare container) and steering labs must draw real content, not an empty host.
+    // Muon (window.JourneyMath), handover (bare container) and steering labs must draw a figure. verifyLabsHub opens the rest.
     for (const id of ['optimizer', 'handover', 'steering']) {
       await page.evaluate((labId) => { document.getElementById('lab-' + labId).open = true; }, id);
       await page.waitForFunction((labId) => document.querySelector('#lab-' + labId + ' .lab-host svg'), id);

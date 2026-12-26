@@ -159,16 +159,14 @@ test('Guided Tour and Story offer the same component labs at all twelve lab stop
   assert.deepEqual(lab.storyStops, expected);
 });
 
-test('every Break lab is mapped in concept-registry, Observatory, and Labs Hub', () => {
+test('every Break lab is mapped in concept-registry and the Observatory', () => {
   const reg = require('../shared/concept-registry.js');
-  const labsHtml = readFileSync(path.join(root, 'labs/index.html'), 'utf8');
   const breaks = {'moe-router': 'moe', 'prefill-decode': 'pd', 'utf8-sse': 'stream', 'mcp-loop': 'cache'};
   for (const [slug, name] of Object.entries(breaks)) {
     const c = reg.CONCEPTS[slug];
     assert.equal(c.lab, name, slug + ' registry lab');
     assert.ok(lab.storyStops[c.storyStop]?.includes(name), slug + ' Story stop ' + c.storyStop);
     for (const code of reg.map.CONCEPTS[slug].obs) assert.ok(lab.components[code]?.includes(name), slug + ' Observatory ' + code);
-    assert.ok(labsHtml.includes(`id: '${name}'`), slug + ' wired in labs/index.html');
   }
 });
 
@@ -359,10 +357,9 @@ test('TP/EP sharding traffic is zero unsharded and grows with group size and bat
   close(lab.shardComm(16, 1, 32).epBytes, lab.GB200.layers * lab.roofline(4096, 16, 32).decode.nvBytes);
 });
 
-test('lab stays below 75 KB; root entry stays independent of micro-labs', () => {
+test('lab stays below 75 KB', () => {
   const size = statSync(path.join(root, 'shared', 'micro-labs.js')).size;
   assert.ok(size < 75000, size);
-  assert.doesNotMatch(readFileSync(path.join(root, 'index.html'), 'utf8'), /micro-labs/);
 });
 
 /* ---------- change feedback: MicroLabs.flash / setValue and the orange selected state ---------- */
@@ -436,19 +433,7 @@ test('under prefers-reduced-motion setValue snaps and flash is only a static hig
   }
 });
 
-// Where the orange appears, and that reduced motion stills it, is checked on the page: verifyLabFeedback in tools/verify-browser.cjs.
-test('text on the orange token is legible', () => {
-  const css = readFileSync(path.join(root, 'shared/micro-labs.css'), 'utf8');
-  const hex = name => css.match(new RegExp('--' + name + ': *(#[0-9a-fA-F]{6})'))[1];
-  const [orange, orangeHi, ink] = [hex('ml-orange'), hex('ml-orange-hi'), hex('ml-orange-ink')];
-  assert.equal(orange.toUpperCase(), '#E5672F');
-  assert.equal(orangeHi.toUpperCase(), '#F2A65A');
-  const lum = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255)
-    .map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
-  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + .05) / (Math.min(lum(a), lum(b)) + .05);
-  assert.ok(ratio(ink, orange) >= 4.5, 'ink on #E5672F ' + ratio(ink, orange).toFixed(2));
-  assert.ok(ratio(ink, orangeHi) >= 4.5, 'ink on #F2A65A ' + ratio(ink, orangeHi).toFixed(2));
-});
+// Where the orange appears, that its text is legible, and that reduced motion stills it, is checked on the page: verifyLabFeedback in tools/verify-browser.cjs.
 
 /* ---------- labs page mount contracts: window.JourneyMath and a bare handover container ---------- */
 
@@ -460,9 +445,6 @@ test('component-math publishes JourneyMath on window for the labs page and still
   for (const name of ['optimizer', 'vectorDrawer', 'activationSlice', 'steerCircuit', 'muonSpectrum']) {
     assert.equal(typeof sandbox.window.JourneyMath[name], 'function', 'window.JourneyMath.' + name);
   }
-  const labsHtml = readFileSync(path.join(root, 'labs/index.html'), 'utf8');
-  assert.ok(labsHtml.includes('window.JourneyMath.optimizer()') && labsHtml.includes('window.JourneyMath.vectorDrawer()'),
-    'the labs page reads JourneyMath from window');
 });
 
 function loadHandoverDom() {

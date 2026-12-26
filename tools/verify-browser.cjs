@@ -301,6 +301,8 @@ async function verifyDeepStepsPlay(browser, base) {
     await cue(page, at, 0.5);
     await drew(page, clip.stepIds[0]);
     await idle(page);
+    const labCode = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).filter((name) => /real-traces|bpe-merges|micro-labs/.test(name)));
+    assert.deepEqual(labCode, [], 'the journey never loads the lab code');
     assert.deepEqual(errors, [], `Deep steps errors: ${errors.join('; ')}`);
   } finally {
     await page.close();
@@ -376,6 +378,46 @@ async function verifyEverydayTour(browser, base) {
 
 // The labs mark a chosen or changed value in the token's orange. The pulse is read in the task that starts it,
 // so a slow runner cannot miss it; the chosen chip is waited for, however long its own pulse takes to settle.
+// WCAG contrast between two computed `rgb(r, g, b)` colors.
+function contrast({ color, background }) {
+  const [text, fill] = [color, background].map((rgb) => {
+    const [r, g, b] = rgb.match(/[\d.]+/g).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  });
+  return (Math.max(text, fill) + 0.05) / (Math.min(text, fill) + 0.05);
+}
+
+// Every concept link opens the lab the registry names, and every lab draws something when it opens.
+async function verifyLabsHub(browser, base) {
+  const { CONCEPTS } = require('../shared/concept-registry.js');
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    const errors = [];
+    page.on('console', (msg) => { if (failsGate(msg)) errors.push(msg.text()); });
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.goto(base + 'labs/index.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => window.__ready);
+    for (const [slug, { lab }] of Object.entries(CONCEPTS)) {
+      await page.evaluate((hash) => {
+        for (const open of document.querySelectorAll('.lab-item[open]')) open.open = false;
+        location.hash = hash;
+      }, 'concept=' + slug);
+      await page.waitForSelector('.lab-item[open]');
+      const opened = await page.evaluate(() => [...document.querySelectorAll('.lab-item[open]')].map((d) => d.id));
+      assert.deepEqual(opened, ['lab-' + lab], `#concept=${slug} opens its lab`);
+    }
+    await page.evaluate(() => { for (const item of document.querySelectorAll('.lab-item')) item.open = true; });
+    // Mounting runs on the toggle event, one task after a lab opens.
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 500)));
+    const blank = await page.evaluate(() => [...document.querySelectorAll('.lab-item')].filter((d) => !d.querySelector('.lab-host').textContent.trim()).map((d) => d.id));
+    assert.deepEqual(blank, [], 'no lab opens blank');
+    assert.deepEqual(errors, [], `Labs errors: ${errors.join('; ')}`);
+  } finally {
+    await page.close();
+  }
+  console.log('Every concept link opens its lab, and every lab draws');
+}
+
 async function verifyLabFeedback(browser, base) {
   // One chip row per stylesheet rule: micro-labs.css, component-math.css, and the two in learning-panels.css.
   const chips = {
@@ -421,6 +463,8 @@ async function verifyLabFeedback(browser, base) {
         await row.last().click();
         assert.equal(await row.last().getAttribute('aria-pressed'), 'true', `${id}: the clicked chip is chosen`);
         await background(row.last(), orange.chosen, `${id}: the chosen chip settles to its orange`);
+        const chosen = contrast(await row.last().evaluate((node) => { const { color, backgroundColor } = getComputedStyle(node); return { color, background: backgroundColor }; }));
+        assert.ok(chosen >= 4.5, `${id}: text on the chosen orange has contrast ${chosen.toFixed(2)} (${mode})`);
         assert.equal(await row.first().getAttribute('aria-pressed'), 'false', `${id}: the earlier choice is dropped`);
         assert.notEqual(await row.first().evaluate((node) => getComputedStyle(node).backgroundColor), orange.chosen, `${id}: only the chosen chip is orange (${mode})`);
       }
@@ -431,9 +475,10 @@ async function verifyLabFeedback(browser, base) {
       const pulse = await page.evaluate(() => {
         const nodes = ['.ml-value', 'svg rect', 'svg text'].map((s) => document.querySelector('#lab-kl .lab-host ' + s));
         window.MicroLabs.flashAll(nodes);
-        return { names: nodes.map((n) => getComputedStyle(n).animationName), background: getComputedStyle(nodes[0]).backgroundColor };
+        return { names: nodes.map((n) => getComputedStyle(n).animationName), background: getComputedStyle(nodes[0]).backgroundColor, color: getComputedStyle(nodes[0]).color };
       });
-      if (still) assert.deepEqual(pulse, { names: ['none', 'none', 'none'], background: orange.changed }, `${mode}: a change is a static highlight`);
+      if (still) assert.ok(contrast(pulse) >= 4.5, `${mode}: text on the changed orange has contrast ${contrast(pulse).toFixed(2)}`);
+      if (still) assert.deepEqual([pulse.names, pulse.background], [['none', 'none', 'none'], orange.changed], `${mode}: a change is a static highlight`);
       else assert.deepEqual(pulse.names, ['ml-flash', 'ml-flash-fill', 'ml-flash-text'], 'a change pulses');
       assert.deepEqual(errors, [], `Lab feedback errors (${mode}): ${errors.join('; ')}`);
     } finally {
@@ -459,6 +504,7 @@ const BROWSER_CHECKS = [
   [['paths', 'simple', 'steps'], verifyDeepStepsPlay],
   [['paths', 'simple'], verifyAudioStudioWithoutKey],
   [['everyday', 'simple'], verifyEverydayTour],
+  [['labs', 'simple'], verifyLabsHub],
   [['labs', 'simple'], verifyLabFeedback],
 ];
 
