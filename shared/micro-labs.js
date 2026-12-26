@@ -537,7 +537,7 @@
       const len = 2 ** ctl.value, v = kvFootprints(len);
       const rows = [['Full MHA', v.mha], ['GQA', v.gqa], ['MLA toy baseline', v.mla], ['V4 fitted estimate', v.v4]];
       const wOf = b => Math.max(3, Math.min(150, Math.round((Math.log2(Math.max(.125, b / 1048576)) + 3) * 9.8)));
-      rows.forEach(([name, bytes], i) => {
+      rows.forEach(([, bytes], i) => {
         const w = wOf(bytes), mib = +(bytes / 1048576).toFixed(2);
         setA(bars[i].fill, {width: w});
         if (bars[i].win) setA(bars[i].win, {width: Math.max(2, Math.round(w * Math.min(1, (Math.min(len, 128) * 768) / bytes)))});
@@ -567,7 +567,7 @@
     const pick = (label, items, key) => {
       const s = el('select'), l = el('label', label + ' ', 'ml-pick');
       items.forEach((x, i) => { const o = el('option', x); o.value = String(i); s.append(o); });
-      s.onchange = () => { st[key] = Number(s.value); if (key === 'p') { st.t = 0; tokens(); } paint(); };
+      s.onchange = () => { st[key] = Number(s.value); if (key === 'p') { st.t = 0; drawTokens(); } paint(); };
       l.append(s); real.append(l);
     };
     pick('Prompt', T.prompts.map(p => p.text), 'p');
@@ -583,7 +583,7 @@
     note(real, 'Measured, not simulated: ' + T.modelId + ' @ ' + T.revision.slice(0, 7) + ', extracted ' + T.extractedAt + '. ' +
       T.numRouted + ' routed experts' + (T.numShared ? ' + ' + T.numShared + ' shared (always on, right)' : '') + ', top-' + T.topK +
       '. A smaller open model, not DeepSeek-V4-Pro’s 384-expert router.').classList.add('ml-prov');
-    function tokens() {
+    function drawTokens() {
       toks.replaceChildren(...T.prompts[st.p].tokens.map((t, i) => {
         const b = btn(t.replace(/^ /, '␣'), undefined, i === st.t);
         b.onclick = () => { st.t = i; paint(); };
@@ -611,7 +611,7 @@
         '\nThis layer over all ' + T.prompts.length + ' prompts: ' + load.filter(Boolean).length + '/' + T.numRouted +
         ' experts used · busiest E' + busiest + ' took ' + top + ' of ' + load.reduce((s, c) => s + c, 0) + ' picks';
     }
-    tokens();
+    drawTokens();
   }
 
   const routing = {k: 6, bias: 1};

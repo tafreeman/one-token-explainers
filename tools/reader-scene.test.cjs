@@ -86,7 +86,7 @@ test('Spatial phone opening preserves its complete lens at the start of a lesson
 });
 
 function position(id, extra = {}) {
-  const stop = stops.find(stop => stop.id === id);
+  const stop = stops.find(s => s.id === id);
   const state = {...stop, stepId: id, localT: 0, camera: 'director', settings: {}, ...extra};
   state.diagramPose = stop.diagramPose[0] + (stop.diagramPose[1] - stop.diagramPose[0]) * state.localT;
   return state;

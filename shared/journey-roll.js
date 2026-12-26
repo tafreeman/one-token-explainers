@@ -472,14 +472,14 @@
     }
 
     // The callout's name must not cover what it names: no drawing label, and never the token.
-    function placeName(box, size, view, keep) {
+    function placeName(box, nameSize, view, keep) {
       if (!live || !live.built) return null;
       const { svg } = live.built, seen = (n) => { let o = 1; for (let e = n; e && e !== svg; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o > 0.35; };
       const rect = (n) => { const r = n.getBoundingClientRect(); return { x: r.left - view.left, y: r.top - view.top, w: r.width, h: r.height }; };
       const taken = [...svg.querySelectorAll('text')].filter((n) => n.textContent.trim() && seen(n)).map(rect);
       if (!token.hidden) taken.push(rect(token));
       tools.forEach((n) => { if (n.offsetWidth) taken.push(rect(n)); }); // nor hide behind a switch that sits on the stage
-      return nameSpot(box, size, { w: view.width, h: view.height }, taken, keep);
+      return nameSpot(box, nameSize, { w: view.width, h: view.height }, taken, keep);
     }
 
     // One frame. `told` is the stop being narrated and how far its clip has run. Returns true while still settling.

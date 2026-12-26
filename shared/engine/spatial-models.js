@@ -3,7 +3,6 @@
   'use strict';
 
   function create(THREE) {
-    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
     const dummy = new THREE.Object3D();
 
     function roundedRect(width, height, radius) {

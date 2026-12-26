@@ -368,9 +368,9 @@
 
     /* Hosts can dock their own token marker onto the drawing: the slot carries the token's projected
        position as --tok-x / --tok-y (px from its top-left) and data-tok="1" while that point is on screen. */
-    function publishToken(slot, token, camera, w, h) {
-      if (!token || !camera) { delete slot.dataset.tok; return; }
-      const point = token.clone().project(camera);
+    function publishToken(slot, bead, camera, w, h) {
+      if (!bead || !camera) { delete slot.dataset.tok; return; }
+      const point = bead.clone().project(camera);
       const x = (point.x + 1) * w / 2, y = (1 - point.y) * h / 2;
       const inside = point.z >= -1 && point.z <= 1 && x >= 0 && x <= w && y >= 0 && y <= h;
       if (!inside) { delete slot.dataset.tok; return; }
@@ -993,7 +993,7 @@
         }
       }
 
-      let candidate = null;
+      let candidate;
       if (scrollState?.slot) {
         candidate = typeof scrollState.slot === 'string'
           ? document.querySelector(scrollState.slot)
@@ -1047,7 +1047,7 @@
         software = /swiftshader|basic render|warp|llvmpipe|softpipe|software/i.test(label);
         cpuDriver = /basic render|warp|llvmpipe|softpipe/i.test(label);
         gl.getExtension('WEBGL_lose_context')?.loseContext();
-      } catch {}
+      } catch { /* the probe is advisory; the renderer below reports a real failure */ }
       if (cpuDriver && qualityParam !== 'high') qualityTier = 'low';
 
       renderer = new THREE.WebGLRenderer({

@@ -3,9 +3,6 @@
 (() => {
 'use strict';
 const NS = 'http://www.w3.org/2000/svg';
-const doc = document.documentElement;
-const $ = (s, r) => (r || document).querySelector(s);
-const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const expo = t => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
@@ -23,8 +20,6 @@ function ok2rgb(o) { const l = Math.pow(o[0] + 0.3963377774 * o[1] + 0.215803757
 const ACC_DIR = (() => { const o = rgb2ok([55, 104, 121]), h = Math.hypot(o[1], o[2]) || 1; return [o[1] / h, o[2] / h]; })();
 function mixOK(a, b, t, tint) { const A = rgb2ok(a), B = rgb2ok(b), o = A.map((v, i) => v + (B[i] - v) * t); if (tint) { const k = tint * Math.sin(Math.PI * t); o[1] += ACC_DIR[0] * k; o[2] += ACC_DIR[1] * k; } return ok2rgb(o); }
 const blendOf = t => sstep(clamp((t - 0.3) / 0.4));
-function cubicBez(x1, y1, x2, y2) { const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by; const X = t => ((ax * t + bx) * t + cx) * t, Y = t => ((ay * t + by) * t + cy) * t, dX = t => (3 * ax * t + 2 * bx) * t + cx; return x => { let t = x; for (let i = 0; i < 8; i++) { const d = dX(t); if (Math.abs(d) < 1e-6) break; t = clamp(t - (X(t) - x) / d); } return Y(t); }; }
-const MODE_EASE = cubicBez(0.16, 1, 0.3, 1), MODE_DUR = 0.45;
 const rgb = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
 const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a.toFixed(3)})`;
 const lumOf = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
@@ -37,7 +32,6 @@ const tr = (n, s) => n.setAttribute('transform', s);
 const WHITE = [255, 255, 255], NAVY = [18, 58, 99], DARKI = [29, 36, 51];
 
 const qs = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
-const SHOT = qs.get('shot');
 let RM = (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) || qs.get('rm') === '1';
 function setReducedMotion(v) { RM = Boolean(v); }
 

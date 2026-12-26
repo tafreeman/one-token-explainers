@@ -108,7 +108,9 @@
     }
 
     let state = 'idle', k = 0, elapsed = 0, rate = 1, muted = false, voice = !!synth, captions = true;
-    let done = false, speaking = false, spokenAt = 0, token = 0, utterance = null, raf = 0, last = 0, shownSecond = -1;
+    let done = false, speaking = false, spokenAt = 0, token = 0, raf = 0, last = 0, shownSecond = -1;
+    // eslint-disable-next-line no-unused-vars -- held, never read: a browser can drop an utterance nothing refers to
+    let utterance = null;
     let glideFrom = 0, glideT = 0, scrubStop = -1, scrubP = 0;
     let activeClipSrc = '', audioPlaying = false;
     const bar = ui.play.closest('.beat-bar');
@@ -169,7 +171,7 @@
     function stopRecorded() {
       audioPlaying = false;
       if (player) {
-        try { player.pause(); } catch (_) { /* ignore */ }
+        try { player.pause(); } catch { /* ignore */ }
       }
     }
     function hush() {
@@ -211,7 +213,7 @@
       player.muted = muted;
       const drift = Math.abs((player.currentTime || 0) - cue.offset);
       if (!sameClip || forceSeek || drift > 0.45 || player.paused) {
-        try { player.currentTime = cue.offset; } catch (_) { /* wait for metadata */ }
+        try { player.currentTime = cue.offset; } catch { /* wait for metadata */ }
       }
       player.onended = () => {
         if (mine === token) {
@@ -325,7 +327,7 @@
       last = now;
       glideT += dt * rate;
       const cue = cues[k];
-      let advance = false;
+      let advance;
 
       if (cue.kind === 'say' && cue.clip && audioPlaying && player && !muted) {
         const curTime = player.currentTime || 0;

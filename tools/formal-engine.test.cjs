@@ -688,12 +688,12 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       OneTokenNarration: { quick: MANIFESTS.quick, story: MANIFESTS.story, deep: MANIFESTS.deep },
       ReaderManifest: StopsManifest, // in the browser the Deep bundle loads stops-manifest.js before the path renders
       SpineStagePool: {
-        create(opts) {
+        create(poolOpts) {
           return {
             sync(st) { poolCalls.push(st); },
             setToken() {},
             stats() { return { calls: poolCalls.length }; },
-            opts,
+            opts: poolOpts,
           };
         },
       },
@@ -2656,7 +2656,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
           ch4.render(p, 0, 0.016);
           const vb = String(rootSvg.getAttribute('viewBox') || '').split(/\s+/).map(Number);
           assert.equal(vb.length, 4, `ch4 invalid viewBox at p=${p}`);
-          const [vx, vy, vw, vh] = vb;
+          const [vx, , vw, vh] = vb;
           assert.ok(vb.every(Number.isFinite) && vw > 0 && vh > 0, `ch4 non-finite viewBox at p=${p}`);
           assert.ok(vx <= -28 + 0.2, `ch4 left edge clipped (${vx} > -28) at p=${p}, aspect=${aspect}, m=${mode}`);
           assert.ok(vx + vw >= expectedRight - 0.2, `ch4 right edge clipped (${(vx + vw).toFixed(1)} < ${expectedRight}) at p=${p}, aspect=${aspect}, m=${mode}`);

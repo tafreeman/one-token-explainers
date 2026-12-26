@@ -22,7 +22,7 @@ function spatial() {
 }
 
 function position(id, localT = .5) {
-  const stop = stops.find(stop => stop.id === id);
+  const stop = stops.find(s => s.id === id);
   return {...stop, stepId: id, localT, camera: 'director', present: true, settings: {},
     diagramPose: stop.diagramPose[0] + (stop.diagramPose[1] - stop.diagramPose[0]) * localT};
 }

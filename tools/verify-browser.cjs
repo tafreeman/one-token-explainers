@@ -205,7 +205,7 @@ async function verifyTechnicalSwitch(browser, base) {
     for (const on of [true, false]) {
       const timed = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
       try {
-        await timed.addInitScript((v) => { try { localStorage.setItem('ot-tech', v); } catch {} }, on ? '1' : '0');
+        await timed.addInitScript((v) => { try { localStorage.setItem('ot-tech', v); } catch { /* storage off: the reader keeps its default */ } }, on ? '1' : '0');
         const run = await open(timed, `?rm=1&at=${at}#deep`);
         await run.page.clock.install();
         await run.page.evaluate(() => window.__oneToken.setPaused(false));
