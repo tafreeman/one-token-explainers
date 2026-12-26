@@ -2,7 +2,7 @@
 
 Copyright (c) 2026 tafreeman
 
-The narration audio (`assets/narration/*.mp3`), the written text and the diagrams in
+The narration audio (`shared/narration/audio/`), the written text and the diagrams in
 this repository are licensed under the
 [Creative Commons Attribution 4.0 International license (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 The full legal code is at <https://creativecommons.org/licenses/by/4.0/legalcode>.
@@ -15,7 +15,8 @@ Suggested attribution: "One Token Explainers" by tafreeman,
 
 ## Not covered
 
-Third-party material keeps its own license: Three.js (MIT), the Google Fonts families
-the pages load (SIL Open Font License or Apache 2.0, per family), and the papers and
+Third-party material keeps its own license: Three.js (MIT), the bundled fonts
+Martian Mono and Roboto Flex (SIL Open Font License, text in `shared/fonts/`), the
+fonts the 3D Observatory loads from Google Fonts (under their own licenses), and the papers and
 documentation linked from the pages. Source code is under the MIT license in
 [LICENSE](LICENSE).
