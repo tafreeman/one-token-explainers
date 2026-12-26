@@ -1,5 +1,5 @@
 /* Local assets for the matching stops in Journey Story and Guided Tour. */
-const JourneyMath = (() => {
+(() => {
   'use strict';
 
   // DeepSeek-V4 technical report §2.4, Eq. 28. On singular values the matrix
@@ -483,7 +483,6 @@ const JourneyMath = (() => {
 
   const api = {optimizer, vectorDrawer, activationSlice, steerCircuit, muonSpectrum};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  // Classic scripts keep a top-level `const` out of window; the labs page reads window.JourneyMath.
+  // The labs page reads window.JourneyMath.
   if (typeof window !== 'undefined') window.JourneyMath = api;
-  return api;
 })();

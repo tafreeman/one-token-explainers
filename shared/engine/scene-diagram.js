@@ -26,12 +26,12 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   const SP=24, LINE0=-14, LINE1=11*SP+14.5, D2R=Math.PI/180;
   const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
   const po={polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1};
-  const fill = color => new THREE.MeshStandardMaterial({ color, roughness: .76, metalness: .04, ...po });
+  const matte = color => new THREE.MeshStandardMaterial({ color, roughness: .76, metalness: .04, ...po });
   const MAT = {
-    paper: fill(colors.plate),
-    ink: fill(colors.hardwareGraphite),
+    paper: matte(colors.plate),
+    ink: matte(colors.hardwareGraphite),
     inkB: new THREE.MeshBasicMaterial({ color: colors.fault }),
-    mid: fill(colors.hardwareFrame),
+    mid: matte(colors.hardwareFrame),
     token: new THREE.MeshBasicMaterial({ color: colors.token, ...po }),
     edge: new THREE.LineBasicMaterial({ color: colors.ink }),
     ghost: new THREE.LineBasicMaterial({ color: colors.grid }),
@@ -41,10 +41,10 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     hollow: new THREE.MeshBasicMaterial({ color: colors.hardwarePale, transparent: true, opacity: 0, depthWrite: false, visible: false }),
     hollowEdge: new THREE.LineBasicMaterial({ color: colors.grid }),
     tokEdge: new THREE.LineBasicMaterial({ color: colors.mark }),
-    cache: fill(colors.cache),
+    cache: matte(colors.cache),
     cacheLine: new THREE.LineBasicMaterial({ color: colors.cache }),
-    tool: fill(colors.tool),
-    fault: fill(colors.fault),
+    tool: matte(colors.tool),
+    fault: matte(colors.fault),
     attention: new THREE.LineBasicMaterial({ color: colors.attention })
   };
   const GEO=new Map(), EDG=new Map();
@@ -146,10 +146,10 @@ const lerp=(a,b,u)=>a+(b-a)*u;
     const cut=i=>(total-off[i])/total;
     const ribPos=(i,c)=>V(BX-total+c*total+off[i]+W[i]/2,y,0);
     function piece(i,c){const k=cut(i);if(c<k) return null;const u=ease((c-k)/0.22);return V(lerp(BX+W[i]/2+0.08,slot[i],u),lerp(y,0.5,u),0);}
-    function update(c){const cc=Math.min(c,1),len=Math.max(0.001,total*(1-cc));rib.scale.x=len;rib.position.set(BX-len/2,y,0);rib.visible=cc<0.999&&!o.hideRib;pcs.forEach((b,i)=>{if(!b) return;const r=piece(i,c);if(r){b.visible=true;b.position.copy(r);}else b.visible=false;});}
+    function cutTo(c){const cc=Math.min(c,1),len=Math.max(0.001,total*(1-cc));rib.scale.x=len;rib.position.set(BX-len/2,y,0);rib.visible=cc<0.999&&!o.hideRib;pcs.forEach((b,i)=>{if(!b) return;const r=piece(i,c);if(r){b.visible=true;b.position.copy(r);}else b.visible=false;});}
     function tokPos(c){const k=cut(o.ti);if(c<k){const p=ribPos(o.ti,c);p.z=0.16;return p;}return piece(o.ti,c);}
     function tokShape(c){const k=cut(o.ti),w=W[o.ti];if(c<k) return V(w*0.9,0.62,0.24);const u=ease((c-k)/0.22);return V(w,lerp(0.62,1,u),lerp(0.24,1,u));}
-    return {update,tokPos,tokShape,slot,total,rib,pcs,piece,ribStart:()=>ribPos(o.ti,0)};
+    return {update:cutTo,tokPos,tokShape,slot,total,rib,pcs,piece,ribStart:()=>ribPos(o.ti,0)};
   }
   function blade(G,BX){G.add(at(box(0.06,2.3,1.9),BX,1.55,0),at(box(1.0,0.5,2.3),BX,2.95,0),at(box(1.0,0.12,2.3),BX,0.06,0));}
   const hollowEdges=[];
@@ -163,10 +163,10 @@ const lerp=(a,b,u)=>a+(b-a)*u;
 
   /* ---------- stations ---------- */
   const ST=[];
-  function station(i,build){const G=new THREE.Group();G.position.x=i*SP;scene.add(G);const d=build(G);const S={i,G,_t:-1,update:d.update||(()=>{}),tok:d.tok,shape:d.shape||(()=>CUBE.clone()),cam:camKeys(d.cams),labels:d.labels||[]};ST.push(S);return S;}
+  function addStation(i,build){const G=new THREE.Group();G.position.x=i*SP;scene.add(G);const d=build(G);const S={i,G,_t:-1,update:d.update||(()=>{}),tok:d.tok,shape:d.shape||(()=>CUBE.clone()),cam:camKeys(d.cams),labels:d.labels||[]};ST.push(S);return S;}
 
   // 01 CORPUS
-  station(0,G=>{
+  addStation(0,G=>{
     const zs=[-4.2,-1.4,1.4,4.2],cnt=[9,11,7,8],SX=-8.5,PT=0.14,PS=0.24,FX=-1.4,CX=6.2;
     const pg=bg(2.6,PT,1.9),M=[];zs.forEach((z,s)=>{for(let k=0;k<cnt[s];k++) M.push(mT(SX,0.12+k*PS,z));});
     G.add(instFill(pg,M),mergedEdges(pg,M));
@@ -207,7 +207,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 02 TOKENS (includes '␣Eiffel' matching “…the Eiffel Tower is in Paris.”)
-  station(1,G=>{
+  addStation(1,G=>{
     const BX=-2.4;blade(G,BX);
     // Graduated BPE caliper ticks on cutter header
     const bpeTicks=[];for(let i=-3;i<=3;i++) bpeTicks.push(V(BX+0.51,2.8,i*0.28),V(BX+0.51,3.1,i*0.28));G.add(segs(bpeTicks,MAT.edge));
@@ -241,7 +241,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 03 PRETRAIN
-  station(2,G=>{
+  addStation(2,G=>{
     const T=tower();G.add(T.G);
     const fg=bg(0.62,0.16,0.62),FM=[];for(let a=0;a<10;a++) for(let b=0;b<10;b++){const x=-4.95+a*1.1,z=-4.95+b*1.1;if(Math.abs(x)<3.4&&Math.abs(z)<3.4) continue;FM.push(mT(x,0.08,z));}
     G.add(instFill(fg,FM),mergedEdges(fg,FM,MAT.ghost));
@@ -278,7 +278,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 04 POST-TRAIN
-  station(3,G=>{
+  addStation(3,G=>{
     const PX=-4,T=tower();T.G.position.x=PX;G.add(T.G);
     const R=tower(true);R.G.scale.setScalar(0.6);R.G.position.set(-10.5,0,-5.5);G.add(R.G);
     const tether=polyline([V(PX,T.top,0),V(-10.5,R.top*0.6,-5.5)],MAT.dash);G.add(tether);
@@ -312,7 +312,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 05 RELEASE
-  station(4,G=>{
+  addStation(4,G=>{
     G.add(at(box(0.8,9,0.8),0,4.5,-4.2),at(box(0.8,9,0.8),0,4.5,4.2),at(box(0.8,0.8,9.2),0,9.4,0));
     const checks=[...Array(10)].map((_,k)=>{const b=box(0.5,0.5,0.5);b.position.set(0,10.05,-3.6+k*0.8);G.add(b);return b;});
     const scan=box(0.05,8.4,7.8);scan.position.y=4.4;G.add(scan);
@@ -334,7 +334,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 06 REQUEST (interactive Prefix Cache Mode: Hit doubled lines + suffix fast-forward vs Miss full prefill)
-  station(5,G=>{
+  addStation(5,G=>{
     const BX=-0.6;blade(G,BX);
     const W=[...Array(8).fill(0.48),0.62,0.36,0.52,1.0,0.44,1.0,0.7,0.62,0.32],TI=13;
     const C=cutter(G,{BX,W,gap:0.07,ti:TI,row0:0.0,hideRib:true});
@@ -420,7 +420,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 07 FORWARD PASS (Layer 18 sync in Step 7.3 + interactive Sparse/Dense KV Mode)
-  station(6,G=>{
+  addStation(6,G=>{
     const T=tower();G.add(T.G);
     const LA=10, LM=17, yA=T.layerY(LA), yM=T.layerY(LM);
     // Align exactly with stops-manifest.js Stage 7 boundaries: 7.1=0.06, 7.2=0.248, 7.3=0.436, 7.4=0.624, 7.5=0.812
@@ -559,7 +559,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 08 PREFILL (interactive Sparse/Dense KV Mode updates rack density & callout)
-  station(7,G=>{
+  addStation(7,G=>{
     const TX=-3,T=tower();T.G.position.x=TX;G.add(T.G);
     const K=rack();K.G.position.x=4.2;G.add(K.G);
     const NI=12,TI=9;
@@ -599,7 +599,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 09 THINK (aligned with 9.1=0.06, 9.2=0.373, 9.3=0.687)
-  station(8,G=>{
+  addStation(8,G=>{
     const TX=-5.5,T=tower();T.G.position.x=TX;G.add(T.G);
     const K=rack();K.G.position.x=0.2;G.add(K.G);K.set(36,0);
     G.add(at(box(8.8,0.1,1.7),7.7,0.05,0));
@@ -628,7 +628,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 10 DECODE (aligned with 10.1=0.06, 10.2=0.295, 10.3=0.53, 10.4=0.765)
-  station(9,G=>{
+  addStation(9,G=>{
     const TX=-6,T=tower();T.G.position.x=TX;G.add(T.G);
     const K=rack();K.G.position.x=-0.8;G.add(K.G);
     const NB=16,bgeo=bg(0.18,1,0.18),bars=new THREE.InstancedMesh(bgeo,MAT.ink,NB);bars.frustumCulled=false;G.add(bars);
@@ -665,7 +665,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 11 STREAM
-  station(10,G=>{
+  addStation(10,G=>{
     const W=[2.0,0.8,0.9,0.5,0.5,1.1,0.8],TI=5;const slot=[];let x=-11.8;W.forEach(w=>{slot.push(x+w/2);x+=w+0.1;});
     W.forEach((w,k)=>{if(k!==TI) G.add(at(box(w,1,1),slot[k],0.5,0));});
     const FX=-3.6;G.add(at(box(0.18,2.2,0.18),FX,1.1,-1.0),at(box(0.18,2.2,0.18),FX,1.1,1.0),at(box(0.18,0.18,2.18),FX,2.2,0));
@@ -691,7 +691,7 @@ const lerp=(a,b,u)=>a+(b-a)*u;
   });
 
   // 12 TOOL LOOP (Prefix Cache Hit/Miss live sync + Step 12.4 150K Compaction visual)
-  station(11,G=>{
+  addStation(11,G=>{
     const SCR=screen(),SX=-9.6;SCR.G.position.x=SX;SCR.G.rotation.y=-0.35;G.add(SCR.G);
     G.add(at(box(2.2,2.2,2.2),-3.6,1.1,0));
     G.add(segs([V(-12.4,0.01,-2.6),V(-1.9,0.01,-2.6),V(-1.9,0.01,-2.6),V(-1.9,0.01,2.6),V(-1.9,0.01,2.6),V(-12.4,0.01,2.6),V(-12.4,0.01,2.6),V(-12.4,0.01,-2.6)],MAT.ghostDash));

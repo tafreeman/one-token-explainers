@@ -312,7 +312,7 @@ const Tower = (() => {
   const mtpH = Array.from({ length: NM }, (_, i) => .1 + .45 * Math.exp(-Math.pow((i - 6) / 3, 2)) * (.5 + .5 * Math.cos(i * 1.9) ** 2));
   // gradient rings
   const rings = [0, 1, 2].map((k) => { const r = new THREE.Mesh(new THREE.TorusGeometry(2.05, .075, 8, 56), M.train); r.name = 'backprop-gradient-' + k; r.rotation.x = Math.PI / 2; g.add(r); return r; });
-  const shad = shadow(0, 0, 8, 8, .5, g);
+  shadow(0, 0, 8, 8, .5, g);
   const pale = new THREE.Color(colors.hardwarePlinth), graph = new THREE.Color(colors.hardwareSlate), flashC = new THREE.Color(HEX.token), sweepC = new THREE.Color(colors.ground), gradC = new THREE.Color(HEX.train), c = new THREE.Color();
   const tokC = new THREE.Color(HEX.token), inkC = new THREE.Color(HEX.ink2);
   modelKit.mergeStatic(g, rings);
@@ -424,7 +424,7 @@ const Post = (() => {
       const total = m.geometry.index.count;
       const n = Math.floor(total * Math.min(1, grow * 1.25) * rl / 3) * 3;
       m.geometry.setDrawRange(0, n); });
-    marks.forEach((o, i) => { const on = rl * sstep(.55, .7, frac(a * .28)); o.visible = on > .02; o.scale.setScalar(Math.max(.001, on)); });
+    marks.forEach((o) => { const on = rl * sstep(.55, .7, frac(a * .28)); o.visible = on > .02; o.scale.setScalar(Math.max(.001, on)); });
     ghost.visible = S.v.ghost > .01; tether.visible = ghost.visible; ghost.scale.y = Math.max(.001, S.v.ghost);
     cons.visible = S.v.cons > .01; cline.visible = cons.visible; cons.scale.setScalar(Math.max(.001, S.v.cons));
     demo.visible = S.v.sft > .01;
@@ -492,7 +492,7 @@ const Serve = (() => {
     roughness: .16, metalness: 0, clearcoat: 1, clearcoatRoughness: .12, envMapIntensity: .8 });
   const screenModel = modelKit.makeScreen(PM, screenMaterial);
   const scr = screenModel.g; g.add(scr); scr.position.set(X_SCREEN + 2.7, 0, 0);
-  const surf = screenModel.surface; shadow(0, 0, 6.5, 2.5, .5, scr);
+  shadow(0, 0, 6.5, 2.5, .5, scr);
   const benchModel = modelKit.makeToolBench(PM);
   const bench = benchModel.g; g.add(bench); bench.position.set(X_BENCH, 0, Z_BACK - 2.6);
   shadow(0, 0, 3.6, 2.8, .45, bench);
@@ -597,11 +597,11 @@ const Callouts = (() => {
   box(4.2 * SP, .05, .42, M.steelL, AX + 9.5 * SP, AY - .18, AZ, att);
   const keys = new THREE.InstancedMesh(BOX, M.ink, 12); att.add(keys);
   for (let i = 0; i < 12; i++) { dummy.position.set(AX + i * SP, AY, AZ); dummy.rotation.set(0, 0, 0); dummy.scale.set(.56, .3, .3); dummy.updateMatrix(); keys.setMatrixAt(i, dummy.matrix); }
-  const q = box(TOKW, .34, .34, new THREE.MeshBasicMaterial({ color: HEX.token }), AX + 12 * SP, AY, AZ, att);
+  box(TOKW, .34, .34, new THREE.MeshBasicMaterial({ color: HEX.token }), AX + 12 * SP, AY, AZ, att);
   // RoPE rotary phase ring around the Query launch position
   const ropeRing = new THREE.Mesh(new THREE.TorusGeometry(.38, .024, 8, 28), M.serve);
   ropeRing.position.set(AX + 12 * SP, AY, AZ + .2); att.add(ropeRing);
-  const future = [0, 1, 2, 3].map(i => { const e = edgesBox(.56, .3, .3, colors.hardwareFrame, att); e.position.set(AX + (13 + i) * SP + .1, AY, AZ); return e; });
+  [0, 1, 2, 3].forEach(i => { const e = edgesBox(.56, .3, .3, colors.hardwareFrame, att); e.position.set(AX + (13 + i) * SP + .1, AY, AZ); });
   // Prominent stepped Causal Mask shield + top stop-bar blocking future positions (> n)
   const mask = box(.14, 1.32, 1.08, M.train, AX + 12.55 * SP, AY + .24, AZ, att); mask.name = 'causal-mask';
   box(3.15 * SP, .075, .76, M.train, AX + 14.2 * SP, AY + .78, AZ, att);
@@ -609,12 +609,11 @@ const Callouts = (() => {
   const arcD = W.map((w, i) => { const c = new THREE.QuadraticBezierCurve3(V3(AX + 12 * SP, AY + .18, AZ), V3(AX + (i + 12) / 2 * SP, AY + 1.0 + (12 - i) * .16, AZ), V3(AX + i * SP, AY + .16, AZ)); const m = tube(c, .012 + .05 * w, bas(colors.attention), 36); m.name = 'attention-dense-' + i; att.add(m); return m; });
   const sp = new THREE.Group(); att.add(sp);
   // Compressed summary cartridges (4:1 compressed history blocks + brass latent summary header on selected top-k block)
-  const blocks = [0, 1].map(b => {
+  [0, 1].forEach(b => {
     const bx = AX + (b * 4 + 1.5) * SP;
-    const body = box(4 * SP - .18, b === 1 ? .42 : .3, .38, b === 1 ? M.ink : M.steelL, bx, AY + (b === 1 ? .05 : 0), AZ, sp);
+    box(4 * SP - .18, b === 1 ? .42 : .3, .38, b === 1 ? M.ink : M.steelL, bx, AY + (b === 1 ? .05 : 0), AZ, sp);
     if (b === 1) box(4 * SP - .28, .065, .42, M.serve, bx, AY + .29, AZ, sp);
     for (let s = -1; s <= 1; s++) box(.035, b === 1 ? .44 : .32, .42, M.steel, bx + s * .68, AY + (b === 1 ? .05 : 0), AZ, sp);
-    return body;
   });
   // CSA lightweight indexer ring perched at the indexer callout anchor
   const idxRing = new THREE.Mesh(new THREE.TorusGeometry(.28, .028, 8, 24), M.serve);
@@ -719,7 +718,7 @@ const Callouts = (() => {
       // The lab routes over its own 384-expert pool. Keep in-range picks in place and wrap any beyond this
       // spec's bank onto the next free cell, so k picks still light k distinct cells (identity for 384).
       const taken = new Set(), picks = [];
-      for (const entry of MicroLabs.routeExperts(k, bias)) {
+      for (const entry of window.MicroLabs.routeExperts(k, bias)) {
         if (taken.size >= N_EXPERTS) break;
         let id = entry.id % N_EXPERTS;
         while (taken.has(id)) id = (id + 1) % N_EXPERTS;

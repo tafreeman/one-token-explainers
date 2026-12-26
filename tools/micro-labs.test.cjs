@@ -368,7 +368,6 @@ test('lab stays below 75 KB; root entry stays independent of micro-labs', () => 
 /* ---------- change feedback: MicroLabs.flash / setValue and the orange selected state ---------- */
 
 function loadDomLabs({reduced = false, rm = false} = {}) {
-  const vm = require('node:vm');
   const classes = () => { const set = new Set(); return {set, add: c => set.add(c), remove: c => set.delete(c), contains: c => set.has(c)}; };
   const node = (text = '') => ({classList: classes(), textContent: text, isConnected: true, tagName: 'SPAN'});
   const documentElement = {classList: classes(), offsetWidth: 0};

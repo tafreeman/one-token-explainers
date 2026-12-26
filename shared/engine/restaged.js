@@ -833,7 +833,7 @@
         const hit = ray.intersectObjects(tiles.map(t => t.tile), false)[0];
         if (hit) return tiles.findIndex(t => t.tile === hit.object);
         const query = U.tracked.value;
-        const project = point => endpoint.set(point.x, point.y + U.beadY.value, point.z).project(camera);
+        const project = p => endpoint.set(p.x, p.y + U.beadY.value, p.z).project(camera);
         const source = pickSource(foreground[query], project, nx, ny, width, height);
         return connectionFor(currentToken, query, source) ?? -1;
       }

@@ -8,6 +8,7 @@ const JOURNEY_THREE_SRI = {
 };
 const JOURNEY_THREE_TIMEOUT_MS = 8000;
 
+/* exported ensureJourneyThree */
 async function ensureJourneyThree(revision) {
   const ready = () => window.THREE?.REVISION === revision;
   if (ready()) return window.THREE;

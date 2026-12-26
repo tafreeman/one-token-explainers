@@ -119,7 +119,7 @@ npm run verify:browser
 
 | Command | What it does |
 |---|---|
-| `npm run lint` | Checks the syntax of the JavaScript files and of the inline scripts in each page, then runs the fact check. |
+| `npm run lint` | Runs [ESLint](https://eslint.org/) over every JavaScript file ([`eslint.config.mjs`](eslint.config.mjs)): syntax, undefined names, unused names and shadowed names. Then it checks the syntax of the inline scripts in each page and runs the fact check. |
 | `node tools/check-facts.mjs` | The fact check alone. It needs no installed packages. It confirms that model numbers, labels and narration text across the pages match [`shared/model-spec.js`](shared/model-spec.js) and the recorded audio, that the real DeepSeek token IDs are used, that the Everyday guide stays free of jargon, that narration has not drifted from its recording across all 107 clips, and that each path is recorded in one voice. |
 | `npm test` | Runs the unit, server, narration, lab and engine tests (`tools/*.test.cjs`) with Node's built-in test runner (`node --test`). |
 | `npm run build` | Runs the syntax, fact, lab and entry-page checks. It does not create a bundle. |

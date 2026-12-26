@@ -110,11 +110,11 @@
 
   function modelSpecApi() {
     if (root && root.OneTokenModelSpec) return root.OneTokenModelSpec;
-    try { return require('../model-spec.js'); } catch (e) { return null; }
+    try { return require('../model-spec.js'); } catch { return null; }
   }
   function tokenSpecApi() {
     if (root && root.OneTokenSpec) return root.OneTokenSpec;
-    try { return require('../token-spec.js'); } catch (e) { return null; }
+    try { return require('../token-spec.js'); } catch { return null; }
   }
 
   /* Prompt words, the focus index and the next token for whatever the host tracks. */
@@ -410,7 +410,7 @@ void main(){
     }
     function textured(z, w, h, role, map, rep) {
       const m = new T.Mesh(new T.PlaneGeometry(w, h), PLACE);
-      if (rep) for (const m of Object.values(map)) m.repeat.set(w * rep, h * rep);
+      if (rep) for (const t of Object.values(map)) t.repeat.set(w * rep, h * rep);
       return put(z, m, 'tex', role, { map });
     }
     function dataTex(w, h, fn, repeat, smooth) {
@@ -1019,10 +1019,10 @@ void main(){
       } else if (zone.name === 'compressed') {
         const { start, first, last, summary } = zone.targets;
         const center = (first.x + last.x) / 2;
-        const span = Math.max(8, Math.abs(first.x - last.x) + 3.4);
+        const reach = Math.max(8, Math.abs(first.x - last.x) + 3.4);
         keys = [[0,-1.8,0,0,16,10,-11,13], [.18,start.x-1.7,start.y,0,8,5,20,27],
-          [.36,(start.x + center) / 2,-1,.3,12,6,10,17], [.52,center,.25,-.2,span,6,-17,22],
-          [.61,center,.45,-.2,span,6,-22,18],
+          [.36,(start.x + center) / 2,-1,.3,12,6,10,17], [.52,center,.25,-.2,reach,6,-17,22],
+          [.61,center,.45,-.2,reach,6,-22,18],
           [.75,summary.x,2.7,-.3,10,5,-24,12], [.85,summary.x,2.7,-.3,10,5,-16,10],
           [1,-1.8,0,0,16,10,5,16]];
         point = t < .3 ? start : t < .66 ? first : summary;

@@ -219,7 +219,7 @@
     const clamp01 = v => Math.max(0, Math.min(1, v));
     const phone = matchMedia('(max-width: 767px)');
     const quality = new URLSearchParams(location.search).get('quality') || undefined;
-    const pool = SpineStagePool.create({quality, labels: PLAIN_LABELS, token: window.OneTokenSpec?.PRESETS.paris || { word: 'Paris', spaced: ' Paris', id: 11111 }});
+    const pool = window.SpineStagePool.create({quality, labels: PLAIN_LABELS, token: window.OneTokenSpec?.PRESETS.paris || { word: 'Paris', spaced: ' Paris', id: 11111 }});
     const slots = pool.mountSlots(document);
     // Read-only hook for the browser gate, like the Journey's window.__journey.
     window.__everyday = Object.freeze({get stage() { return pool.stats(); }});

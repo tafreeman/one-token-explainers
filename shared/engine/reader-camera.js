@@ -294,7 +294,7 @@
       default: return null;
     }
     const t = time(m, state.localT, marks);
-    return { pose: explore(track(keys, t, aspect), m), pin: pins.filter(([at]) => at <= t).at(-1)?.[1] };
+    return { pose: explore(track(keys, t, aspect), m), pin: pins.filter(([from]) => from <= t).at(-1)?.[1] };
   }
   const marks = {
     '13-embed': [.15,.67], '5a': [.33,.58],

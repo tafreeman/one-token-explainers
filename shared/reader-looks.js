@@ -217,8 +217,8 @@
         case 'attend':
           if (!queryIndex()) return '"' + token.words[0] + '" can only read itself.';
           if (view.connection) {
-            const { query, source, weight } = view.connection;
-            return '“' + token.words[query] + '” assigns ' + (100 * weight).toFixed(2) +
+            const { query: from, source, weight } = view.connection;
+            return '“' + token.words[from] + '” assigns ' + (100 * weight).toFixed(2) +
               '% of its illustrative attention to “' + token.words[source] + '”.';
           }
           return 'Pick an arc for its illustrative weight. Drag to turn.';
@@ -250,11 +250,11 @@
       });
       if (shot === 'attend') {
         const sources = tools.querySelector('.source-set');
-        const query = queryIndex();
-        sources.hidden = !query;
-        sources.setAttribute('aria-label', 'Attention source for ' + token.words[query]);
+        const traced = queryIndex();
+        sources.hidden = !traced;
+        sources.setAttribute('aria-label', 'Attention source for ' + token.words[traced]);
         sources.querySelectorAll('.source').forEach((b, i) => {
-          b.hidden = i >= query;
+          b.hidden = i >= traced;
           b.setAttribute('aria-pressed', String(view.connection?.source === i));
         });
         sources.querySelector('.clear').disabled = !view.connection;
