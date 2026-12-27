@@ -1,6 +1,6 @@
 # Shared files
 
-Code, data and media that more than one page uses. The pages load these files directly, with no build step.
+This folder holds the code, data and media that more than one page uses. The pages load these files directly, with no build step, so a change here affects every page listed in the last column.
 
 | Path | What it is | Used by |
 |---|---|---|
@@ -22,19 +22,21 @@ Code, data and media that more than one page uses. The pages load these files di
 
 ## 3D Observatory: `obs-core.html`
 
-- **Open a part:** [`obs-core.html?skin=blueprint&realm=MODEL&focus=MD-2g,MD-2h`](obs-core.html?skin=blueprint&realm=MODEL&focus=MD-2g,MD-2h) opens the router in close-up and marks the experts with it. `skin` takes `light`, `keynote` or `blueprint`. `realm` takes `ALL`, `TRAINING`, `MODEL` or `INFERENCE`. `focus` takes component codes from `concept-map.js`.
+The Observatory reads its starting state from the address, so you can link to one part of the model, start the camera tour or change how it draws:
+
+- **Open a part:** [`obs-core.html?skin=blueprint&realm=MODEL&focus=MD-2g,MD-2h`](obs-core.html?skin=blueprint&realm=MODEL&focus=MD-2g,MD-2h) opens the router in close-up and marks the experts with it. `skin` takes `light`, `keynote` or `blueprint`, `realm` takes `ALL`, `TRAINING`, `MODEL` or `INFERENCE`, and `focus` takes component codes from `concept-map.js`.
 - **Camera tour:** `?mode=flythrough` starts the guided flight.
 - **Motion and drawing options:** `rm=1` turns off motion, `perf=1` shows frame times, `quality=high`, `low` or `auto` picks the detail, and `pr` sets the pixel ratio. The rest are listed beside `PERF_QS` in the file.
 - **Concept links:** `obs-core.html#concept=tokenization` pauses the tour, flies to the matching component (TR-2), selects it in the index and opens its description. With `?from=reader` it also starts with the index collapsed and the light skin.
-- **Labels:** components are named by code and name ("TR-2 · Tokenizer"). The lesson-stage tag ("Lesson 02") comes from `concept-map.js`; TR-4, TR-7 and IN-12 have none.
+- **Labels:** components are named by code and name ("TR-2 · Tokenizer"), and the lesson-stage tag ("Lesson 02") comes from `concept-map.js`. TR-4, TR-7 and IN-12 have no tag.
 - **Depends on:** Three.js r128 bundled in `vendor/`, and Google Sans Flex and Google Sans Code from Google Fonts, with system fonts when you are offline.
 
 ## Component labs
 
-- Test the router in the [MoE router lab](../labs/index.html#moe). The lab and the Observatory use the same normalized affinities. The load correction affects selection only.
-- Each failure lab also sits on the Observatory cards of its concept: MoE load-bias off on MD-2g/2h, PD-disaggregation off on IN-5 to IN-7 and IN-12, UTF-8 buffer off on IN-9/10, and prefix-cache bust on IN-11/12. `tools/micro-labs.test.cjs` checks every placement. These cards also drive the 3D scene.
-- The BPE vocabulary, query/key vectors, load history and single-layer roofline are teaching examples. The KV comparison fits its illustrative V4 curve to the [DeepSeek-V4 report](https://arxiv.org/abs/2606.19348) at 1M. The reported 27% FLOP ratio applies at that endpoint.
-- The roofline uses the [GB200 specifications](https://www.nvidia.com/en-us/data-center/gb200-nvl72/) per GPU. The sampling probe implements the [Fable 5.2 parameter contract](https://platform.claude.com/docs/en/models/fable-5-2/overview) locally.
+- You can test the router in the [MoE router lab](../labs/index.html#moe), which uses the same normalized affinities as the Observatory. The load correction affects selection only.
+- Each failure lab also sits on the Observatory cards of its concept: MoE load-bias off on MD-2g/2h, PD-disaggregation off on IN-5 to IN-7 and IN-12, UTF-8 buffer off on IN-9/10, and prefix-cache bust on IN-11/12. `tools/micro-labs.test.cjs` checks every placement, and these cards also drive the 3D scene.
+- The BPE vocabulary, query/key vectors, load history and single-layer roofline are teaching examples. The KV comparison fits its illustrative V4 curve to the [DeepSeek-V4 report](https://arxiv.org/abs/2606.19348) at 1M, and the reported 27% FLOP ratio applies at that endpoint.
+- The roofline uses the [GB200 specifications](https://www.nvidia.com/en-us/data-center/gb200-nvl72/) per GPU, and the sampling probe implements the [Fable 5.2 parameter contract](https://platform.claude.com/docs/en/models/fable-5-2/overview) locally.
 
 ## Historical results for the earlier journey pages
 

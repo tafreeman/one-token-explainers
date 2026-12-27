@@ -11,4 +11,4 @@ The scrolling story is now the **Story** path on the home page: <https://tafreem
 | `?lab=<lab>`, `#concept=<concept>` | The matching lab in [`labs/`](../labs/index.html) |
 | Anything else | The start of Story |
 
-This folder holds only the redirect page, so earlier links keep working. The full table of old addresses is in the [main README](../README.md#old-addresses). The earlier page and its notes are in the Git history.
+This folder holds only the redirect page, so earlier links keep working. The full table of old addresses is in the [main README](../README.md#old-addresses), and the earlier page and its notes are in the Git history.

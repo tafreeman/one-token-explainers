@@ -2,7 +2,7 @@
 
 ## Supported code
 
-Security fixes go to the default branch (`main`). Older commits have no
+Security fixes go to the default branch (`main`), and older commits have no
 guaranteed support window.
 
 ## Scope
@@ -18,11 +18,10 @@ dependency tree in `package-lock.json`.
 
 ## Report a vulnerability
 
-Do not open a public issue for a suspected vulnerability.
-
-Use a private
-[GitHub Security Advisory](https://github.com/tafreeman/one-token-explainers/security/advisories/new).
-If that path is unavailable, contact the maintainer privately and ask for a
+Do not open a public issue for a suspected vulnerability, because anyone can
+read it before a fix is ready. Use a private
+[GitHub Security Advisory](https://github.com/tafreeman/one-token-explainers/security/advisories/new)
+instead. If that path is unavailable, contact the maintainer privately and ask for a
 secure reporting channel. Do not send exploit details, credentials, or private
 data through a public issue.
 

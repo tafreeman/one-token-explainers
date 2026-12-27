@@ -1,29 +1,31 @@
 # One Token Explainers
 
-Interactive web pages that follow one token through a large language model (LLM). You see how the model is built and trained, and what happens between the moment you send a prompt and the moment the reply appears.
+One Token Explainers is a set of interactive web pages that follow one token through a large language model (LLM), so you can see how the model is built and trained, and what happens between the moment you send a prompt and the moment the reply appears.
 
 **Open it online:** <https://tafreeman.github.io/one-token-explainers/>
 
-A *token* is a small piece of text, such as a word or part of a word. A model reads and writes text one token at a time. These pages pick one token (" sat" or " Paris", with its leading space) and follow it all the way through.
+A *token* is a small piece of text, such as a word or part of a word, and a model reads and writes text one token at a time. These pages pick one token (" sat" or " Paris", with its leading space) and follow it all the way through.
 
 ## Who it is for
 
-- **Curious non-technical readers.** Open the **Plain-Language Guide** (`everyday/`). It has no jargon, no equations, and small demos.
-- **Engineers, students and technical leads** who want the real mechanics. Start with **Story**, then go on to **Deep**.
-- **Teachers and presenters.** Every path has recorded narration and captions, and can be paused and stepped with the keyboard.
+- **Curious non-technical readers** should open the **Plain-Language Guide** (`everyday/`), which has small demos and leaves out the jargon and the equations.
+- **Engineers, students and technical leads** who want the real mechanics should start with **Story**, then go on to **Deep**.
+- **Teachers and presenters** get recorded narration and captions on every path, and can pause a path and step through it with the keyboard.
 
 ## What you will learn
+
+The pages cover the whole life of a model, from the raw text it learns from to the reply it sends back, in four parts:
 
 - **Training data and tokens:** how text is collected, cleaned and cut into tokens with byte-pair encoding (BPE), a method that merges common byte pairs into larger pieces.
 - **Training:** how pretraining (predicting the next token, over and over) and post-training (worked examples, reinforcement learning and safety tests) turn random weights into a model.
 - **Inside the model:** embeddings, attention, the mixture of experts (MoE, where a router sends each token to a few specialist sub-networks), the residual stream and the output head.
 - **Serving a request:** batching, prompt caching, prefill (reading the whole prompt at once), decode (writing one token at a time), sampling, streaming and tool calls.
 
-The model internals follow **DeepSeek-V4-Pro**, an open model whose design is published. Its key numbers live in one file, [`shared/model-spec.js`](shared/model-spec.js): 61 layers, 384 routed experts with 6 active per token, and 1 shared expert. Where a commercial provider does not publish its internals, the pages say the drawing is illustrative.
+The model internals follow **DeepSeek-V4-Pro**, an open model whose design is published. Its key numbers live in one file, [`shared/model-spec.js`](shared/model-spec.js), and include 61 layers, 384 routed experts with 6 active per token, and 1 shared expert. Where a commercial provider does not publish its internals, the pages tell you that the drawing is illustrative.
 
 ## How it works
 
-The home page ([`index.html`](index.html)) opens on one calm entry with **three narrated paths** and an **Appendix** drawer. Pick a path, press play, and it walks you through the stops. All three are pages of the same file, reached by `#quick`, `#story` and `#deep`.
+The home page ([`index.html`](index.html)) opens on one calm entry with **three narrated paths** and an **Appendix** drawer. Pick a path and press play, and it walks you through the stops. All three are pages of the same file, so you can link straight to one with `#quick`, `#story` or `#deep`.
 
 | Path | Token (DeepSeek-V4 ID) | Length | What you see |
 |---|---|---|---|
@@ -33,11 +35,11 @@ The home page ([`index.html`](index.html)) opens on one calm entry with **three 
 
 Every path marks where **Training** ends and **Inference** begins: a **Training → Weights freeze (`θ*`) → Inference** divider, a phase badge, and a `θ*` marker on the progress track. The training token stays in the weights, while a fresh prompt token runs through the frozen model.
 
-**Controls.** A quiet top bar has **Pause** (`Space`) and **Mute** (`m`). The arrow keys (`←` and `→`), a click on the progress track, or scrolling move between stops. Add `?rm=1` to the address, or turn on reduced motion in your operating system, to remove animation.
+**Controls.** A quiet top bar has **Pause** (`Space`) and **Mute** (`m`), and you move between stops with the arrow keys (`←` and `→`), a click on the progress track, or scrolling. Add `?rm=1` to the address, or turn on reduced motion in your operating system, to remove animation.
 
-**Themes.** The **Theme** button in the top bar changes the look of the three paths: **Original** (the default, with paper and chapter colors), **Studio** (dark background, luminous 3D) or **Schematic** (fine ink lines on ivory paper). **Make default** saves your choice in this browser. To link to one look, add `?theme=studio` or `?theme=schematic` to the address. The labs, guide, Observatory and other separate pages keep their own look.
+**Themes.** The **Theme** button in the top bar changes the look of the three paths: **Original** (the default, with paper and chapter colors), **Studio** (dark background, luminous 3D) or **Schematic** (fine ink lines on ivory paper). **Make default** saves your choice in this browser, and to link someone to one look you add `?theme=studio` or `?theme=schematic` to the address. The labs, guide, Observatory and other separate pages keep their own look.
 
-**Technical reading (Deep only).** Deep's spoken pass is plain language. A **Technical** switch in the top bar, off by default, adds a second pass over the 16 steps that have an equation. The text is taken word for word from the Math, specs & lab drawers, with letters and numbers spelled out. This pass has no recording yet: it is shown as captions, timed at 150 words a minute, and adds about five and a half minutes. Your choice is remembered in the browser. The design is in [`docs/deep-technical-track.md`](docs/deep-technical-track.md).
+**Technical reading (Deep only).** Deep's spoken pass is plain language, so a **Technical** switch in the top bar, off by default, adds a second pass over the 16 steps that have an equation. The text is taken word for word from the Math, specs & lab drawers, with letters and numbers spelled out. This pass has no recording yet, so it is shown as captions timed at 150 words a minute, and it adds about five and a half minutes. The browser remembers your choice, and the design is in [`docs/deep-technical-track.md`](docs/deep-technical-track.md).
 
 ### Appendix
 
@@ -53,37 +55,37 @@ Everything that goes deeper than the three paths lives in the Appendix drawer:
 
 ### Tokens and narration
 
-- **Swapping the token.** The two tracked tokens, " sat" and " Paris", are set through `window.OneTokenSpec` in [`shared/token-spec.js`](shared/token-spec.js). Any other token string, ID, sentence or palette can be swapped in once, and it updates the diagrams, progress track and 3D labels together.
+- **Swapping the token.** The two tracked tokens, " sat" and " Paris", are set through `window.OneTokenSpec` in [`shared/token-spec.js`](shared/token-spec.js). You swap in any other token string, ID, sentence or palette once, and the diagrams, progress track and 3D labels all update together.
 - **Narration.** All 107 clips live in [`shared/narration/`](shared/narration/): scripts and caption timing in `scripts/`, compiled offline-safe manifests in `manifests/` (rebuild with `node tools/build-narration-manifests.mjs`), and the 107 pinned MP3 clips in `audio/`. Each path is recorded in one voice.
 
 You need a modern browser with WebGL for the 3D scenes.
 
 ## Open it online
 
-Go to <https://tafreeman.github.io/one-token-explainers/>. The site is hosted on GitHub Pages. Every page has its own address, for example `.../labs/` for the labs.
+Go to <https://tafreeman.github.io/one-token-explainers/>. The site is hosted on GitHub Pages, and every page has its own address, for example `.../labs/` for the labs.
 
 ## Run it on your computer
 
-Get the files first:
+Run a local copy if you want to read offline or change the pages. Get the files first:
 
 ```bash
 git clone https://github.com/tafreeman/one-token-explainers.git
 cd one-token-explainers
 ```
 
-Then pick one of these three options.
+Then pick one of these three options. The first needs no server, and only the second runs the narration studio.
 
-**1. Open the files directly.** Double-click `index.html`, or the `index.html` in any folder. Pages work from disk as long as the sibling folders stay in place.
+**1. Open the files directly.** Double-click `index.html`, or the `index.html` in any folder. Pages work from disk as long as the sibling folders stay in place, because they load shared files from them.
 
-**2. Use the Node.js server (recommended).** This needs [Node.js](https://nodejs.org/). Use version 24, which the CI workflow runs. The oldest version that every pinned package accepts is 22.13.
+**2. Use the Node.js server (recommended).** This option needs [Node.js](https://nodejs.org/), and version 24 is the one to use because the CI workflow runs it. The oldest version that every pinned package accepts is 22.13.
 
 On Windows:
 
 - **File Explorer:** double-click `start.cmd`.
-- **PowerShell:** `./start.ps1`. Options: `-Port 8080`, `-Pull` (runs `git pull --ff-only` first), `-NoBrowser`.
-- **VS Code:** Run and Debug, then **Run app** (F5). **Run app (pull latest)** pulls first.
+- **PowerShell:** run `./start.ps1`. Its options are `-Port 8080`, `-Pull` (runs `git pull --ff-only` first) and `-NoBrowser`.
+- **VS Code:** open Run and Debug, then choose **Run app** (F5), or **Run app (pull latest)** to pull first.
 
-The Windows launchers stop anything already listening on the port (3000 by default) and any other copy of this repo's `server.js`. They run `npm ci` when dependencies are missing or out of date, start the server on `127.0.0.1`, and open your browser. Press Ctrl+C to stop.
+The Windows launchers stop anything already listening on the port (3000 by default) and any other copy of this repo's `server.js`, so check what else is using that port first. They then run `npm ci` when dependencies are missing or out of date, start the server on `127.0.0.1`, and open your browser. Press Ctrl+C to stop.
 
 On macOS or Linux:
 
@@ -92,7 +94,7 @@ npm ci
 HOST=127.0.0.1 npm start
 ```
 
-Then open <http://127.0.0.1:3000/>. Set `PORT` to use another port, for example `PORT=8080`. Without `HOST`, `server.js` listens on all network interfaces (`0.0.0.0`).
+Then open <http://127.0.0.1:3000/>, or set `PORT` to use another port, for example `PORT=8080`. Keep the `HOST` setting unless you want other machines to reach the server, because without it `server.js` listens on all network interfaces (`0.0.0.0`).
 
 **3. Use any static file server.** For example, with Python:
 
@@ -100,15 +102,17 @@ Then open <http://127.0.0.1:3000/>. Set `PORT` to use another port, for example 
 python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000/>. Every lesson page works this way. Only the narration studio (below) needs the Node.js server.
+Then open <http://localhost:8000/>. Every lesson page works this way, and only the narration studio (below) needs the Node.js server.
 
 ### Offline use
 
-Each page loads a bundled copy of Three.js from `shared/vendor/` (r160 for the main pages, r128 for the Observatory), so the 3D views work offline. If that file is missing, [`shared/three-loader.js`](shared/three-loader.js) tries three content delivery networks in order: cdnjs, unpkg, then jsDelivr. Each download is checked with a subresource integrity hash, a fingerprint of the expected file. Fonts are bundled in `shared/fonts/`, with system fonts as the fallback. The Plain-Language Guide uses system fonts for its text. The Observatory loads its two typefaces from Google Fonts, and uses system fonts when you are offline.
+Each page loads a bundled copy of Three.js from `shared/vendor/` (r160 for the main pages, r128 for the Observatory), so the 3D views work offline. If that file is missing, [`shared/three-loader.js`](shared/three-loader.js) tries three content delivery networks in order: cdnjs, unpkg, then jsDelivr. Each download is checked with a subresource integrity hash, a fingerprint of the expected file.
+
+Fonts are bundled in `shared/fonts/`, with system fonts as the fallback. The Plain-Language Guide uses system fonts for its text, and the Observatory loads its two typefaces from Google Fonts, or uses system fonts when you are offline.
 
 ## Check your changes
 
-These commands are for people editing the project. CI runs the same steps on every pull request and every push to `main` (see [`.github/workflows/journey-verification.yml`](.github/workflows/journey-verification.yml)). It also runs `npm run verify:warp` on Windows and the Python tests for the trace extractor, `tools/test_extract_real_traces.py`.
+If you are editing the project, these commands let you catch a failure before you push, because CI runs the same steps on every pull request and every push to `main` (see [`.github/workflows/journey-verification.yml`](.github/workflows/journey-verification.yml)). CI also runs `npm run verify:warp` on Windows and the Python tests for the trace extractor, `tools/test_extract_real_traces.py`.
 
 ```bash
 npm ci
@@ -132,12 +136,12 @@ npm run verify:graphics
 | `npm run verify:graphics` | Visits all 48 Deep beats in Studio and Schematic at desktop and phone sizes. Checks shared scene and floor colors, complete tower outlines, overflow, console errors, the single pooled viewport, idle rendering and restoration of Original. Use `-- --chrome` for installed Chrome; `JOURNEY_SCREENSHOTS` retains the stage captures. |
 | `npm run verify:warp` | Windows only. Renders the 3D scenes with Microsoft WARP (software rendering, no graphics card) and checks draw calls, idle frames and frame time. The default frame-time budget is 160 ms; CI sets `WARP_P95_BUDGET_MS=150`. |
 
-Useful options:
+The browser check has two useful options:
 
-- Run part of the browser check: `npm run verify:browser -- --only=paths,layout`. The section names are `paths`, `steps`, `layout`, `legacy`, `observatory`, `scenes`, `offline`, `everyday` and `labs`; `simple` runs them all. They are listed in `BROWSER_CHECKS` in [`tools/verify-browser.cjs`](tools/verify-browser.cjs).
-- Keep the layout screenshots: set `JOURNEY_SCREENSHOTS` to a folder path.
+- To run part of it, use `npm run verify:browser -- --only=paths,layout`. The section names are `paths`, `steps`, `layout`, `legacy`, `observatory`, `scenes`, `offline`, `everyday` and `labs`; `simple` runs them all. They are listed in `BROWSER_CHECKS` in [`tools/verify-browser.cjs`](tools/verify-browser.cjs).
+- To keep the layout screenshots, set `JOURNEY_SCREENSHOTS` to a folder path.
 
-The browser check is not a full accessibility audit. It runs in desktop Chromium with phone-sized windows, not on real phones.
+The browser check is not a full accessibility audit, and it runs in desktop Chromium with phone-sized windows, not on real phones.
 
 ### Narration lock
 
@@ -145,20 +149,20 @@ The fact check ties each narration clip's spoken text and voice to its MP3 file 
 
 ## Narration studio (for maintainers)
 
-The recorded voices come from text-to-speech (TTS) services. The repo includes tools to make new recordings. Run `npm ci` before you use any of them:
+The recorded voices come from text-to-speech (TTS) services, and the repo includes tools to make new recordings. Run `npm ci` before you use any of them:
 
-- **Studio page:** [`audio-studio/`](audio-studio/) lets you audition voices and record clips. It calls the `/api/tts` routes in `server.js`, so it only works with the Node.js server, not on GitHub Pages or a static server. Without an API key its record and audition buttons stay disabled.
-- **Batch tool:** `node tools/generate-narration.mjs --track=all --dry-run` previews the planned clips without calling any API. Remove `--dry-run` to record. `--provider=elevenlabs --model=<id> --voice=<voice id>` picks the ElevenLabs model and voice, and `--clip=<id>` records a single clip. Without `--model` and `--voice`, ElevenLabs runs use an older model and the voices in `VOICE_PROFILES` ([`lib/gemini-tts.mjs`](lib/gemini-tts.mjs)), which are not the recorded ones, so pass both when you re-record a single clip (see [Credits](#credits) for the voice IDs). Other options are listed at the top of [`tools/generate-narration.mjs`](tools/generate-narration.mjs).
-- **Importer:** `node tools/import-narration.mjs --dir=<folder> --track=<track> --provider=elevenlabs --voice=<voice id>` takes recordings made elsewhere (named `<track>-<clip id>.mp3`), levels them to the same loudness, re-times the captions and updates the lock.
+- **Studio page:** [`audio-studio/`](audio-studio/) lets you audition voices and record clips. It calls the `/api/tts` routes in `server.js`, so it only works with the Node.js server, not on GitHub Pages or a static server, and its record and audition buttons stay disabled without an API key.
+- **Batch tool:** `node tools/generate-narration.mjs --track=all --dry-run` previews the planned clips without calling any API, and removing `--dry-run` records them. `--provider=elevenlabs --model=<id> --voice=<voice id>` picks the ElevenLabs model and voice, and `--clip=<id>` records a single clip. Without `--model` and `--voice`, ElevenLabs runs use an older model and the voices in `VOICE_PROFILES` ([`lib/gemini-tts.mjs`](lib/gemini-tts.mjs)), which are not the recorded ones, so pass both when you re-record a single clip (see [Credits](#credits) for the voice IDs). Other options are listed at the top of [`tools/generate-narration.mjs`](tools/generate-narration.mjs).
+- **Importer:** `node tools/import-narration.mjs --dir=<folder> --track=<track> --provider=elevenlabs --voice=<voice id>` takes recordings made elsewhere (named `<track>-<clip id>.mp3`), then levels them to the same loudness, re-times the captions and updates the lock.
 - **API keys:** copy `.env.example` to `.env` and add `GEMINI_API_KEY`, `ELEVENLABS_API_KEY`, or both.
 - **Audio tools:** recording uses `ffmpeg` and `ffprobe`, which must be on your `PATH`.
-- **Access:** the TTS routes answer only requests from the same machine. To let other hosts read the status and plan, for example in a hosted dev environment, set `TTS_ALLOW_REMOTE=1` in the server's environment. Recording and committing clips still work only from the same machine. The setting is not read from `.env`.
+- **Access:** the TTS routes answer only requests from the same machine. To let other hosts read the status and plan, for example in a hosted dev environment, set `TTS_ALLOW_REMOTE=1` in the server's environment. Recording and committing clips still work only from the same machine, and the setting is not read from `.env`.
 
 These routes spend API credit and overwrite narration files.
 
 ## Old addresses
 
-Earlier paths still work. Each one forwards to the page below. Old links to a stop, stage or step open at that place where it still exists, and old lesson links with `?lab=` or `#concept=` open the matching lab.
+Earlier paths still work, because each one forwards to the page listed below. Old links to a stop, stage or step open at that place where it still exists, and old lesson links with `?lab=` or `#concept=` open the matching lab.
 
 | Old path | Now |
 |---|---|
@@ -172,16 +176,16 @@ Keep these folders as redirect stubs only.
 
 ## Limitations
 
-- **Teaching models, not live systems.** Labs such as the BPE vocabulary, router history and roofline use teaching examples. The pages say which parts are measured and which are illustrative.
-- **Facts can go out of date.** Model details were checked against sources in November and December 2026. If a page disagrees with current official docs, trust the docs.
-- **Some captions differ from the recorded voice.** Where a fact was corrected after recording, the caption shows the correction but the audio may keep its original wording.
-- **The Technical reading has no audio yet.** It is captions only.
-- **Not tested on real devices yet.** Touch on real phones and real screen readers have not been checked. The plan is in [`docs/real-device-verification-2026-11-27.md`](docs/real-device-verification-2026-11-27.md).
-- **The browser check needs Chromium.** `npm run verify:browser` cannot run without Playwright's Chromium download.
+- These pages show teaching models, not live systems. Labs such as the BPE vocabulary, router history and roofline use teaching examples, and the pages say which parts are measured and which are illustrative.
+- Facts can go out of date. Model details were checked against sources in November and December 2026, so if a page disagrees with current official docs, trust the docs.
+- Some captions differ from the recorded voice. Where a fact was corrected after recording, the caption shows the correction but the audio may keep its original wording.
+- The Technical reading has no audio yet, so it is captions only.
+- The pages have not been tested on real devices yet, so touch on real phones and real screen readers are unchecked. The plan is in [`docs/real-device-verification-2026-11-27.md`](docs/real-device-verification-2026-11-27.md).
+- The browser check needs Chromium, so `npm run verify:browser` cannot run without Playwright's Chromium download.
 
 ## Project status
 
-Active. The package version is 2.0.0 (`package.json`). Changes land through pull requests. The `browser` and `warp` jobs of the CI workflow above and the CodeQL analysis must pass before a merge.
+The project is active, and the package version is 2.0.0 (`package.json`). Changes land through pull requests, and the `browser` and `warp` jobs of the CI workflow above and the CodeQL analysis must pass before a merge.
 
 ## More documentation
 
@@ -190,10 +194,10 @@ Active. The package version is 2.0.0 (`package.json`). Changes land through pull
 - [`docs/content-and-math-review-2026-11-23.md`](docs/content-and-math-review-2026-11-23.md): content and math corrections to the lessons.
 - [`docs/training-review-2026-11-29.md`](docs/training-review-2026-11-29.md): accuracy review of the training material.
 - [`docs/reader-storyboard.md`](docs/reader-storyboard.md): what each of the 43 explanation steps showed and said in an earlier build (archived).
-- [`docs/real-device-verification-2026-11-27.md`](docs/real-device-verification-2026-11-27.md): the test plan for real phones and screen readers. Not run yet, and its page list predates the current addresses.
+- [`docs/real-device-verification-2026-11-27.md`](docs/real-device-verification-2026-11-27.md): the test plan for real phones and screen readers, which has not been run yet and whose page list predates the current addresses.
 - [`docs/audit-remediation-plan-2026-11-22.md`](docs/audit-remediation-plan-2026-11-22.md): audit findings and the fix plan (historical record).
 - [`DESIGN.md`](DESIGN.md) and [`PRODUCT.md`](PRODUCT.md): design and product notes.
-- `_audit/`: working notes and measurement scripts from past sessions. They are historical and may not match the current pages.
+- `_audit/`: working notes and measurement scripts from past sessions, which are historical and may not match the current pages.
 
 ## Credits
 
@@ -212,4 +216,4 @@ The full list, with what each source supports, is in [`sources/index.html`](sour
 
 ## License
 
-Source code is under the [MIT license](LICENSE). Narration audio, text and diagrams are under [CC BY 4.0](LICENSE-CONTENT.md). Third-party libraries and fonts keep their own licenses.
+Source code is under the [MIT license](LICENSE), and narration audio, text and diagrams are under [CC BY 4.0](LICENSE-CONTENT.md). Third-party libraries and fonts keep their own licenses.
