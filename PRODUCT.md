@@ -36,14 +36,15 @@ The root entry (`index.html`) presents one uncluttered landing screen with
 - **Quick (`#quick`):** ~3-minute, 20-beat strictly forward-only narrated
   overview following `" sat"` (`ID 3825`) with flat 2D diagrams, leading naturally
   into Story or Deep at the end.
-- **Story (`#story`):** ~9-minute, 33-stop chaptered walkthrough following
+- **Story (`#story`):** ~8-minute, 33-stop chaptered walkthrough following
   `" sat"` (`ID 3825`) with 2D chapter diagrams and pooled 3D `Diagram` stages on
   Chapters 4–6 (with a `3D` / `2D` flip on phone viewports), leading into Deep
   at the end.
-- **Deep (`#deep`):** ~12-minute, 48-beat, 12-stage technical walkthrough
-  following `" Paris"` (`ID 11111`) with synchronized 3D `Diagram` and `Spatial`
-  assemblies and collapsed-by-default **Math, specs & lab** disclosures
-  (equations with interactive symbol tooltips, sourced specs, and lab links).
+- **Deep (`#deep`):** ~11-minute, 48-beat, 12-stage technical walkthrough
+  following `" Paris"` (`ID 11111`) with 3D `Diagram`, `Spatial` and `Studio`
+  scenes and **Math, specs & lab** disclosures that stay closed until the
+  narration reaches them (equations with interactive symbol tooltips, sourced
+  specs, and lab links).
 - **Appendix:** calm companion surfaces — **Interactive Labs** (`labs/index.html`),
   **Plain-Language Guide** (`everyday/index.html`), **3D Observatory**
   (`shared/obs-core.html`, plus `?mode=flythrough` camera tour), **Scenes the
@@ -101,7 +102,7 @@ preserve query parameters and hashes.
 ## Evidence on Hand
 
 - `sources/index.html` and `shared/engine/deep-details.js` document provenance
-  and known limits across all 18 primary sources and 26 glossary terms.
+  and known limits for every primary source and glossary term.
 - `shared/narration/scripts/` and `tools/narration-lock.json` pin all 107 audio
   clips to their spoken text and cue timings.
 - `tools/check-facts.mjs`, `tools/*.test.cjs` (including formal engine invariant
