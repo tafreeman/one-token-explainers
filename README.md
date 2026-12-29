@@ -113,6 +113,7 @@ Fonts are bundled in `shared/fonts/`, with system fonts as the fallback. The Pla
 ## Check your changes
 
 If you are editing the project, start with [`CONTRIBUTING.md`](CONTRIBUTING.md). These commands let you catch a failure before you push, because CI runs the same steps on every pull request and every push to `main` (see [`.github/workflows/journey-verification.yml`](.github/workflows/journey-verification.yml)). CI also runs `npm run verify:warp` on Windows and the Python tests for the trace extractor, `tools/test_extract_real_traces.py`.
+If you are editing the project, these commands let you catch a failure before you push, because CI runs the same steps on every pull request and every push to `main` (see [`.github/workflows/journey-verification.yml`](.github/workflows/journey-verification.yml)). CI also runs `npm run verify:warp` on Windows and the Python tests for the trace extractor, `tools/test_extract_real_traces.py`. Setup, conventions and how to open a pull request are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ```bash
 npm ci
@@ -185,11 +186,11 @@ Keep these folders as redirect stubs only.
 
 ## Project status
 
-The project is active, and the package version is 2.0.0 (`package.json`). Changes land through pull requests, as described in [`CONTRIBUTING.md`](CONTRIBUTING.md), and the `browser` and `warp` jobs of the CI workflow above and the CodeQL analysis must pass before a merge.
+The project is active, and the package version is 2.0.0 (`package.json`). Changes land through pull requests, as [`CONTRIBUTING.md`](CONTRIBUTING.md) describes, and the `browser` and `warp` jobs of the CI workflow above and the CodeQL analysis must pass before a merge.
 
 ## More documentation
 
-- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to set up, run the checks, and propose a change.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to set up a local copy, run the checks, and propose a change.
 - [`shared/README.md`](shared/README.md): what each shared file does, the 3D Observatory's link options, and test results from the earlier journey pages.
 - [`docs/deep-technical-track.md`](docs/deep-technical-track.md): the Technical reading for Deep.
 - [`docs/content-and-math-review-2026-11-23.md`](docs/content-and-math-review-2026-11-23.md): content and math corrections to the lessons.
