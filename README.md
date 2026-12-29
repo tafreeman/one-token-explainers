@@ -112,7 +112,6 @@ Fonts are bundled in `shared/fonts/`, with system fonts as the fallback. The Pla
 
 ## Check your changes
 
-If you are editing the project, start with [`CONTRIBUTING.md`](CONTRIBUTING.md). These commands let you catch a failure before you push, because CI runs the same steps on every pull request and every push to `main` (see [`.github/workflows/journey-verification.yml`](.github/workflows/journey-verification.yml)). CI also runs `npm run verify:warp` on Windows and the Python tests for the trace extractor, `tools/test_extract_real_traces.py`.
 If you are editing the project, these commands let you catch a failure before you push, because CI runs the same steps on every pull request and every push to `main` (see [`.github/workflows/journey-verification.yml`](.github/workflows/journey-verification.yml)). CI also runs `npm run verify:warp` on Windows and the Python tests for the trace extractor, `tools/test_extract_real_traces.py`. Setup, conventions and how to open a pull request are in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ```bash

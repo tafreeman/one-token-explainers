@@ -1,12 +1,5 @@
 # Contributing
 
-One Token Explainers is a set of static lesson pages. There is no bundler: HTML, CSS and JavaScript in the repository are what the browser loads. Changes land through pull requests against `main`.
-
-Read the [README](README.md) first. It covers the three paths, how to run the site, the check commands, and the narration studio. Shared files are listed in [`shared/README.md`](shared/README.md). Design and product notes are in [`DESIGN.md`](DESIGN.md) and [`PRODUCT.md`](PRODUCT.md).
-
-## Set up
-
-1. Clone the repository and install dependencies. Use Node.js 24, the version CI runs. The oldest version every pinned package accepts is 22.13.
 Thank you for helping with One Token Explainers. This file covers how to set up a local copy, run the checks, and propose a change. The [README](README.md) describes the pages themselves. Report a suspected vulnerability privately, as [SECURITY.md](SECURITY.md) describes, and do not open a public issue for it.
 
 ## Before you change anything
@@ -43,7 +36,6 @@ cd one-token-explainers
 npm ci
 ```
 
-2. Serve the pages. The Node.js server is the option that also runs the narration studio:
 To serve the pages locally:
 
 ```bash
