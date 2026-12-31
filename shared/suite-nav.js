@@ -1,7 +1,16 @@
 /* Calm minimal navigation helper for Appendix surfaces.
-   Replaces the multi-edition Views dropdown with one brand link and one back link. */
+   Provides one unified brand mark, section label, optional leading/trailing slots,
+   Appendix return link, and shared Theme popover across every companion surface. */
 (function (root) {
   'use strict';
+
+  function appendNodes(parent, items) {
+    if (!items) return;
+    const list = Array.isArray(items) ? items : [items];
+    for (const item of list) {
+      if (item) parent.appendChild(item);
+    }
+  }
 
   function mountNav(target, options) {
     if (!target || typeof document === 'undefined') return null;
@@ -31,12 +40,46 @@
       target.appendChild(here);
     }
 
+    if (opts.leading) {
+      const lead = document.createElement('div');
+      lead.className = 'ot-nav-leading';
+      appendNodes(lead, opts.leading);
+      target.appendChild(lead);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'ot-nav-actions';
+
+    if (opts.trailing) {
+      const slot = document.createElement('div');
+      slot.className = 'ot-nav-trailing';
+      appendNodes(slot, opts.trailing);
+      actions.appendChild(slot);
+    }
+
     const back = document.createElement('a');
     back.className = 'ot-nav-back';
     back.href = backHref;
     back.textContent = backLabel;
-    target.appendChild(back);
 
+    if (opts.backSlotId) {
+      const slot = document.createElement('span');
+      slot.id = opts.backSlotId;
+      slot.className = 'ot-nav-back-slot';
+      slot.appendChild(back);
+      actions.appendChild(slot);
+    } else {
+      actions.appendChild(back);
+    }
+
+    if (opts.theme !== false && root && root.OneTokenThemeBootstrap) {
+      root.OneTokenThemeBootstrap.mountPicker(actions, {
+        persistOnChange: Boolean(opts.persistOnThemeChange),
+        onChange: opts.onThemeChange
+      });
+    }
+
+    target.appendChild(actions);
     return target;
   }
 

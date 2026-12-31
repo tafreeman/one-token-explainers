@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Narration &amp; Voice Studio — One Token Explainers</title>
   <meta name="description" content="Audition narrator voices, review the narration scripts for the Quick, Story, Deep and Everyday tracks, and record MP3 clips. Recording needs the local Node.js server and an API key.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316181A'/%3E%3Crect x='7' y='11' width='18' height='10' rx='5' fill='%23FF4A1C'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../shared/theme-bootstrap.css">
+  <link rel="stylesheet" href="../shared/suite-nav.css">
+  <script src="../shared/theme-bootstrap.js"></script>
   <style>
     @font-face {
       font-family: 'Roboto Flex';
@@ -54,30 +58,12 @@
     a { color: var(--blue); text-decoration: none; }
     a:hover { text-decoration: underline; }
 
-    header.topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      background: rgba(246, 243, 236, 0.94);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-    }
-    .topbar-inner {
-      max-width: 1280px;
-      margin: 0 auto;
-      padding: 14px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-    .brand {
+    .page-head {
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 4px;
     }
-    .brand-eyebrow {
+    .page-eyebrow {
       font-family: var(--mono);
       font-size: 11px;
       letter-spacing: 0.08em;
@@ -85,18 +71,20 @@
       color: var(--accent);
       font-weight: 600;
     }
-    .brand h1 {
+    .page-head h1 {
       margin: 0;
-      font-size: 20px;
-      font-weight: 700;
+      font-size: clamp(1.7rem, 3.2vw, 2.3rem);
+      font-weight: 760;
       letter-spacing: -0.02em;
+      line-height: 1.05;
     }
-    .topbar-links {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      font-size: 13px;
-      font-weight: 500;
+    .ot-nav .status-chip {
+      height: 32px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    @media (max-width: 720px) {
+      .ot-nav .status-chip { display: none; }
     }
     .status-chip {
       font-family: var(--mono);
@@ -558,25 +546,67 @@
     @media (max-width: 560px) {
       .summary-strip { grid-template-columns: 1fr; }
     }
+
+    html[data-theme="studio"] {
+      --bg: var(--ground);
+      --surface: var(--plate);
+      --surface-muted: var(--inset);
+      --ink: #f4f6fc;
+      --ink-muted: var(--muted);
+      --border: var(--line);
+      --border-strong: #4b5c78;
+      --accent: var(--token);
+      --accent-hover: var(--token-edge);
+      --accent-soft: var(--training-tint);
+      --blue: var(--attention);
+      --blue-soft: var(--inference-tint);
+      --green: var(--tool);
+      --green-soft: var(--tool-tint);
+      --amber: var(--cache);
+      --amber-soft: var(--cache-tint);
+    }
+    html[data-theme="studio"] .status-chip.ready { border-color: var(--tool-rule); }
+    html[data-theme="studio"] .status-chip.needs-key { border-color: var(--cache-rule); }
+    html[data-theme="studio"] .notice-banner { border-color: var(--cache-rule); }
+    html[data-theme="studio"] .notice-banner > div > strong { color: var(--cache-on-tint); }
+    html[data-theme="studio"] .notice-banner p { color: var(--ink); }
+    html[data-theme="studio"] .notice-banner code { background: rgba(13, 18, 28, 0.72); color: var(--ink); }
+    html[data-theme="studio"] button.primary,
+    html[data-theme="studio"] .tab-btn.active { color: var(--ground); }
+    html[data-theme="studio"] button.secondary { border-color: var(--inference-rule); }
+    html[data-theme="studio"] button.secondary:hover:not(:disabled) { background: #223861; }
+    html[data-theme="studio"] .diff-box { background: var(--surface-muted); color: var(--ink); }
+    html[data-theme="studio"] .diff-box.old { background: var(--bg); color: var(--ink-muted); }
+    html[data-theme="studio"] :is(select, textarea, input[type="search"], input[type="text"]) {
+      background: var(--surface-muted);
+      color: var(--ink);
+      border-color: var(--border-strong);
+    }
+
+    html[data-theme="schematic"] {
+      --bg: var(--ground);
+      --surface: var(--plate);
+      --surface-muted: var(--inset);
+      --ink: #112034;
+      --ink-muted: var(--muted);
+      --border: var(--line);
+      --border-strong: #8d9bb0;
+      --blue: var(--attention);
+    }
+    html[data-theme="schematic"] .metric-card,
+    html[data-theme="schematic"] .notice-banner,
+    html[data-theme="schematic"] .voice-card,
+    html[data-theme="schematic"] .clip-card { border-radius: var(--stage-radius, 4px); }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <span class="brand-eyebrow">One Token Explainers · Audio Pipeline</span>
-        <h1>Narration &amp; Voice Studio</h1>
-      </div>
-      <div class="topbar-links">
-        <a href="../index.html">One Token</a>
-        <a href="../index.html#appendix">Appendix</a>
-        <a href="../everyday/index.html">Everyday</a>
-        <span id="server-status" class="status-chip"><span class="dot"></span>Checking TTS engine…</span>
-      </div>
-    </div>
-  </header>
+  <header id="navHost"></header>
 
   <main>
+    <div class="page-head">
+      <span class="page-eyebrow">One Token Explainers · Audio Pipeline</span>
+      <h1>Narration &amp; Voice Studio</h1>
+    </div>
     <section class="summary-strip" aria-label="Narration parity summary">
       <div class="metric-card">
         <div class="metric-label">Unified Clips</div>
@@ -669,9 +699,24 @@
     </section>
   </main>
 
+  <script src="../shared/suite-nav.js"></script>
   <script>
     (function () {
       'use strict';
+
+      const statusChip = document.createElement('span');
+      statusChip.id = 'server-status';
+      statusChip.className = 'status-chip';
+      statusChip.innerHTML = '<span class="dot"></span>Checking TTS engine…';
+      if (window.OneTokenNav) {
+        window.OneTokenNav.mountNav(document.getElementById('navHost'), {
+          title: 'Audio Studio',
+          rootHref: '../index.html',
+          backHref: '../index.html#appendix',
+          backLabel: '← Appendix',
+          trailing: statusChip
+        });
+      }
 
       const VOICE_CHOICES = ['Zephyr', 'Kore', 'Charon', 'Fenrir', 'Puck', 'Aoede', 'Orus', 'Leda'];
       const AUDITION_FILES = {

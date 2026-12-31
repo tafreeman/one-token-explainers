@@ -3,11 +3,12 @@
 (function (root) {
   'use strict';
 
-  const themes = ['original', 'studio', 'schematic'];
-  const valid = value => themes.includes(value) ? value : null;
-  const resolve = (query, saved, site) => valid(query) || valid(saved) || valid(site) || 'original';
-  const key = 'one-token.reader.theme';
-  const name = value => value[0].toUpperCase() + value.slice(1);
+  const bootstrap = root
+    ? root.OneTokenThemeBootstrap
+    : (typeof require === 'function' ? require('./theme-bootstrap.js') : null);
+  const themes = bootstrap ? bootstrap.themes : ['original', 'studio', 'schematic'];
+  const valid = bootstrap ? bootstrap.valid : (value => themes.includes(value) ? value : null);
+  const resolve = bootstrap ? bootstrap.resolve : ((query, saved, site) => valid(query) || valid(saved) || valid(site) || 'original');
   const interactive = ['attend', 'route', 'stack', 'predict', 'stream'];
   const shotFor = (three, id) => {
     if (!three) return null;
@@ -18,18 +19,10 @@
   if (!root) return;
 
   const html = document.documentElement;
-  const site = resolve(null, null, html.dataset.defaultTheme);
-  const query = new URLSearchParams(location.search).get('theme');
-  let saved, blocked = false;
-  try { saved = valid(localStorage.getItem(key)); } catch { blocked = true; }
-  let theme = resolve(query, saved, site);
-  function apply() {
-    if (theme === 'original') delete html.dataset.theme;
-    else html.dataset.theme = theme;
-  }
-  apply();
+  const getTheme = () => bootstrap ? bootstrap.getTheme() : (valid(html.dataset.theme) || 'original');
 
   function palette() {
+    const theme = getTheme();
     if (theme === 'original') return null;
     const css = getComputedStyle(html);
     const read = prop => css.getPropertyValue('--stage-' + prop).trim();
@@ -42,54 +35,8 @@
     return Object.freeze(colors);
   }
 
-  function picker($, change) {
-    const panel = $('themePanel'), trigger = $('themeButton'), appearance = $('appearance');
-    const choices = Array.from(panel.querySelectorAll('input'));
-    function refresh() {
-      for (const radio of choices) radio.checked = theme === radio.value;
-      trigger.querySelector('span').textContent = theme === 'original' ? 'Theme' : 'Theme · ' + name(theme);
-      trigger.setAttribute('aria-label', trigger.querySelector('span').textContent);
-      trigger.title = 'Theme · ' + name(theme);
-      $('themeStatus').textContent = blocked ? 'Storage unavailable' : saved ? name(saved) + ' saved' : 'Site default · ' + name(site);
-      $('clearTheme').hidden = !saved;
-      $('saveTheme').disabled = blocked || saved === theme;
-    }
-    function open(on) {
-      panel.hidden = !on;
-      trigger.setAttribute('aria-expanded', String(on));
-      if (on) choices.find(r => r.checked).focus({ preventScroll: true });
-    }
-    trigger.onclick = () => open(panel.hidden);
-    panel.onchange = e => {
-      if (!valid(e.target.value)) return;
-      // Keep the scroll coordinate fixed while the sticky plate gains or loses tools.
-      const y = scrollY;
-      theme = e.target.value;
-      apply();
-      refresh();
-      change();
-      if (scrollY !== y) scrollTo({ top: y, behavior: 'instant' });
-    };
-    function persist(value) {
-      try {
-        if (value) localStorage.setItem(key, value);
-        else localStorage.removeItem(key);
-        saved = value;
-      } catch { blocked = true; }
-      refresh();
-      choices.find(r => r.checked).focus({ preventScroll: true });
-    }
-    $('saveTheme').onclick = () => persist(theme);
-    $('clearTheme').onclick = () => persist(null);
-    document.addEventListener('pointerdown', e => { if (!appearance.contains(e.target)) open(false); });
-    appearance.onfocusout = e => { if (e.relatedTarget && !appearance.contains(e.relatedTarget)) open(false); };
-    appearance.onkeydown = e => {
-      if (e.key !== 'Escape' || panel.hidden) return;
-      open(false);
-      trigger.focus({ preventScroll: true });
-    };
-    refresh();
-    appearance.hidden = false;
+  function picker(change) {
+    if (bootstrap) bootstrap.mountPicker(null, { onChange: change });
   }
 
   function mount({ ensure3d, ensurePool, hide3d, kickFrame, isReduced, loadModel }) {
@@ -368,7 +315,7 @@
       }
       update();
     }
-    picker($, () => { colors = palette(); sync(); });
+    picker(() => { colors = palette(); sync(); });
     desktop.addEventListener('change', sync);
     matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change', () => {
       if (shot === 'route') update();
