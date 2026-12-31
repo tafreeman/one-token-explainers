@@ -1029,7 +1029,7 @@
       .brand-group { flex-wrap: wrap; row-gap: 4px; }
       .brand-tag { flex: 1 1 0; text-align: right; }
       #obsReturnSlot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-      #obsReturnSlot .suite-return { min-height: 32px; margin-left: 0 !important; }
+      #obsReturnSlot .suite-return { min-height: 44px; margin-left: 0 !important; }
       .top-actions {
         display: flex; align-items: center; gap: 6px; width: 100%;
         overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; overscroll-behavior-x: contain;
@@ -1044,7 +1044,7 @@
       .bottom-bar > .pill-row::-webkit-scrollbar { display: none; }
       .bottom-bar .btn { flex-shrink: 0; }
       .speed-control { flex-shrink: 0; }
-      .btn { height: 34px; }
+      .btn { min-height: 44px; height: auto; }
       .btn--toc-collapse, #tocReopenBtn { min-height: 44px; padding: 0 12px; }
 
       #tocDrawer { left: 12px; width: calc(100% - 24px); }
@@ -1091,6 +1091,7 @@ window.obs={};window.obs.ready=new Promise((resolve,reject)=>{window.__obsResolv
 <script src="real-traces.js"></script><script src="micro-labs.js"></script>
 <script src="concept-map.js"></script>
 <script src="concept-registry.js"></script>
+<script src="companion-controls.js"></script>
 <style id="suite-readability">
 /* Labels: code + name, a readable minimum size, and a lesson tag in the second line */
 .comp-label { font-size: 11px; padding: 3px 8px; }
@@ -1829,7 +1830,51 @@ window.obs={};window.obs.ready=new Promise((resolve,reject)=>{window.__obsResolv
     let moeOffset = -1, moeAuto = true;
     let in7Kv = null, kvAuto = true;
 let gantryShell=null;
-    let controlEnabled=true, modelKV=null, modelKVCount=0;let rafId=0,suspended=false,frameCount=0,settleFrames=0,shadowDirty=true;const prefersReducedMotion=QS.get('rm')==='1'||matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let controlEnabled=true, modelKV=null, modelKVCount=0;let rafId=0,suspended=false,frameCount=0,settleFrames=0,shadowDirty=true;
+    let pausedByReducedMotion = false;
+    let prefersReducedMotion = false;
+    const reducedMotionWatcher = window.CompanionControls
+      ? window.CompanionControls.watchReducedMotion((matches) => {
+          prefersReducedMotion = matches;
+          if (matches) {
+            if (!isPaused) {
+              isPaused = true;
+              pausedByReducedMotion = true;
+              if (document.getElementById('btnPause')) applyPauseUI();
+            }
+            if (isolatedDemoActive) {
+              isolatedDemoActive = false;
+              const demoBtn = document.getElementById('btnIsolatedDemo');
+              if (demoBtn) {
+                demoBtn.classList.remove('is-active');
+                demoBtn.setAttribute('aria-pressed', 'false');
+                demoBtn.textContent = 'Isolated Component Demo: OFF';
+              }
+            }
+            kvAuto = false;
+            moeAuto = false;
+            if (camFlight.active) {
+              camFlight.active = false;
+              if (camera && controls) {
+                camera.position.copy(camFlight.endPos);
+                controls.target.copy(camFlight.endTarget);
+                if (controls.syncFromCamera) controls.syncFromCamera();
+              }
+            }
+          } else if (pausedByReducedMotion) {
+            pausedByReducedMotion = false;
+            isPaused = false;
+            kvAuto = true;
+            moeAuto = true;
+            if (document.getElementById('btnPause')) applyPauseUI();
+          }
+          if (renderer) requestRender(2);
+        }, { search: location.search, queryParam: 'rm' })
+      : null;
+    prefersReducedMotion = reducedMotionWatcher
+      ? reducedMotionWatcher.matches
+      : (QS.get('rm') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches);
+    pausedByReducedMotion = prefersReducedMotion;
     let isLightMode = (function () {
       const t = document.documentElement.dataset.theme;
       if (t === 'dark') return false;
@@ -5998,6 +6043,7 @@ let gantryShell=null;
     }
 
     function togglePause() {
+      pausedByReducedMotion = false;
       isPaused = !isPaused;
       applyPauseUI();
     }
@@ -6288,23 +6334,16 @@ let gantryShell=null;
         if (e.code === 'Escape') {
           if (isTextViewOpen()) { setTextView(false); return; }
           exitPopOutFocus();
-          return;
-        }
-        const ae = document.activeElement;
-        if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
-        if (isTextViewOpen()) return;
-        if (e.code === 'Space') {
-          if (ae && ae.tagName === 'BUTTON') return; // a focused button handles its own activation
-          e.preventDefault();
-          togglePause();
-        } else if (e.code === 'ArrowRight') {
-          e.preventDefault();
-          enterPopOutFocus(focusedCompIndex === -1 ? 0 : (focusedCompIndex + 1) % COMPONENTS.length);
-        } else if (e.code === 'ArrowLeft') {
-          e.preventDefault();
-          enterPopOutFocus(focusedCompIndex === -1 ? 0 : (focusedCompIndex - 1 + COMPONENTS.length) % COMPONENTS.length);
         }
       });
+      if (window.CompanionControls) {
+        window.CompanionControls.bindGuidedKeys({
+          shouldHandle: () => !isTextViewOpen(),
+          onTogglePlay: () => togglePause(),
+          onNext: () => enterPopOutFocus(focusedCompIndex === -1 ? 0 : (focusedCompIndex + 1) % COMPONENTS.length),
+          onPrev: () => enterPopOutFocus(focusedCompIndex === -1 ? 0 : (focusedCompIndex - 1 + COMPONENTS.length) % COMPONENTS.length)
+        });
+      }
 
       // Pointer Raycasting with Strict < 6px Drag Threshold (Never misfires clicks on orbit/pan!)
       const canvasEl = renderer.domElement;
@@ -8503,7 +8542,8 @@ let gantryShell=null;
         focus(ids,opts={}){ids=Array.isArray(ids)?ids:[ids];setHighlight(ids);const pose=poseFor(ids,opts);applyPose(pose,opts);return pose},
         getPose(){return {pos:camera.position.toArray(),target:controls.target.toArray(),moving:camFlight.active||controls.moving()}},setPose:applyPose,
         setHighlight,
-        setPlaying(on){isPaused=!on||prefersReducedMotion;kvAuto=moeAuto=!isPaused;requestRender()},
+        getReducedMotion(){return prefersReducedMotion},
+        setPlaying(on){pausedByReducedMotion=false;isPaused=!on||prefersReducedMotion;kvAuto=moeAuto=!isPaused;requestRender()},
         setControls(on){controlEnabled=!!on;renderer.domElement.style.cursor=on?'grab':'default'},
         setKV(n){modelKVCount=n;kvAuto=false;in7Kv?.setCount(n);modelKV?.(n);requestRender()},
         setMode(m){const inf=m==='infer';modelKVCount=inf?4:0;kvAuto=false;in7Kv?.setCount(modelKVCount);modelKV?.(modelKVCount);requestRender(2)},setAttentionMode(m){/* 'csa' = 4x sparse; anything else = 128x dense HCA (default) */hcaModeActive=(m!=='csa');requestRender(2)},setMoeOffset(n){moeAuto=false;setMoeOffset(((n|0)%MOE_N+MOE_N)%MOE_N);requestRender()},
