@@ -1167,6 +1167,16 @@ HOST=127.0.0.1 npm start</code></pre></li>
 
   const stageEl = $('stage'), stage2d = $('stage2d'), slot3d = $('slot3d');
   let stageRect = { left: 0, top: 0, width: 1, height: 1 };
+  let stageRectDirty = true;
+  let stageRectScrollY = NaN;
+  const wideMq = matchMedia('(min-width: 900px)');
+  let isWideViewport = wideMq.matches;
+  const focusLabCache = new Map();
+  function refreshStageRect() {
+    stageRect = stage2d.getBoundingClientRect();
+    stageRectScrollY = scrollY;
+    stageRectDirty = false;
+  }
 
   // Quick and Story: the drawings, their captions and the travelling token (shared/journey-roll.js, loaded with those paths).
   let rollStage = null;
@@ -1283,6 +1293,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
     $('mobFlip').setAttribute('aria-pressed', String(fig.mob3d));
     $('mobFlip').textContent = fig.mob3d ? '2D' : '3D';
     stageEl.classList.toggle('mob-3d', canFlip && fig.mob3d);
+    stageRectDirty = true;
     if (rolling()) rollStage.mirror();
     looks?.lesson(fig.three, fig.stop?.id, state.path?.token, fig.mob3d);
   }
@@ -1320,6 +1331,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
     }
     fig.three = three;
     fig.stop = s;
+    stageRectDirty = true;
     const focus = window.OneTokenFocus ? window.OneTokenFocus.entryFor(v) : null;
     if (focus !== fig.focus) { fig.focus = focus; focusLab.textContent = focus ? focus.label : ''; focusEl.classList.remove('is-in'); }
     syncMobFlip();
@@ -1347,9 +1359,30 @@ HOST=127.0.0.1 npm start</code></pre></li>
   const focusBox = { x: 0, y: 0, w: 0, h: 0, set: false, of: null, name: null, namedAt: 0 };
   const NAME_CHECK_MS = 600; // while playing, how often the callout's name checks that the drawing has not moved under it
 
-  function placeFocus(dt) {
+  function focusLabKey(label) {
+    return `${isWideViewport ? 1 : 0}:${label || ''}`;
+  }
+
+  function readFocusLabSize(label) {
+    const key = focusLabKey(label);
+    const cached = focusLabCache.get(key);
+    if (cached) return cached;
+    if (!focusEl.hidden) {
+      const lw = focusLab.offsetWidth, lh = focusLab.offsetHeight;
+      if (lw > 0 && lh > 0) {
+        const measuredSize = { w: lw, h: lh };
+        focusLabCache.set(key, measuredSize);
+        return measuredSize;
+      }
+    }
+    return { w: Math.max(40, (label ? label.length : 0) * (isWideViewport ? 7.8 : 7.2) + 18), h: isWideViewport ? 22 : 21 };
+  }
+
+  function placeFocus(dt, preCtm, preLabSize) {
     const f = fig.focus, d = fig.d2;
-    const ctm = f && d && !stageEl.classList.contains('only-3d') && !stageEl.classList.contains('mob-3d') ? d.svg.getScreenCTM() : null;
+    const ctm = preCtm !== undefined
+      ? preCtm
+      : (f && d && !stageEl.classList.contains('only-3d') && !stageEl.classList.contains('mob-3d') ? d.svg.getScreenCTM() : null);
     if (!ctm) { focusEl.hidden = true; focusEl.classList.remove('is-in'); focusBox.set = false; return; }
     const [x, y, w, h] = f.box;
     const a = new DOMPoint(x, y).matrixTransform(ctm), b = new DOMPoint(x + w, y + h).matrixTransform(ctm);
@@ -1357,6 +1390,15 @@ HOST=127.0.0.1 npm start</code></pre></li>
     const L = clamp(a.x - stageRect.left, pad, W - pad), T = clamp(a.y - stageRect.top, pad, H - pad);
     const R = clamp(b.x - stageRect.left, pad, W - pad), B = clamp(b.y - stageRect.top, pad, H - pad);
     if (R - L < 8 || B - T < 8) { focusEl.hidden = true; focusEl.classList.remove('is-in'); focusBox.set = false; return; }
+    // Batch all DOM reads (CTM, cached label dimensions, obstacle placement) before mutating focusEl styles.
+    const now = performance.now(), same = focusBox.of === f;
+    if (!same || !shouldAnimate() || now - focusBox.namedAt > NAME_CHECK_MS) {
+      const labSize = preLabSize || readFocusLabSize(f.label);
+      const box = { x: L, y: T, w: R - L, h: B - T }, kept = same && focusBox.name ? { x: L + focusBox.name.x, y: T + focusBox.name.y } : null;
+      const at = rollStage.placeName(box, labSize, stageRect, kept);
+      if (at) focusBox.name = { x: at.x - L, y: at.y - T };
+      focusBox.of = f; focusBox.namedAt = now;
+    }
     // Glide between beats while playing; snap when paused or reduced, since no further frame will run.
     const k = focusBox.set && shouldAnimate() ? 1 - Math.exp(-(dt || 0.016) * 9) : 1;
     focusBox.x += (L - focusBox.x) * k; focusBox.y += (T - focusBox.y) * k;
@@ -1366,20 +1408,13 @@ HOST=127.0.0.1 npm start</code></pre></li>
     focusEl.style.transform = `translate(${focusBox.x.toFixed(1)}px, ${focusBox.y.toFixed(1)}px)`;
     focusEl.style.width = focusBox.w.toFixed(1) + 'px';
     focusEl.style.height = focusBox.h.toFixed(1) + 'px';
-    const now = performance.now(), same = focusBox.of === f;
-    if (!same || !shouldAnimate() || now - focusBox.namedAt > NAME_CHECK_MS) {
-      const box = { x: L, y: T, w: R - L, h: B - T }, kept = same && focusBox.name ? { x: L + focusBox.name.x, y: T + focusBox.name.y } : null;
-      const at = rollStage.placeName(box, { w: focusLab.offsetWidth, h: focusLab.offsetHeight }, stageRect, kept);
-      if (at) focusBox.name = { x: at.x - L, y: at.y - T };
-      focusBox.of = f; focusBox.namedAt = now;
-    }
     if (focusBox.name) focusLab.style.transform = `translate(${focusBox.name.x.toFixed(1)}px, ${focusBox.name.y.toFixed(1)}px)`;
-    if (!focusEl.classList.contains('is-in')) requestAnimationFrame(() => focusEl.classList.add('is-in'));
+    if (!focusEl.classList.contains('is-in') && !document.hidden) requestAnimationFrame(() => focusEl.classList.add('is-in'));
   }
 
   function frame(now) {
     fig.raf = 0;
-    if (!state.path || !fig.stop) return;
+    if (!state.path || !fig.stop || document.hidden) return;
     const rm = isReduced();
     const dt = fig.lastNow ? Math.min(0.1, (now - fig.lastNow) / 1000) : 0.016;
     fig.lastNow = now;
@@ -1387,13 +1422,20 @@ HOST=127.0.0.1 npm start</code></pre></li>
     const prog = clipProgress();
     const v = fig.stop.vis;
 
-    const settling = rolling() && rollStage.frame(now, dt, { i: state.i, prog }, shouldAnimate());
-    if (rolling()) stageRect = stage2d.getBoundingClientRect();
+    // Read phase: refresh stage geometry, SVG CTM, focus label dimensions, and obstacles before any writes.
+    const isRolling = rolling();
+    if (stageRectDirty || (isRolling && scrollY !== stageRectScrollY)) refreshStageRect();
+    const f = fig.focus, d = fig.d2;
+    const focusCtm = f && d && !stageEl.classList.contains('only-3d') && !stageEl.classList.contains('mob-3d') ? d.svg.getScreenCTM() : null;
+    const focusLabSize = focusCtm ? readFocusLabSize(f.label) : null;
+    if (focusCtm && isRolling) rollStage.prepareObstacles(stageRect);
 
-    const narrowBandHidden = v.mode === '2d' && v.band && !matchMedia('(min-width: 900px)').matches && !fig.mob3d;
+    const settling = isRolling && rollStage.frame(now, dt, { i: state.i, prog }, shouldAnimate());
+
+    const narrowBandHidden = v.mode === '2d' && v.band && !isWideViewport && !fig.mob3d;
     if (fig.three && pool) {
       // The first 3D frame compiles its shaders, which takes a moment: it waits for the page to land.
-      const landing = !fig.warm3d && rolling() && rollStage.travelling;
+      const landing = !fig.warm3d && isRolling && rollStage.travelling;
       if (now < fig.dipUntil || narrowBandHidden || landing) {
         hide3d();
         // A paused or idle page schedules no further frames, so one timer ends the dip; without it the stage stays hidden.
@@ -1426,7 +1468,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
         pool.sync(st);
       }
     }
-    placeFocus(dt);
+    placeFocus(dt, focusCtm, focusLabSize);
     // Zero-idle-RAF invariant: reschedule ONLY while actively animating (never when paused, finished, hidden, autoplay-blocked, or
     // reduced-motion), or while a rolling page is still settling after the reader's own scroll.
     if (shouldAnimate() || (settling && !document.hidden)) {
@@ -1439,16 +1481,59 @@ HOST=127.0.0.1 npm start</code></pre></li>
     if (h > 0) document.documentElement.style.setProperty('--fig-h', Math.round(h + 12) + 'px');
   };
   const stageRo = new ResizeObserver(() => {
-    stageRect = stage2d.getBoundingClientRect();
+    stageRectDirty = true;
     syncFigHeight();
     kickFrame();
   });
   stageRo.observe(stage2d);
   stageRo.observe($('figure'));
-  addEventListener('scroll', () => { stageRect = stage2d.getBoundingClientRect(); }, { passive: true });
+  const focusLabRo = new ResizeObserver((entries) => {
+    const entry = entries[entries.length - 1];
+    if (!entry || !fig.focus) return;
+    const box = entry.borderBoxSize?.[0];
+    const lw = Math.round(box ? box.inlineSize : entry.contentRect.width);
+    const lh = Math.round(box ? box.blockSize : entry.contentRect.height);
+    if (lw > 0 && lh > 0) {
+      const key = focusLabKey(fig.focus.label);
+      const prev = focusLabCache.get(key);
+      focusLabCache.set(key, { w: lw, h: lh });
+      if (!prev || Math.abs(prev.w - lw) > 1.5 || Math.abs(prev.h - lh) > 1.5) {
+        focusBox.namedAt = 0;
+        kickFrame();
+      }
+    }
+  });
+  focusLabRo.observe(focusLab);
+  wideMq.addEventListener('change', (e) => {
+    isWideViewport = e.matches;
+    stageRectDirty = true;
+    focusLabCache.clear();
+    focusBox.namedAt = 0;
+    kickFrame();
+  });
+  if (typeof MutationObserver === 'function') {
+    new MutationObserver(() => {
+      stageRectDirty = true;
+      focusLabCache.clear();
+      focusBox.namedAt = 0;
+      kickFrame();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+  document.fonts?.ready.then(() => {
+    stageRectDirty = true;
+    focusLabCache.clear();
+    focusBox.namedAt = 0;
+    kickFrame();
+  });
+  addEventListener('scroll', () => { stageRectDirty = true; }, { passive: true });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) cancelFigRaf();
-    else kickFrame();
+    if (document.hidden) {
+      cancelFigRaf();
+      if (rolling()) rollStage.settle();
+    } else {
+      stageRectDirty = true;
+      kickFrame();
+    }
   });
 
   /* ---------- Interactive Track, Text Column & Expandable Deep Details ---------- */
@@ -2223,7 +2308,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
     syncPauseBtn();
     scrollTo(0, 0);
     userAt = -Infinity;
-    stageRect = stage2d.getBoundingClientRect();
+    refreshStageRect();
     syncFigHeight();
     go(resolveStopAt(resolved, path));
   }

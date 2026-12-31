@@ -347,6 +347,42 @@
     let pinFrom = null;
     let pinStart = 0;
     let pinLabel = '';
+    let pinMaxWidth = -1;
+    const pinSizeCache = new Map();
+
+    // Cached slot layout geometry and computed border-radius (invalidated on scroll/resize/theme/mount)
+    let slotRectCache = new WeakMap();
+    let slotRadiusCache = new WeakMap();
+    let hostLeft = '';
+    let hostTop = '';
+    let hostWidth = '';
+    let hostHeight = '';
+    let hostRadius = '';
+
+    function invalidateSlotRects() {
+      slotRectCache = new WeakMap();
+    }
+
+    function invalidateSlotGeometry() {
+      slotRectCache = new WeakMap();
+      slotRadiusCache = new WeakMap();
+    }
+
+    function getSlotRect(slot) {
+      const cached = slotRectCache.get(slot);
+      if (cached && cached.width >= 16 && cached.height >= 16) return cached;
+      const r = slot.getBoundingClientRect();
+      const box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+      if (box.width >= 16 && box.height >= 16) slotRectCache.set(slot, box);
+      return box;
+    }
+
+    function getSlotRadius(slot) {
+      if (slotRadiusCache.has(slot)) return slotRadiusCache.get(slot);
+      const radius = getComputedStyle(slot).borderRadius || '0px';
+      slotRadiusCache.set(slot, radius);
+      return radius;
+    }
 
     function forgetPin() {
       pinSide = -1;
@@ -506,9 +542,26 @@
         pinLabel = label;
       }
 
-      pinEl.style.maxWidth = Math.max(24, Math.min(240, w - 24)) + 'px';
-      const pw = pinEl.offsetWidth;
-      const ph = pinEl.offsetHeight;
+      const maxW = Math.max(24, Math.min(240, w - 24));
+      if (maxW !== pinMaxWidth) {
+        pinEl.style.maxWidth = maxW + 'px';
+        pinMaxWidth = maxW;
+      }
+      const sizeKey = `${maxW}:${label}`;
+      let pinDims = pinSizeCache.get(sizeKey);
+      if (!pinDims) {
+        const measuredW = pinEl.offsetWidth;
+        const measuredH = pinEl.offsetHeight;
+        if (measuredW > 0 && measuredH > 0) {
+          if (pinSizeCache.size >= 64) pinSizeCache.clear();
+          pinDims = { w: measuredW, h: measuredH };
+          pinSizeCache.set(sizeKey, pinDims);
+        } else {
+          pinDims = { w: measuredW, h: measuredH };
+        }
+      }
+      const pw = pinDims.w;
+      const ph = pinDims.h;
       if (!pw || !ph) {
         leaderLine.style.visibility = 'hidden';
         leaderDot.style.visibility = 'hidden';
@@ -655,7 +708,7 @@
       let bestScore = -Infinity;
       for (const slot of slots) {
         if (!slot.isConnected) continue;
-        const r = slot.getBoundingClientRect();
+        const r = getSlotRect(slot);
         if (!isSlotVisible(r)) continue;
         const visH = Math.min(vh, r.bottom) - Math.max(0, r.top);
         const visRatio = visH / Math.max(1, r.height);
@@ -785,7 +838,7 @@
         hideOverlay();
         return;
       }
-      const rect = slot.getBoundingClientRect();
+      const rect = getSlotRect(slot);
       if (!isSlotVisible(rect)) {
         hideOverlay();
         return;
@@ -803,16 +856,23 @@
       const w = Math.max(1, Math.round(rect.width));
       const h = Math.max(1, Math.round(rect.height));
 
+      // Read cached borderRadius before mutating hostEl styles or parenting.
+      const radius = getSlotRadius(slot);
+
       // Dock the interactive model in its clipping container, including the scrollable entry.
       const docked = !!sceneState.model;
       const parent = docked ? slot : hostParent;
       if (hostEl.parentNode !== parent) parent.appendChild(hostEl);
-      const radius = getComputedStyle(slot).borderRadius;
-      hostEl.style.left = docked ? '0px' : Math.round(rect.left) + 'px';
-      hostEl.style.top = docked ? '0px' : Math.round(rect.top) + 'px';
-      hostEl.style.width = w + 'px';
-      hostEl.style.height = h + 'px';
-      hostEl.style.borderRadius = radius || '0px';
+      const leftPx = docked ? '0px' : Math.round(rect.left) + 'px';
+      const topPx = docked ? '0px' : Math.round(rect.top) + 'px';
+      const widthPx = w + 'px';
+      const heightPx = h + 'px';
+      const radiusPx = radius || '0px';
+      if (hostLeft !== leftPx) { hostEl.style.left = leftPx; hostLeft = leftPx; }
+      if (hostTop !== topPx) { hostEl.style.top = topPx; hostTop = topPx; }
+      if (hostWidth !== widthPx) { hostEl.style.width = widthPx; hostWidth = widthPx; }
+      if (hostHeight !== heightPx) { hostEl.style.height = heightPx; hostHeight = heightPx; }
+      if (hostRadius !== radiusPx) { hostEl.style.borderRadius = radiusPx; hostRadius = radiusPx; }
       hostEl.classList.add('is-visible');
 
       const cap = (lowPower || cpuDriver) ? 1 : (software ? 1.25 : 2);
@@ -951,7 +1011,11 @@
     }
 
     const resizeObserver = typeof ResizeObserver === 'function'
-      ? new ResizeObserver(() => {
+      ? new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          slotRectCache.delete(entry.target);
+          slotRadiusCache.delete(entry.target);
+        }
         if (!suspended && !document.hidden && !lost && !failed && activeSlot) schedule();
       })
       : null;
@@ -965,6 +1029,8 @@
           const engine = slot.dataset.engine === 'spatial' ? 'spatial' : 'diagram';
           slot.prepend(buildPosterSvg(engine));
         }
+        slotRectCache.delete(slot);
+        slotRadiusCache.delete(slot);
         resizeObserver?.observe(slot);
       }
       slots = Array.from(document.querySelectorAll('.spine-stage-slot'));
@@ -980,10 +1046,15 @@
         entrance = null;
         canvas.style.opacity = '';
       }
+      const prevPaletteTheme = externalState.palette?.theme;
       if (scrollState && typeof scrollState === 'object') {
         const nextExt = { ...scrollState };
         delete nextExt.slot;
         externalState = nextExt;
+        if (nextExt.palette?.theme !== prevPaletteTheme) {
+          slotRadiusCache = new WeakMap();
+          pinSizeCache.clear();
+        }
         if (scrollState.settings) {
           settings = {
             cache: scrollState.settings.cache === 'miss' ? 'miss' : 'hit',
@@ -1010,7 +1081,7 @@
         return;
       }
 
-      const rect = candidate.getBoundingClientRect();
+      const rect = getSlotRect(candidate);
       if (!isSlotVisible(rect)) {
         activeSlot = null;
         lastSignature = '';
@@ -1024,8 +1095,10 @@
       if (sig === lastSignature && !moving && renderedSlot === candidate && hostEl.classList.contains('is-visible')) {
         if (sceneState.model) return;
         // Keep exact overlay coordinates synced with scroll without re-rendering WebGL.
-        hostEl.style.left = Math.round(rect.left) + 'px';
-        hostEl.style.top = Math.round(rect.top) + 'px';
+        const leftPx = Math.round(rect.left) + 'px';
+        const topPx = Math.round(rect.top) + 'px';
+        if (hostLeft !== leftPx) { hostEl.style.left = leftPx; hostLeft = leftPx; }
+        if (hostTop !== topPx) { hostEl.style.top = topPx; hostTop = topPx; }
         return;
       }
       schedule();
@@ -1106,11 +1179,28 @@
     }
 
     function onResize() {
+      invalidateSlotGeometry();
       if (!suspended && !document.hidden && !lost && !failed && activeSlot) {
         lastSignature = '';
         schedule();
       }
     }
+
+    function onScroll() {
+      invalidateSlotRects();
+    }
+
+    const themeObserver = typeof MutationObserver === 'function'
+      ? new MutationObserver(() => {
+        invalidateSlotGeometry();
+        pinSizeCache.clear();
+        if (!suspended && !document.hidden && !lost && !failed && activeSlot) {
+          lastSignature = '';
+          schedule();
+        }
+      })
+      : null;
+    themeObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
     function onReducedChange() {
       if (!suspended && !document.hidden && !lost && !failed && activeSlot) schedule();
@@ -1120,8 +1210,10 @@
     canvas.addEventListener('webglcontextrestored', onContextRestored);
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
     reduced.addEventListener('change', onReducedChange);
     document.fonts?.ready.then(() => {
+      pinSizeCache.clear();
       if (!suspended && !document.hidden && activeSlot) schedule();
     });
 
@@ -1220,10 +1312,12 @@
         cancel();
         hideOverlay();
         resizeObserver?.disconnect();
+        themeObserver?.disconnect();
         canvas.removeEventListener('webglcontextlost', onContextLost);
         canvas.removeEventListener('webglcontextrestored', onContextRestored);
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('resize', onResize);
+        window.removeEventListener('scroll', onScroll, { capture: true });
         reduced.removeEventListener('change', onReducedChange);
         for (const scene of Object.values(scenes)) scene.dispose?.();
         appearance?.dispose();

@@ -133,6 +133,12 @@
     token.setAttribute('aria-hidden', 'true');
     token.hidden = true;
     let points = [];
+    let tokenBox = null;
+    let obsCache = null;
+
+    function invalidateObstacles() {
+      obsCache = null;
+    }
 
     /* ----- Build ----- */
 
@@ -193,7 +199,7 @@
     function begin(path) {
       end();
       route = path;
-      regions = []; stops = []; act = null; live = null; points = []; snap = true; room = -1; measured = false;
+      regions = []; stops = []; act = null; live = null; points = []; tokenBox = null; obsCache = null; snap = true; room = -1; measured = false;
       D.ensureDefs(document);
       D.setReducedMotion(isReduced());
       word.textContent = path.token.word;
@@ -242,7 +248,9 @@
     function setLive(i) {
       const s = stops[i];
       if (!s) return null;
+      const prevLive = live;
       live = s.region;
+      if (live !== prevLive) invalidateObstacles();
       if (live.kind === 'act') {
         if (stage.parentElement !== live.wrap) live.wrap.append(...movers.map((m) => m.n));
         slot.dataset.room = hex(D.styleAt(live.c0).bg);
@@ -261,6 +269,7 @@
     function mirror() {
       if (!live || live.kind !== 'act') return;
       for (const c of ['has-band', 'band-side', 'mob-3d']) live.wrap.classList.toggle(c, stage.classList.contains(c));
+      invalidateObstacles();
       size(live);
     }
 
@@ -292,6 +301,7 @@
         svg.__sc = 1 / k;
       }
       r.drawn = NaN;
+      if (r === live) invalidateObstacles();
     }
 
     /* ----- Measure ----- */
@@ -346,17 +356,24 @@
       points = [];
     }
     function step(now) {
-      if (!roll) return;
+      rollRaf = 0;
+      if (!roll || document.hidden) return;
       // Time runs in drawn frames: a slow frame holds the page where it is instead of throwing it forward.
       roll.spent += clamp(now - roll.at, 0, MAX_STEP_MS);
       roll.at = now;
       const u = clamp(roll.spent / roll.ms);
       scrollTo({ top: roll.curve(u), behavior: 'instant' });
-      if (u < 1) rollRaf = requestAnimationFrame(step);
-      else { rollRaf = 0; roll = null; kick(); }
+      if (u < 1 && !document.hidden) rollRaf = requestAnimationFrame(step);
+      else if (u >= 1) { roll = null; kick(); }
     }
     function start(to, ms, curve) {
       cancel();
+      if (document.hidden) {
+        snap = true;
+        points = [];
+        scrollTo({ top: to, behavior: 'instant' });
+        return;
+      }
       roll = { to, ms, curve, at: performance.now(), spent: 0 };
       rollRaf = requestAnimationFrame(step);
     }
@@ -437,11 +454,12 @@
       if (prev && focus < r.edge + W) { b = a; a = anchorOf(prev); u = 0.5 + (focus - r.edge) / (2 * W); }
       else if (next && focus > until - W) { b = anchorOf(next); u = (focus - until + W) / (2 * W); }
       if (!a) { a = b; b = null; }
-      if (!a) { token.hidden = true; points = []; return false; }
+      if (!a) { token.hidden = true; tokenBox = null; points = []; return false; }
       u = isReduced() ? Math.round(u) : smooth(clamp(u));
       const mix = (k) => (b ? lerp(a[k], b[k], u) : a[k]);
       const f = b ? { pill: lerp(a.f.pill, b.f.pill, u), ring: lerp(a.f.ring, b.f.ring, u) } : a.f;
       const x = mix('x'), y = mix('y'), w = mix('w'), h = mix('h');
+      tokenBox = { x: x - w / 2, y: y - h / 2, w, h };
       token.hidden = false;
       token.style.width = w.toFixed(1) + 'px';
       token.style.height = h.toFixed(1) + 'px';
@@ -471,14 +489,28 @@
       return true;
     }
 
+    // Cache SVG <text> and stage tool obstacle boxes per active drawing until resize, theme, or scene change.
+    function prepareObstacles(view) {
+      if (!live || !live.built || !view) return null;
+      const { svg } = live.built;
+      if (obsCache && obsCache.svg === svg) return obsCache;
+      const seen = (n) => { let o = 1; for (let e = n; e && e !== svg; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o > 0.35; };
+      const rect = (n) => { const r = n.getBoundingClientRect(); return { x: r.left - view.left, y: r.top - view.top, w: r.width, h: r.height }; };
+      const textBoxes = [...svg.querySelectorAll('text')].filter((n) => n.textContent.trim() && seen(n)).map(rect);
+      const toolBoxes = [];
+      tools.forEach((n) => { if (!n.hidden && n.offsetWidth) toolBoxes.push(rect(n)); });
+      obsCache = { svg, textBoxes, toolBoxes };
+      return obsCache;
+    }
+
     // The callout's name must not cover what it names: no drawing label, and never the token.
     function placeName(box, nameSize, view, keep) {
-      if (!live || !live.built) return null;
-      const { svg } = live.built, seen = (n) => { let o = 1; for (let e = n; e && e !== svg; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o > 0.35; };
-      const rect = (n) => { const r = n.getBoundingClientRect(); return { x: r.left - view.left, y: r.top - view.top, w: r.width, h: r.height }; };
-      const taken = [...svg.querySelectorAll('text')].filter((n) => n.textContent.trim() && seen(n)).map(rect);
-      if (!token.hidden) taken.push(rect(token));
-      tools.forEach((n) => { if (n.offsetWidth) taken.push(rect(n)); }); // nor hide behind a switch that sits on the stage
+      const cached = prepareObstacles(view);
+      if (!cached) return null;
+      const taken = [...cached.textBoxes, ...cached.toolBoxes];
+      if (!token.hidden && tokenBox) {
+        taken.push({ x: tokenBox.x - view.left, y: tokenBox.y - view.top, w: tokenBox.w, h: tokenBox.h });
+      }
       return nameSpot(box, nameSize, { w: view.width, h: view.height }, taken, keep);
     }
 
@@ -526,10 +558,13 @@
 
     /* ----- Lifecycle ----- */
 
-    const grow = new ResizeObserver(() => { measured = false; kick(); });
-    const looks = new MutationObserver(() => { room = -1; measured = false; kick(); });
+    const grow = new ResizeObserver(() => { measured = false; invalidateObstacles(); kick(); });
+    const looks = new MutationObserver(() => { room = -1; measured = false; invalidateObstacles(); kick(); });
     const onScroll = () => { if (route) kick(); };
+    const onVis = () => { if (document.hidden && route && roll) settle(); };
     addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('visibilitychange', onVis);
+    document.fonts?.ready.then(() => { invalidateObstacles(); if (route) kick(); });
 
     function end() {
       if (!route) return;
@@ -538,7 +573,7 @@
       grow.disconnect();
       looks.disconnect();
       route = null;
-      regions = []; stops = []; act = live = null;
+      regions = []; stops = []; act = live = null; tokenBox = null; obsCache = null;
       back.remove(); trail.remove(); token.remove();
       token.hidden = true;
       pathEl.classList.remove('is-roll');
@@ -548,7 +583,7 @@
 
     return Object.freeze({
       begin, head, host, interlude: () => addFlat('is-shift'), outro: () => addFlat('is-end'), ready, setLive, mirror,
-      frame, placeName, goTo, cancel, settle, end,
+      frame, prepareObstacles, placeName, goTo, cancel, settle, end,
       stopAt: () => reading().nearest,
       restOf: (i) => { if (!measured) measure(); return stops[i] ? stops[i].rest : 0; },
       readLimit: () => vh - hud - 24,
