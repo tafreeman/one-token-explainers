@@ -1,0 +1,434 @@
+/* Shared bottom playback transport dock across reader and companion pages.
+   Uses existing theme tokens from index.html, shared/reader-looks.css,
+   everyday/everyday.css, and scenes/index.html with safe fallbacks. */
+
+:root {
+  --ot-dock-h: 54px;
+  --ot-dock-bg: var(--plate, var(--paper, #ffffff));
+  --ot-dock-inset: var(--inset, #eceae3);
+  --ot-dock-line: var(--line, var(--rule, #d6d3cb));
+  --ot-dock-ink: var(--ink, #16181a);
+  --ot-dock-muted: var(--muted, #52575d);
+  --ot-dock-accent: var(--token, var(--green, #ff4a1c));
+  --ot-dock-accent-edge: var(--token-edge, var(--green, #b8320d));
+  --ot-dock-ground: var(--ground, var(--paper, #f6f5f2));
+  --ot-dock-sans: var(--sans, system-ui, -apple-system, sans-serif);
+  --ot-dock-mono: var(--mono, ui-monospace, Consolas, monospace);
+}
+
+body.has-ot-dock {
+  padding-bottom: calc(var(--ot-dock-h) + 38px + env(safe-area-inset-bottom, 0px));
+}
+
+.ot-dock-host {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom, 14px));
+  transform: translateX(-50%);
+  z-index: 20;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  pointer-events: none;
+}
+
+.ot-dock-host[hidden] {
+  display: none !important;
+}
+
+/* On Quick/Story rolling paths, the chapter track rail is pinned at bottom: 0 (72px desktop, ~80px mobile).
+   Lift the transport dock cleanly above that rail so station buttons remain unobstructed. */
+html.is-rolling .ot-dock-host {
+  bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+}
+
+html.is-rolling body.has-ot-dock {
+  padding-bottom: calc(var(--ot-dock-h) + 104px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 899px) {
+  html.is-rolling .ot-dock-host {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* On non-rolling desktop paths (Deep), keep the sticky figure plate above the bottom dock. */
+@media (min-width: 900px) {
+  html:not(.is-rolling) body.has-ot-dock .figure {
+    height: calc(100svh - var(--bar) - var(--ot-dock-h) - 44px);
+  }
+}
+
+.ot-dock {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: var(--ot-dock-h);
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ot-dock-line);
+  background: var(--ot-dock-bg);
+  color: var(--ot-dock-ink);
+  box-shadow: 0 8px 28px rgba(22, 24, 26, 0.09), 0 1px 3px rgba(22, 24, 26, 0.05);
+  font: 500 13px/1 var(--ot-dock-sans);
+  box-sizing: border-box;
+}
+
+.ot-dock.ot-dock-inline {
+  box-shadow: none;
+  border-radius: 999px;
+  min-height: 46px;
+  padding: 4px 8px;
+}
+
+.ot-dock-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.ot-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ot-dock-muted);
+  font: 550 12px/1 var(--ot-dock-mono);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+.ot-dock-btn:hover:not(:disabled) {
+  background: var(--ot-dock-inset);
+  color: var(--ot-dock-ink);
+}
+
+.ot-dock-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.ot-dock-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.ot-dock-btn:focus-visible,
+.ot-dock-rate:focus-visible,
+.ot-dock-seek:focus-visible,
+.ot-dock-retry:focus-visible {
+  outline: 2px solid var(--ot-dock-ink);
+  outline-offset: 2px;
+}
+
+.ot-dock-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.ot-dock-play {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-color: var(--ot-dock-line);
+  background: var(--ot-dock-inset);
+  color: var(--ot-dock-ink);
+}
+
+.ot-dock-play[aria-pressed="true"] {
+  background: var(--ot-dock-ink);
+  border-color: var(--ot-dock-ink);
+  color: var(--ot-dock-ground);
+}
+
+.ot-dock-play .ot-i-alt,
+.ot-dock-mute .ot-i-alt {
+  display: none;
+}
+
+.ot-dock-play[aria-pressed="true"] .ot-i-def,
+.ot-dock-mute[aria-pressed="true"] .ot-i-def {
+  display: none;
+}
+
+.ot-dock-play[aria-pressed="true"] .ot-i-alt,
+.ot-dock-mute[aria-pressed="true"] .ot-i-alt {
+  display: block;
+}
+
+.ot-dock-play.ot-has-label {
+  width: auto;
+  padding: 0 13px 0 10px;
+  font: 600 13.5px/1 var(--ot-dock-sans);
+}
+
+.ot-dock-skip {
+  padding: 0 8px;
+  min-width: 38px;
+  letter-spacing: 0.01em;
+}
+
+.ot-dock-timeline {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ot-dock-seek {
+  -webkit-appearance: none;
+  appearance: none;
+  width: clamp(96px, 16vw, 196px);
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  --ot-progress: 0%;
+}
+
+.ot-dock-seek::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--ot-dock-accent) 0%,
+    var(--ot-dock-accent) var(--ot-progress),
+    var(--ot-dock-inset) var(--ot-progress),
+    var(--ot-dock-inset) 100%
+  );
+}
+
+.ot-dock-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--ot-dock-bg);
+  border: 2px solid var(--ot-dock-accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+  transition: transform 0.14s ease;
+}
+
+.ot-dock-seek:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.ot-dock-seek::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--ot-dock-inset);
+}
+
+.ot-dock-seek::-moz-range-progress {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--ot-dock-accent);
+}
+
+.ot-dock-seek::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ot-dock-bg);
+  border: 2px solid var(--ot-dock-accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.ot-dock-clock {
+  font: 500 12px/1 var(--ot-dock-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ot-dock-ink);
+  white-space: nowrap;
+  padding-inline: 2px;
+}
+
+.ot-dock-rate {
+  height: 32px;
+  padding: 0 22px 0 10px;
+  border: 1px solid var(--ot-dock-line);
+  border-radius: 999px;
+  background-color: var(--ot-dock-inset);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2352575d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  background-size: 10px 10px;
+  -webkit-appearance: none;
+  appearance: none;
+  color: var(--ot-dock-ink);
+  font: 550 12px/1 var(--ot-dock-mono);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  flex: none;
+}
+
+.ot-dock-rate:hover {
+  border-color: var(--ot-dock-muted);
+}
+
+.ot-dock-mute {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+.ot-dock-mute[aria-pressed="true"] {
+  background: var(--ot-dock-ink);
+  border-color: var(--ot-dock-ink);
+  color: var(--ot-dock-ground);
+}
+
+.ot-dock-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--ot-dock-line);
+  background: var(--ot-dock-inset);
+  color: var(--ot-dock-muted);
+  font: 500 11.5px/1.2 var(--ot-dock-mono);
+  white-space: nowrap;
+  flex: none;
+}
+
+.ot-dock-status[hidden] {
+  display: none !important;
+}
+
+.ot-dock-status[data-kind="error"] {
+  background: var(--training-tint, var(--ot-dock-inset));
+  border-color: var(--training-rule, var(--ot-dock-line));
+}
+
+.ot-dock-status[data-kind="tech"] {
+  background: var(--inference-tint, var(--ot-dock-inset));
+  border-color: var(--inference-rule, var(--ot-dock-line));
+}
+
+.ot-dock-retry {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ot-dock-accent-edge);
+  font: 600 11.5px/1.2 var(--ot-dock-mono);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.ot-dock-retry:hover {
+  color: var(--ot-dock-ink);
+}
+
+.ot-dock-retry[hidden] {
+  display: none !important;
+}
+
+.ot-sr-only {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Theme integration with shared/reader-looks.css */
+html[data-theme="studio"] .ot-dock {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme="studio"] .ot-dock-rate {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23bcc8da' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+}
+
+html[data-theme="studio"] .ot-dock-retry {
+  color: var(--token-edge, #ff9166);
+}
+
+html[data-theme="schematic"] .ot-dock {
+  border-radius: var(--stage-radius, 4px);
+  border-color: var(--muted, #405069);
+  box-shadow: none;
+}
+
+html[data-theme="schematic"] .ot-dock-btn,
+html[data-theme="schematic"] .ot-dock-rate,
+html[data-theme="schematic"] .ot-dock-status {
+  border-radius: var(--stage-radius, 4px);
+}
+
+@media (max-width: 860px) {
+  .ot-dock-host {
+    max-width: calc(100vw - 16px);
+  }
+  .ot-dock {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 6px;
+    border-radius: 20px;
+    padding: 7px 10px;
+  }
+  .ot-dock-seek {
+    width: clamp(92px, 28vw, 170px);
+  }
+  .ot-dock-status {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 480px) {
+  body.has-ot-dock {
+    padding-bottom: calc(var(--ot-dock-h) + 64px + env(safe-area-inset-bottom, 0px));
+  }
+  .ot-dock {
+    gap: 5px;
+    padding: 6px 8px;
+  }
+  .ot-dock-skip {
+    padding: 0 6px;
+    min-width: 34px;
+    font-size: 11px;
+  }
+  .ot-dock-clock {
+    font-size: 11px;
+  }
+  .ot-dock-rate {
+    padding: 0 18px 0 8px;
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ot-dock-btn,
+  .ot-dock-seek::-webkit-slider-thumb {
+    transition-duration: 0s !important;
+  }
+}
+
+html.rm .ot-dock-btn,
+html.rm .ot-dock-seek::-webkit-slider-thumb {
+  transition-duration: 0s !important;
+}
