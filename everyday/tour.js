@@ -105,6 +105,7 @@
       });
       ui.seek.max = String(total);
       shownSecond = -1;
+      invalidateLayout();
     }
 
     let state = 'idle', k = 0, elapsed = 0, rate = 1, muted = false, voice = !!synth, captions = true;
@@ -114,15 +115,37 @@
     let glideFrom = 0, glideT = 0, scrubStop = -1, scrubP = 0;
     let activeClipSrc = '', audioPlaying = false;
     const bar = ui.play.closest('.beat-bar');
+    const stopStages = stops.map(s => s.querySelector('.stage'));
+    let spanCache = [];
+    let spansDirty = true;
+    let barFloor = 0;
+    let barDirty = true;
+    let stageRects = stops.map(() => null);
+    let captionRectsDirty = true;
+
+    function invalidateLayout() {
+      spansDirty = true;
+      barDirty = true;
+      captionRectsDirty = true;
+    }
+
+    function measureSpans() {
+      const vh = innerHeight;
+      const max = document.documentElement.scrollHeight - vh;
+      const sy = scrollY;
+      spanCache = stops.map((el, idx) => {
+        if (idx === 0) return [0, 0];
+        const y0 = el.getBoundingClientRect().top + sy - vh * 0.1;
+        return [Math.min(y0, max), Math.min(y0 + Math.max(0, el.offsetHeight - vh * 0.9), max)];
+      });
+      spansDirty = false;
+    }
 
     rebuildTimeline();
 
     function span(stop) {
-      const max = document.documentElement.scrollHeight - innerHeight;
-      if (stop === 0) return [0, 0];
-      const el = stops[stop], vh = innerHeight;
-      const y0 = el.getBoundingClientRect().top + scrollY - vh * 0.1;
-      return [Math.min(y0, max), Math.min(y0 + Math.max(0, el.offsetHeight - vh * 0.9), max)];
+      if (spansDirty) measureSpans();
+      return spanCache[stop] || [0, 0];
     }
     // Where the current cue takes the page: the beat's top for a glide in, each sentence's place
     // down the beat, and the beat's end for the dwell.
@@ -145,7 +168,10 @@
       return glideFrom + distance * smooth(Math.min(1, glideT / glideLength(cue, distance)));
     }
     function follow() {
-      scrollTo(0, reduce.matches ? destination() : target());
+      const y = reduce.matches ? destination() : target();
+      if (Math.abs(scrollY - y) < 0.5) return;
+      scrollTo(0, y);
+      captionRectsDirty = true;
     }
     // How far the narration is through its beat. The stage scrubs its scene from this smooth,
     // forward-only value while the tour plays, instead of from the stepped scroll position.
@@ -296,14 +322,31 @@
     // Subtitles ride on the beat's 3D stage, clear of the story and the demo. They stay in their
     // own top layer, because the stage canvas draws above the page; off the stage they sit over the bar.
     function placeCaption() {
-      const stage = stops[cues[k].stop].querySelector('.stage');
-      const r = stage && stage.getBoundingClientRect(), floor = bar.getBoundingClientRect().top;
+      const stop = cues[k].stop;
+      const stage = stopStages[stop];
+      if (barDirty) {
+        barFloor = bar.getBoundingClientRect().top;
+        barDirty = false;
+      }
+      if (captionRectsDirty) {
+        stageRects.fill(null);
+        captionRectsDirty = false;
+      }
+      let r = stageRects[stop];
+      if (!r && stage) {
+        r = stage.getBoundingClientRect();
+        stageRects[stop] = r;
+      }
+      const floor = barFloor;
       const on = !!r && r.top < floor - 120 && Math.min(r.bottom, floor) > 120;
       ui.caption.classList.toggle('on-stage', on);
       const inset = r && r.width < 500 ? 8 : 12;
-      ui.caption.style.left = on ? r.left + inset + 'px' : '';
-      ui.caption.style.width = on ? r.width - inset * 2 + 'px' : '';
-      ui.caption.style.bottom = on ? innerHeight - Math.min(r.bottom, floor) + inset + 'px' : '';
+      const leftPx = on ? r.left + inset + 'px' : '';
+      const widthPx = on ? r.width - inset * 2 + 'px' : '';
+      const bottomPx = on ? innerHeight - Math.min(r.bottom, floor) + inset + 'px' : '';
+      if (ui.caption.style.left !== leftPx) ui.caption.style.left = leftPx;
+      if (ui.caption.style.width !== widthPx) ui.caption.style.width = widthPx;
+      if (ui.caption.style.bottom !== bottomPx) ui.caption.style.bottom = bottomPx;
     }
     function paint() {
       if (!ui.caption.hidden || state !== 'idle') placeCaption();
@@ -322,7 +365,8 @@
       }
     }
     function tick(now) {
-      if (state !== 'playing') return;
+      raf = 0;
+      if (state !== 'playing' || document.hidden) return;
       const wall = (now - last) / 1000, dt = Math.min(0.1, wall);
       last = now;
       glideT += dt * rate;
@@ -356,18 +400,20 @@
       if (!reduce.matches) follow();
       reportScrub();
       paint();
-      raf = requestAnimationFrame(tick);
+      if (state === 'playing' && !document.hidden) raf = requestAnimationFrame(tick);
     }
     function run() {
       state = 'playing';
       last = performance.now();
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(tick);
+      raf = document.hidden ? 0 : requestAnimationFrame(tick);
       paint();
     }
     function finish() {
       hush();
       releaseScrub();
+      cancelAnimationFrame(raf);
+      raf = 0;
       done = true;
       state = 'idle';
       k = 0;
@@ -396,6 +442,7 @@
       releaseScrub();
       state = 'paused';
       cancelAnimationFrame(raf);
+      raf = 0;
       paint();
     }
     function seek(t) {
@@ -466,6 +513,15 @@
     });
     addEventListener('pointerdown', event => { if (event.target === document.documentElement) takeover(event); });
     addEventListener('pagehide', pause);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+    addEventListener('resize', () => { invalidateLayout(); if (state !== 'idle') paint(); }, {passive: true});
+    addEventListener('scroll', () => { captionRectsDirty = true; if (state === 'paused') paint(); }, {passive: true});
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(() => { invalidateLayout(); if (state !== 'idle') paint(); });
+      ro.observe(document.documentElement);
+      if (bar) ro.observe(bar);
+    }
+    document.fonts?.ready.then(() => { invalidateLayout(); if (state !== 'idle') paint(); });
     if (!synth) noVoice();
     paint();
 

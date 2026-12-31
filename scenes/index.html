@@ -174,8 +174,9 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
   });
   pool.mountSlots(document);
 
-  let scene = null, seconds = 0, playing = false, last = 0, raf = 0;
+  let scene = null, seconds = 0, playing = false, last = 0, raf = 0, inView = true;
   const position = () => Math.min(1, seconds / SCENE_SECONDS);
+  const canRun = () => playing && !document.hidden && inView;
 
   function draw() {
     pool.sync({
@@ -189,22 +190,41 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
 
   function tick(now) {
     raf = 0;
-    if (!playing) return;
-    seconds += Math.min(0.1, (now - last) / 1000);
+    if (!canRun()) return;
+    seconds += Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     if (seconds > SCENE_SECONDS + HOLD_SECONDS) seconds = 0;
     scrub.value = Math.round(position() * scrub.max);
     draw();
-    if (playing) raf = requestAnimationFrame(tick);
+    if (canRun()) raf = requestAnimationFrame(tick);
+  }
+
+  function syncLoop() {
+    if (canRun()) {
+      if (!raf) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    } else if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
   }
 
   function setPlaying(on) {
     playing = on;
     play.textContent = on ? 'Pause' : 'Play';
-    cancelAnimationFrame(raf);
-    if (!on) return;
-    last = performance.now();
-    raf = requestAnimationFrame(tick);
+    syncLoop();
+  }
+
+  document.addEventListener('visibilitychange', syncLoop);
+  if (typeof IntersectionObserver === 'function') {
+    new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      inView = entry.isIntersecting;
+      syncLoop();
+    }, { threshold: 0 }).observe(slot);
   }
 
   function show(next) {

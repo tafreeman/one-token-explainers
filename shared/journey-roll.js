@@ -133,6 +133,7 @@
     token.setAttribute('aria-hidden', 'true');
     token.hidden = true;
     let points = [];
+    let tokenBox = null;
 
     /* ----- Build ----- */
 
@@ -193,7 +194,7 @@
     function begin(path) {
       end();
       route = path;
-      regions = []; stops = []; act = null; live = null; points = []; snap = true; room = -1; measured = false;
+      regions = []; stops = []; act = null; live = null; points = []; tokenBox = null; snap = true; room = -1; measured = false;
       D.ensureDefs(document);
       D.setReducedMotion(isReduced());
       word.textContent = path.token.word;
@@ -346,17 +347,24 @@
       points = [];
     }
     function step(now) {
-      if (!roll) return;
+      rollRaf = 0;
+      if (!roll || document.hidden) return;
       // Time runs in drawn frames: a slow frame holds the page where it is instead of throwing it forward.
       roll.spent += clamp(now - roll.at, 0, MAX_STEP_MS);
       roll.at = now;
       const u = clamp(roll.spent / roll.ms);
       scrollTo({ top: roll.curve(u), behavior: 'instant' });
-      if (u < 1) rollRaf = requestAnimationFrame(step);
-      else { rollRaf = 0; roll = null; kick(); }
+      if (u < 1 && !document.hidden) rollRaf = requestAnimationFrame(step);
+      else if (u >= 1) { roll = null; kick(); }
     }
     function start(to, ms, curve) {
       cancel();
+      if (document.hidden) {
+        snap = true;
+        points = [];
+        scrollTo({ top: to, behavior: 'instant' });
+        return;
+      }
       roll = { to, ms, curve, at: performance.now(), spent: 0 };
       rollRaf = requestAnimationFrame(step);
     }
@@ -437,11 +445,12 @@
       if (prev && focus < r.edge + W) { b = a; a = anchorOf(prev); u = 0.5 + (focus - r.edge) / (2 * W); }
       else if (next && focus > until - W) { b = anchorOf(next); u = (focus - until + W) / (2 * W); }
       if (!a) { a = b; b = null; }
-      if (!a) { token.hidden = true; points = []; return false; }
+      if (!a) { token.hidden = true; tokenBox = null; points = []; return false; }
       u = isReduced() ? Math.round(u) : smooth(clamp(u));
       const mix = (k) => (b ? lerp(a[k], b[k], u) : a[k]);
       const f = b ? { pill: lerp(a.f.pill, b.f.pill, u), ring: lerp(a.f.ring, b.f.ring, u) } : a.f;
       const x = mix('x'), y = mix('y'), w = mix('w'), h = mix('h');
+      tokenBox = { x: x - w / 2, y: y - h / 2, w, h };
       token.hidden = false;
       token.style.width = w.toFixed(1) + 'px';
       token.style.height = h.toFixed(1) + 'px';
@@ -477,8 +486,10 @@
       const { svg } = live.built, seen = (n) => { let o = 1; for (let e = n; e && e !== svg; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o > 0.35; };
       const rect = (n) => { const r = n.getBoundingClientRect(); return { x: r.left - view.left, y: r.top - view.top, w: r.width, h: r.height }; };
       const taken = [...svg.querySelectorAll('text')].filter((n) => n.textContent.trim() && seen(n)).map(rect);
-      if (!token.hidden) taken.push(rect(token));
       tools.forEach((n) => { if (n.offsetWidth) taken.push(rect(n)); }); // nor hide behind a switch that sits on the stage
+      if (!token.hidden && tokenBox) {
+        taken.push({ x: tokenBox.x - view.left, y: tokenBox.y - view.top, w: tokenBox.w, h: tokenBox.h });
+      }
       return nameSpot(box, nameSize, { w: view.width, h: view.height }, taken, keep);
     }
 
@@ -529,7 +540,9 @@
     const grow = new ResizeObserver(() => { measured = false; kick(); });
     const looks = new MutationObserver(() => { room = -1; measured = false; kick(); });
     const onScroll = () => { if (route) kick(); };
+    const onVis = () => { if (document.hidden && route && roll) settle(); };
     addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('visibilitychange', onVis);
 
     function end() {
       if (!route) return;
@@ -538,7 +551,7 @@
       grow.disconnect();
       looks.disconnect();
       route = null;
-      regions = []; stops = []; act = live = null;
+      regions = []; stops = []; act = live = null; tokenBox = null;
       back.remove(); trail.remove(); token.remove();
       token.hidden = true;
       pathEl.classList.remove('is-roll');
