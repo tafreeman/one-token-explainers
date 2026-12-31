@@ -8,8 +8,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const arg = process.argv.find((a) => a.startsWith('--track='));
   const list = arg ? [arg.slice('--track='.length)] : TRACKS;
   for (const t of list) {
-    const res = buildManifest(t);
+    const res = await buildManifest(t);
     console.log(`narration manifest: ${res.track} -> ${res.count} clips (${res.totalDuration}s)`);
   }
-  buildManifestIndex();
+  await buildManifestIndex();
 }
