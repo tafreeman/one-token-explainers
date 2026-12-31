@@ -407,12 +407,13 @@ function createApp({ allowRemoteTts = process.env.TTS_ALLOW_REMOTE === '1' } = {
 
   app.use(compressionMiddleware);
 
-  app.get(['/', '/index.html'], (_req, res) => {
-    res.sendFile(path.join(ROOT, 'index.html'), {
-      cacheControl: false,
-      headers: { 'Cache-Control': HTML_CACHE_CONTROL },
-    });
+  const rootStatic = express.static(ROOT, {
+    dotfiles: 'deny',
+    index: 'index.html',
+    redirect: false,
+    setHeaders: setStaticCacheHeaders,
   });
+  app.get(['/', '/index.html'], rootStatic);
 
   mountPublicDirs(app);
 

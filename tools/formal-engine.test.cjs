@@ -2553,7 +2553,7 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     const eBatch = openDeep(e);
     e.win.SpineStagePool = undefined;
     const isContent = (sc) =>
-      /concept-map|concept-registry|deep-details|tech-deep|narration\/manifests\/deep/.test(sc.src);
+      /concept-map|concept-registry|deep-details|tech-deep|narration\/manifests\/deep|stops-manifest/.test(sc.src);
     const contentScripts = eBatch.filter(isContent);
     const threeScripts = eBatch.filter((sc) => !isContent(sc));
     assert.ok(contentScripts.length > 0 && threeScripts.length > 0);

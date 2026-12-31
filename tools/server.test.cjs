@@ -195,7 +195,7 @@ test('static server compresses JS with gzip/br, sets Cache-Control headers, and 
     assert.ok(brRes.body.length < 200 * 1024, `expected brotli three.js < 200 KB, got ${brRes.body.length}`);
     assert.deepEqual(zlib.brotliDecompressSync(brRes.body), rawThree);
 
-    for (const htmlRoute of ['/', '/everyday/']) {
+    for (const htmlRoute of ['/', '/index.html', '/everyday/']) {
       const htmlRes = await request(port, htmlRoute, { headers: { 'Accept-Encoding': 'gzip' } });
       assert.equal(htmlRes.status, 200);
       assert.equal(htmlRes.headers['content-encoding'], 'gzip');
