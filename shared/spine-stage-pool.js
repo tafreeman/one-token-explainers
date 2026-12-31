@@ -1012,10 +1012,9 @@
 
     const resizeObserver = typeof ResizeObserver === 'function'
       ? new ResizeObserver((entries) => {
-        for (const entry of entries) {
-          slotRectCache.delete(entry.target);
-          slotRadiusCache.delete(entry.target);
-        }
+        // The page growing or shrinking above a slot moves it without a scroll or a resize event.
+        invalidateSlotRects();
+        for (const entry of entries) slotRadiusCache.delete(entry.target);
         if (!suspended && !document.hidden && !lost && !failed && activeSlot) schedule();
       })
       : null;
@@ -1211,6 +1210,7 @@
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    resizeObserver?.observe(document.documentElement);
     reduced.addEventListener('change', onReducedChange);
     document.fonts?.ready.then(() => {
       pinSizeCache.clear();

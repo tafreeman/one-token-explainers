@@ -1390,7 +1390,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
     const L = clamp(a.x - stageRect.left, pad, W - pad), T = clamp(a.y - stageRect.top, pad, H - pad);
     const R = clamp(b.x - stageRect.left, pad, W - pad), B = clamp(b.y - stageRect.top, pad, H - pad);
     if (R - L < 8 || B - T < 8) { focusEl.hidden = true; focusEl.classList.remove('is-in'); focusBox.set = false; return; }
-    // Batch all DOM reads (CTM, cached label dimensions, obstacle placement) before mutating focusEl styles.
+    // Finish the DOM reads before mutating focusEl styles. placeName() reads the drawing as this frame drew it.
     const now = performance.now(), same = focusBox.of === f;
     if (!same || !shouldAnimate() || now - focusBox.namedAt > NAME_CHECK_MS) {
       const labSize = preLabSize || readFocusLabSize(f.label);
@@ -1422,13 +1422,12 @@ HOST=127.0.0.1 npm start</code></pre></li>
     const prog = clipProgress();
     const v = fig.stop.vis;
 
-    // Read phase: refresh stage geometry, SVG CTM, focus label dimensions, and obstacles before any writes.
+    // Read phase: refresh stage geometry, SVG CTM, and focus label dimensions before any writes.
     const isRolling = rolling();
     if (stageRectDirty || (isRolling && scrollY !== stageRectScrollY)) refreshStageRect();
     const f = fig.focus, d = fig.d2;
     const focusCtm = f && d && !stageEl.classList.contains('only-3d') && !stageEl.classList.contains('mob-3d') ? d.svg.getScreenCTM() : null;
     const focusLabSize = focusCtm ? readFocusLabSize(f.label) : null;
-    if (focusCtm && isRolling) rollStage.prepareObstacles(stageRect);
 
     const settling = isRolling && rollStage.frame(now, dt, { i: state.i, prog }, shouldAnimate());
 
