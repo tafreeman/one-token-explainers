@@ -14,7 +14,7 @@
   const GLIDE_MIN = 0.3;          // a short step still eases rather than jumps
   const GLIDE_SPEED = 360;        // px per second, so short steps finish fast instead of crawling a pixel at a time
   const SPEECH_SLACK = 1.8;       // a voice that never reports its end is let go after this
-  const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+  const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End']);
 
   const byId = id => document.getElementById(id);
   const smooth = f => f * f * (3 - 2 * f);

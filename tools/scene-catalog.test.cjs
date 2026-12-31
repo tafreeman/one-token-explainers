@@ -50,6 +50,8 @@ test('catalogue ids are unique and every Deep link opens a stop that covers its 
   const covered = new Set(deepClips.flatMap((c) => c.stepIds));
   for (const scene of catalog.scenes) {
     assert.equal(catalog.find(scene.id), scene);
+    assert.equal(typeof scene.caption, 'string', `${scene.id}: missing caption`);
+    assert.ok(scene.caption.trim().length > 10, `${scene.id}: caption is too short`);
     if (scene.step) assert.ok(covered.has(scene.step), `${scene.id}: no Deep stop covers step ${scene.step}`);
   }
   assert.equal(catalog.find('nope'), null);

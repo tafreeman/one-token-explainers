@@ -45,8 +45,10 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
 .plate { height: 34svh; min-height: 220px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #F6F5EF; }
 .now { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
 .now h2 { font-size: 1.25rem; font-weight: 720; font-stretch: 86%; letter-spacing: -.01em; }
+.now .counter { font: 600 13.5px/1.2 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .now p { color: var(--muted); font-size: 15px; }
 .now a { margin-left: auto; font-size: 15px; font-weight: 560; padding: 8px 0; }
+.now .caption { flex-basis: 100%; margin-top: 2px; color: var(--ink); font-size: 15px; line-height: 1.45; max-width: 68ch; }
 .controls { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
 .controls button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--plate); color: var(--ink); font: 560 14.5px/1 var(--sans); cursor: pointer; }
 .controls button:hover { border-color: var(--muted); }
@@ -89,8 +91,10 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
       <p class="no-3d" id="no3d" role="status" hidden>This browser could not start 3D graphics, so the scene can’t play here. Try a browser with WebGL turned on.</p>
       <div class="now">
         <h2 id="sceneTitle" tabindex="-1" aria-live="polite"></h2>
+        <p id="sceneCounter" class="counter"></p>
         <p id="scenePart"></p>
         <a id="deepLink">See this step in Deep →</a>
+        <p id="sceneCaption" class="caption"></p>
       </div>
       <div class="controls">
         <button type="button" id="play">Pause</button>
@@ -104,6 +108,7 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
 </main>
 
 <script src="../shared/suite-nav.js"></script>
+<script src="../shared/companion-controls.js"></script>
 <script src="../shared/scene-catalog.js"></script>
 <script src="../shared/token-spec.js"></script>
 <script src="../shared/vendor/three-r160.min.js"></script>
@@ -127,7 +132,9 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
 
   const $ = (id) => document.getElementById(id);
   const { GROUPS, scenes, find } = window.SceneCatalog;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = window.CompanionControls
+    ? window.CompanionControls.watchReducedMotion((matches) => { if (matches) setPlaying(false); if (scene) draw(); })
+    : matchMedia('(prefers-reduced-motion: reduce)');
   const slot = $('slot'), scrub = $('scrub'), play = $('play');
 
   window.OneTokenNav.mountNav($('navHost'), {
@@ -203,10 +210,13 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
   function show(next) {
     if (scene) links.get(scene.id).removeAttribute('aria-current');
     scene = next;
+    const idx = scenes.findIndex((s) => s.id === scene.id);
     const link = links.get(scene.id);
     link.setAttribute('aria-current', 'true');
     $('sceneTitle').textContent = scene.title;
+    $('sceneCounter').textContent = (idx + 1) + ' / ' + scenes.length;
     $('scenePart').textContent = scene.group.title + ' · ' + scene.part.title;
+    $('sceneCaption').textContent = scene.caption || '';
     $('deepLink').hidden = !scene.step;
     if (scene.step) $('deepLink').href = '../index.html#step-' + scene.step;
     document.title = scene.title + ' · Scenes · One Token';
@@ -233,7 +243,16 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
   });
   addEventListener('scroll', draw, { passive: true });
   addEventListener('resize', draw);
-  reduced.addEventListener('change', () => { if (reduced.matches) setPlaying(false); draw(); });
+  if (typeof reduced.addEventListener === 'function') {
+    reduced.addEventListener('change', () => { if (reduced.matches) setPlaying(false); draw(); });
+  }
+  if (window.CompanionControls) {
+    window.CompanionControls.bindGuidedKeys({
+      onTogglePlay: () => play.click(),
+      onPrev: () => step(-1),
+      onNext: () => step(1)
+    });
+  }
 
   show(fromHash() || scenes[0]);
   // Read-only hook for the browser gate, like the reader's window.__oneToken.

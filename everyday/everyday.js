@@ -18,6 +18,21 @@
   // While the narrated tour plays it drives the beat's 3D scene from its own smooth clock;
   // otherwise reading down the page does.
   const tourScrub = {section: null, progress: 0, kick: null};
+  const mobileStage = matchMedia('(max-width: 720px)');
+  let stageCollapsed = false;
+  const stageToggles = [...document.querySelectorAll('.stage-toggle')];
+  function setStageCollapsed(collapsed) {
+    stageCollapsed = Boolean(collapsed);
+    document.body.classList.toggle('stage-collapsed', stageCollapsed);
+    for (const btn of stageToggles) {
+      btn.setAttribute('aria-expanded', String(!stageCollapsed));
+      btn.textContent = stageCollapsed ? 'Show 3D' : 'Hide 3D';
+    }
+    tourScrub.kick?.();
+  }
+  for (const btn of stageToggles) {
+    btn.addEventListener('click', () => setStageCollapsed(!stageCollapsed));
+  }
   const fadeIn = (el, delay = 0) => canAnimate && el.animate([{opacity: 0}, {opacity: 1}],
     {duration: 160, delay, easing: 'ease-out', fill: 'backwards'});
 
@@ -226,6 +241,7 @@
     let queued = false;
     function frame() {
       queued = false;
+      if (mobileStage.matches && stageCollapsed) { pool.sync({slot: '__none__'}); return; }
       const vh = innerHeight, target = vh * 0.5;
       let best = null, bestScore = -Infinity;
       for (const slot of slots) {
@@ -255,6 +271,7 @@
     tourScrub.kick = kick;
     addEventListener('scroll', kick, {passive: true});
     addEventListener('resize', kick);
+    if (typeof mobileStage.addEventListener === 'function') mobileStage.addEventListener('change', kick);
     kick();
   }
 
@@ -349,6 +366,15 @@
       if (event.key === 'Escape' && deeper.open) {
         deeper.open = false;
         deeper.querySelector('summary').focus();
+      }
+    });
+    window.CompanionControls?.bindGuidedKeys({
+      onTogglePlay: () => byId('tour-play')?.click(),
+      onPrev: () => go(current - 1),
+      onNext: () => go(current + 1),
+      onToggleMute: () => {
+        const muteBtn = byId('tour-mute');
+        if (muteBtn && !muteBtn.disabled) muteBtn.click();
       }
     });
     addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(track); } }, {passive: true});
