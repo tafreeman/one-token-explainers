@@ -203,7 +203,17 @@
 
   beatBar();
   arrivalDemos();
-  stageScenes();
+  let stagesMounted = false;
+  function mountStagesWhenReady() {
+    if (stagesMounted || !window.SpineStagePool) return;
+    stagesMounted = true;
+    stageScenes();
+  }
+  mountStagesWhenReady();
+  if (!stagesMounted) {
+    document.addEventListener('DOMContentLoaded', mountStagesWhenReady, {once: true});
+    addEventListener('load', mountStagesWhenReady, {once: true});
+  }
 
   // 3D stages, as in the Journey: one shared canvas follows the beat on screen, and reading
   // down a beat scrubs its scene (the camera flies between stations as the beat moves on).

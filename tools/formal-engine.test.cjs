@@ -2547,6 +2547,28 @@ describe('5. Functional Routing, Lazy-Load Race Safety, Display Copy & Visual Bo
     await tick();
     assert.equal(d.win.__oneToken.route, 'entry', 'a missing content script keeps the entry');
     assert.equal(d.nodesById.get('loadError').hidden, false, 'and shows the load error');
+
+    // 4. Deep mounts written content as soon as ROUTE_BUNDLES.deep resolves, before BUNDLE_3D_DEEP finishes.
+    const e = bootRouteVm();
+    const eBatch = openDeep(e);
+    e.win.SpineStagePool = undefined;
+    const isContent = (sc) =>
+      /concept-map|concept-registry|deep-details|tech-deep|narration\/manifests\/deep/.test(sc.src);
+    const contentScripts = eBatch.filter(isContent);
+    const threeScripts = eBatch.filter((sc) => !isContent(sc));
+    assert.ok(contentScripts.length > 0 && threeScripts.length > 0);
+    contentScripts.forEach((sc) => sc.onload());
+    await tick();
+    const eStage = e.nodesById.get('stage');
+    assert.equal(e.win.__oneToken.route, 'deep', 'Deep text mounts while 3D scripts are still pending');
+    assert.equal(e.win.__oneToken.stopCount, MANIFESTS.deep.clips.length);
+    assert.ok(eStage.classList.contains('is-loading-3d'), 'stage shows loading state until 3D scripts finish');
+    assert.equal(e.pools.length, 0, 'no 3D pool before 3D scripts settle');
+    e.win.SpineStagePool = { create: () => { const pool = { sync() {}, setToken() {}, stats: () => ({ calls: 0 }) }; e.pools.push(pool); return pool; } };
+    threeScripts.forEach((sc) => sc.onload());
+    await tick();
+    assert.equal(eStage.classList.contains('is-loading-3d'), false, 'loading state clears once 3D scripts finish');
+    assert.equal(e.pools.length, 1, '3D pool hydrates cleanly');
   });
 
   test('legacy position routes: #beat-ID opens the Deep clip, unknown beats start Deep, and the skip link leaves the path alone', async () => {
