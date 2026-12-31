@@ -575,11 +575,11 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
   <div class="bar-path-wrap" id="barPathWrap">
     <button type="button" class="bar-path" id="barPath" aria-expanded="false" aria-controls="barPathMenu" hidden></button>
     <nav class="bar-path-menu" id="barPathMenu" aria-label="Switch path" hidden>
-      <a href="#quick" data-path="quick"><span>Quick</span><span class="bpm-sub">~4 min</span></a>
-      <a href="#story" data-path="story"><span>Story</span><span class="bpm-sub">~12 min</span></a>
-      <a href="#deep" data-path="deep"><span>Deep</span><span class="bpm-sub">~28 min</span></a>
+      <a href="#quick" data-menu-path="quick"><span>Quick</span><span class="bpm-sub">~4 min</span></a>
+      <a href="#story" data-menu-path="story"><span>Story</span><span class="bpm-sub">~12 min</span></a>
+      <a href="#deep" data-menu-path="deep"><span>Deep</span><span class="bpm-sub">~28 min</span></a>
       <span class="bpm-sep" role="separator"></span>
-      <a href="#appendix" data-path="appendix"><span>Appendix</span><span class="bpm-sub">Labs &amp; tools</span></a>
+      <a href="#appendix" data-menu-path="appendix"><span>Appendix</span><span class="bpm-sub">Labs &amp; tools</span></a>
     </nav>
   </div>
   <div class="bar-actions" id="barActions" hidden>
@@ -2343,8 +2343,8 @@ HOST=127.0.0.1 npm start</code></pre></li>
     const chevPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     chevPath.setAttribute('d', 'M3.5 5.25 7 8.75l3.5-3.5');
     chev.append(chevPath);
-    $('barPath').replaceChildren(document.createTextNode(path.name), el('span', 'm', fmt(path.total)), chev);
-    $('barPath').setAttribute('aria-label', `${path.name} path, switch path or open Appendix`);
+    $('barPath').replaceChildren(document.createTextNode(`${path.name} `), el('span', 'm', fmt(path.total)), chev);
+    $('barPath').setAttribute('aria-label', `${path.name} ${fmt(path.total)}, switch path or open Appendix`);
     setPathMenuOpen(false);
     syncPathMenu(path.key);
     state.path = path;
@@ -2374,8 +2374,8 @@ HOST=127.0.0.1 npm start</code></pre></li>
   function syncPathMenu(activeKey) {
     const menu = $('barPathMenu');
     if (!menu) return;
-    for (const link of menu.querySelectorAll('a[data-path]')) {
-      if (link.dataset.path === activeKey) link.setAttribute('aria-current', 'page');
+    for (const link of menu.querySelectorAll('a[data-menu-path]')) {
+      if (link.dataset.menuPath === activeKey) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
   }
