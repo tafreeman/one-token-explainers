@@ -375,10 +375,28 @@ test('applySkin skips redundant scene.traverse and --pin-* writes on unchanged f
   }
 });
 
+function extractInlineScripts(html) {
+  const scripts = [];
+  const lower = html.toLowerCase();
+  const openTag = '<script>';
+  const closeTag = '</script>';
+  let pos = 0;
+  while (pos < lower.length) {
+    const start = lower.indexOf(openTag, pos);
+    if (start === -1) break;
+    const bodyStart = start + openTag.length;
+    const end = lower.indexOf(closeTag, bodyStart);
+    if (end === -1) break;
+    scripts.push(html.slice(bodyStart, end));
+    pos = end + closeTag.length;
+  }
+  return scripts;
+}
+
 test('scenes/index.html coalesces scroll and resize bursts into one pool.sync per animation frame and cancels on draw/hidden', () => {
-  const scriptMatches = [...SCENES_HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.equal(scriptMatches.length, 1, 'scenes/index.html has one inline script');
-  const inlineScript = scriptMatches[0][1];
+  const inlineScripts = extractInlineScripts(SCENES_HTML);
+  assert.equal(inlineScripts.length, 1, 'scenes/index.html has one inline script');
+  const inlineScript = inlineScripts[0];
 
   const winListeners = new Map();
   const docListeners = new Map();
