@@ -233,16 +233,24 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .learning-chip {
+  html:not(.rm) .learning-chip {
     transition: background-color .16s cubic-bezier(.16, 1, .3, 1), border-color .16s cubic-bezier(.16, 1, .3, 1), color .16s cubic-bezier(.16, 1, .3, 1);
   }
 
-  .learning-dot,
-  .learning-bead,
-  .learning-meter-val,
-  .learning-meter-tok,
-  .learning-meter-res {
+  html:not(.rm) .learning-dot,
+  html:not(.rm) .learning-bead,
+  html:not(.rm) .learning-meter-val,
+  html:not(.rm) .learning-meter-tok,
+  html:not(.rm) .learning-meter-res {
     transition: cx .18s cubic-bezier(.16, 1, .3, 1), cy .18s cubic-bezier(.16, 1, .3, 1), width .18s cubic-bezier(.16, 1, .3, 1), x .18s cubic-bezier(.16, 1, .3, 1);
+  }
+}
+
+@media (pointer: coarse) {
+  .learning-chip,
+  .learning-handover .learning-chip,
+  .learning-slider input {
+    min-height: 44px;
   }
 }
 

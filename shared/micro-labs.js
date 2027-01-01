@@ -205,8 +205,24 @@
      under prefers-reduced-motion or html.rm it is a static orange highlight). setValue() tweens old -> new
      numbers. live(root) watches a lab and flashes whatever changed, so no lab needs its own hack. */
   const FLASH_MS = 650, TWEEN_MS = 450, NUM = /\d[\d,]*(?:\.\d+)?/g;
+  const activeTweens = new Set();
+  function settleTweens() {
+    for (const tween of [...activeTweens]) tween.settle();
+  }
+  const rmWatcher = typeof window !== 'undefined' && window.CompanionControls?.watchReducedMotion
+    ? window.CompanionControls.watchReducedMotion(matches => { if (matches) settleTweens(); })
+    : null;
+  const rmMql = !rmWatcher && typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  if (rmMql) {
+    const onRmChange = () => { if (rmMql.matches) settleTweens(); };
+    if (typeof rmMql.addEventListener === 'function') rmMql.addEventListener('change', onRmChange);
+    else if (typeof rmMql.addListener === 'function') rmMql.addListener(onRmChange);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) settleTweens();
+  });
   const reducedMotion = () => document.documentElement.classList.contains('rm') ||
-    !!(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    Boolean(rmWatcher ? rmWatcher.matches : rmMql && rmMql.matches);
   function flashAll(nodes) {
     const list = [...new Set(nodes)].filter(n => n && n.classList);
     for (const n of list) { clearTimeout(n._mlFlash); n.classList.remove('is-changed'); }
@@ -220,21 +236,37 @@
   const flash = node => { flashAll([node]); return node; };
   function setValue(node, value) {
     const text = String(value), from = node.textContent;
+    if (node._mlActive) { activeTweens.delete(node._mlActive); node._mlActive = null; }
     cancelAnimationFrame(node._mlRaf);
+    node._mlRaf = 0;
     if (from === text) { node._mlTween = false; return false; }
     const a = from.match(NUM), b = text.match(NUM);
-    const plain = !from || reducedMotion() || node.tagName === 'OUTPUT' || !node.isConnected || !a || !b ||
+    const plain = !from || document.hidden || reducedMotion() || node.tagName === 'OUTPUT' || !node.isConnected || !a || !b ||
       a.length !== b.length || from.replace(NUM, '#') !== text.replace(NUM, '#');
     if (plain) { node._mlTween = false; node.textContent = text; if (from) flash(node); return true; }
     const num = s => parseFloat(s.replaceAll(',', '')), start = a.map(num), end = b.map(num);
     const t0 = performance.now(); node._mlTween = true; flash(node);
+    const tween = {
+      settle() {
+        activeTweens.delete(tween);
+        if (node._mlActive === tween) node._mlActive = null;
+        cancelAnimationFrame(node._mlRaf);
+        node._mlRaf = 0;
+        node._mlTween = false;
+        node.textContent = text;
+      }
+    };
+    node._mlActive = tween;
+    activeTweens.add(tween);
     const step = now => {
+      if (document.hidden || reducedMotion() || !node.isConnected) { tween.settle(); return; }
       const k = Math.min(1, (now - t0) / TWEEN_MS), e = 1 - (1 - k) ** 3; let i = 0;
-      node.textContent = k >= 1 ? text : text.replace(NUM, m => {
+      if (k >= 1) { tween.settle(); return; }
+      node.textContent = text.replace(NUM, m => {
         const digits = (m.split('.')[1] || '').length, v = (start[i] + (end[i] - start[i]) * e).toFixed(digits); i++;
         return m.includes(',') ? Number(v).toLocaleString('en-US', {minimumFractionDigits: digits}) : v;
       });
-      if (k < 1) node._mlRaf = requestAnimationFrame(step); else node._mlTween = false;
+      node._mlRaf = requestAnimationFrame(step);
     };
     node._mlRaf = requestAnimationFrame(step);
     return true;
@@ -910,5 +942,5 @@
     requestAnimationFrame(() => lab.querySelector('summary').scrollIntoView({block: 'center', behavior: 'instant'}));
   }
   window.MicroLabs = Object.freeze({...core, dock, routing, routerDrawing, routerCenter, reveal,
-    flash, flashAll, setValue, live, intro, reducedMotion});
+    flash, flashAll, setValue, settleTweens, live, intro, reducedMotion});
 })();
