@@ -26,7 +26,7 @@ button { font: inherit; cursor: pointer; }
 blockquote,.question,.opening > p,.story p { text-wrap: pretty; }
 .workbench button:hover:not([aria-pressed=true]) { background: #e6ebdf; border-color: var(--green); }
 .workbench button:active { transform: translateY(1px); }
-.workbench button { background: var(--paper); color: var(--green); border: 1px solid #73877a; border-radius: 6px; font: 600 14px/1.3 system-ui; padding: 9px 11px; min-height: 42px; }
+.workbench button { background: var(--paper); color: var(--green); border: 1px solid #73877a; border-radius: 6px; font: 600 14px/1.3 system-ui; padding: 9px 11px; min-height: 44px; }
 .workbench button[aria-pressed=true],#guess { color: white; background: var(--green); }
 :focus-visible { outline: 3px solid #9d381c; outline-offset: 3px; }
 .piece-tray,.ribbon { display: flex; flex-wrap: wrap; gap: 6px; margin: 24px 0 12px; }
@@ -52,9 +52,15 @@ blockquote,.question { margin: 20px 0; font-size: clamp(24px,2.8vw,36px); line-h
 #answer .word { display: inline-block; }
 /* Bars and the ribbon marker travel only when motion is welcome; otherwise they settle at once. */
 @media (prefers-reduced-motion: no-preference) {
-  .guesses i { transition: transform .34s cubic-bezier(0.16, 1, 0.3, 1); }
-  .ribbon-lens { transition: transform .38s cubic-bezier(0.16, 1, 0.3, 1); }
+  html:not(.rm) .guesses i { transition: transform .34s cubic-bezier(0.16, 1, 0.3, 1); }
+  html:not(.rm) .ribbon-lens { transition: transform .38s cubic-bezier(0.16, 1, 0.3, 1); }
 }
+@media (prefers-reduced-motion: reduce) {
+  .ribbon span, .team-grid span, .guesses i, .ribbon-lens { transition: none; }
+  .workbench button:active, .beat-bar button:active:not(:disabled) { transform: none; }
+}
+html.rm .ribbon span, html.rm .team-grid span, html.rm .guesses i, html.rm .ribbon-lens { transition: none; }
+html.rm .workbench button:active, html.rm .beat-bar button:active:not(:disabled) { transform: none; }
 .weather-switch { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; min-height: 44px; }
 .weather-switch input { accent-color: var(--green); width: 20px; height: 20px; }
 .stage-bar { display: none; }

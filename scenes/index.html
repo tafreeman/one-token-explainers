@@ -125,7 +125,7 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
     : matchMedia('(prefers-reduced-motion: reduce)');
   const slot = $('slot');
   const Transport = window.OneTokenTransport;
-  let scene = null, seconds = 0, playing = false, last = 0, raf = 0, inView = true;
+  let scene = null, seconds = 0, playing = false, last = 0, raf = 0, syncRaf = 0, inView = true;
   let rate = Transport ? Transport.readRate() : 1;
 
   const prevBtn = document.createElement('button');
@@ -236,6 +236,10 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
   }
 
   function draw() {
+    if (syncRaf) {
+      cancelAnimationFrame(syncRaf);
+      syncRaf = 0;
+    }
     pool.sync({
       slot, skin: 'light', settings: {}, ...scene.state,
       localT: position(),
@@ -243,6 +247,14 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
       reducedMotion: reduced.matches
     });
     if (pool.stats().failed) { $('no3d').hidden = false; setPlaying(false); }
+  }
+
+  function scheduleDraw() {
+    if (syncRaf || !scene || document.hidden) return;
+    syncRaf = requestAnimationFrame(() => {
+      syncRaf = 0;
+      if (scene && !document.hidden) draw();
+    });
   }
 
   function tick(now) {
@@ -257,6 +269,10 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
   }
 
   function syncLoop() {
+    if (document.hidden && syncRaf) {
+      cancelAnimationFrame(syncRaf);
+      syncRaf = 0;
+    }
     if (canRun()) {
       if (!raf) {
         last = performance.now();
@@ -309,8 +325,8 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
   addEventListener('hashchange', () => { const next = fromHash(); if (next && next.id !== scene.id) show(next); });
   prevBtn.addEventListener('click', () => step(-1));
   nextBtn.addEventListener('click', () => step(1));
-  addEventListener('scroll', draw, { passive: true });
-  addEventListener('resize', draw);
+  addEventListener('scroll', scheduleDraw, { passive: true });
+  addEventListener('resize', scheduleDraw, { passive: true });
   if (typeof reduced.addEventListener === 'function') {
     reduced.addEventListener('change', () => { if (reduced.matches) setPlaying(false); draw(); });
   }

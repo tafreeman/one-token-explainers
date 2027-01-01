@@ -193,13 +193,39 @@
     let spansDirty = true;
     let barFloor = 0;
     let barDirty = true;
-    let stageRects = stops.map(() => null);
-    let captionRectsDirty = true;
+    let stageGeom = stops.map(() => null);
+    let stageGeomDirty = true;
 
     function invalidateLayout() {
       spansDirty = true;
       barDirty = true;
-      captionRectsDirty = true;
+      stageGeomDirty = true;
+    }
+
+    function measureStageGeoms() {
+      const sy = scrollY;
+      stageGeom = stops.map((section, idx) => {
+        const stage = stopStages[idx];
+        if (!stage) return null;
+        const secRect = section.getBoundingClientRect();
+        const stRect = stage.getBoundingClientRect();
+        const secStyle = getComputedStyle(section);
+        const stStyle = getComputedStyle(stage);
+        const borderTop = parseFloat(secStyle.borderTopWidth) || 0;
+        const padTop = parseFloat(secStyle.paddingTop) || 0;
+        const borderBottom = parseFloat(secStyle.borderBottomWidth) || 0;
+        const padBottom = parseFloat(secStyle.paddingBottom) || 0;
+        const sectionDocTop = secRect.top + sy;
+        return {
+          left: stRect.left,
+          width: stRect.width,
+          height: stRect.height,
+          naturalDocTop: sectionDocTop + borderTop + padTop,
+          contentDocBottom: sectionDocTop + secRect.height - borderBottom - padBottom,
+          stickyTop: parseFloat(stStyle.top) || 0
+        };
+      });
+      stageGeomDirty = false;
     }
 
     function measureSpans() {
@@ -244,7 +270,6 @@
       const y = reduce.matches ? destination() : target();
       if (Math.abs(scrollY - y) < 0.5) return;
       scrollTo(0, y);
-      captionRectsDirty = true;
     }
     // How far the narration is through its beat. The stage scrubs its scene from this smooth,
     // forward-only value while the tour plays, instead of from the stepped scroll position.
@@ -394,19 +419,19 @@
     // own top layer, because the stage canvas draws above the page; off the stage they sit over the bar.
     function placeCaption() {
       const stop = cues[k].stop;
-      const stage = stopStages[stop];
       if (barDirty) {
         barFloor = bar.getBoundingClientRect().top;
         barDirty = false;
       }
-      if (captionRectsDirty) {
-        stageRects.fill(null);
-        captionRectsDirty = false;
-      }
-      let r = stageRects[stop];
-      if (!r && stage) {
-        r = stage.getBoundingClientRect();
-        stageRects[stop] = r;
+      if (stageGeomDirty) measureStageGeoms();
+      const g = stageGeom[stop];
+      let r = null;
+      if (g && g.height > 0 && g.width > 0) {
+        const sy = scrollY;
+        const minTop = g.naturalDocTop - sy;
+        const maxTop = g.contentDocBottom - g.height - sy;
+        const top = Math.max(minTop, Math.min(g.stickyTop, maxTop));
+        r = {left: g.left, width: g.width, top, bottom: top + g.height};
       }
       const floor = barFloor;
       const on = !!r && r.top < floor - 120 && Math.min(r.bottom, floor) > 120;
@@ -560,7 +585,7 @@
     addEventListener('pagehide', pause);
     document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
     addEventListener('resize', () => { invalidateLayout(); if (state !== 'idle') paint(); }, {passive: true});
-    addEventListener('scroll', () => { captionRectsDirty = true; if (state === 'paused') paint(); }, {passive: true});
+    addEventListener('scroll', () => { if (state === 'paused') paint(); }, {passive: true});
     if (typeof ResizeObserver === 'function') {
       const ro = new ResizeObserver(() => { invalidateLayout(); if (state !== 'idle') paint(); });
       ro.observe(document.documentElement);
@@ -586,11 +611,28 @@
       paint();
     });
 
+    function onReducedMotion(matches) {
+      if (matches) {
+        releaseScrub();
+        if (state === 'playing') {
+          follow();
+          paint();
+        }
+      } else if (state === 'playing') {
+        glideFrom = scrollY;
+        glideT = 0;
+        reportScrub();
+        paint();
+      }
+    }
+
     return {
       get playing() { return state === 'playing'; },
       get hasRecordedVoice() { return recordedByStop.size > 0; },
       jumpTo(stop) { startAt(Math.max(0, Math.min(stops.length - 1, stop))); },
-      pause
+      pause,
+      onReducedMotion,
+      invalidateLayout
     };
   }
 

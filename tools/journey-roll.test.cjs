@@ -92,3 +92,70 @@ test('a callout name takes the first clear place round its box, keeps it while c
   const crowded = Roll.nameSpot(box, size, room, [{ x: 0, y: 0, w: 400, h: 300 }], null);
   assert.ok(Number.isFinite(crowded.x) && Number.isFinite(crowded.y), 'with no clear place it still stands somewhere');
 });
+
+test('parseViewBox parses valid viewBox strings, arrays, and objects and rejects invalid inputs', () => {
+  assert.deepEqual(Roll.parseViewBox('0 0 480 400'), { x: 0, y: 0, w: 480, h: 400 });
+  assert.deepEqual(Roll.parseViewBox('-28.0 540.5 514.0 616.8'), { x: -28, y: 540.5, w: 514, h: 616.8 });
+  assert.deepEqual(Roll.parseViewBox('10, -20, 300, 200'), { x: 10, y: -20, w: 300, h: 200 });
+  assert.deepEqual(Roll.parseViewBox([0, 0, 480, 220]), { x: 0, y: 0, w: 480, h: 220 });
+  assert.deepEqual(Roll.parseViewBox({ x: 1, y: 2, w: 3, h: 4 }), { x: 1, y: 2, w: 3, h: 4 });
+  assert.equal(Roll.parseViewBox(''), null);
+  assert.equal(Roll.parseViewBox('0 0 0 400'), null);
+  assert.equal(Roll.parseViewBox('0 0 480 -10'), null);
+  assert.equal(Roll.parseViewBox('0 0 480'), null);
+  assert.equal(Roll.parseViewBox('0 0 nan 400'), null);
+  assert.equal(Roll.parseViewBox(null), null);
+});
+
+test('viewportBoxAt translates flat/span boxes and clamps sticky act stages across scroll positions', () => {
+  const span = { sticky: false, left: 120, top: 1500, width: 860, height: 394 };
+  assert.deepEqual(Roll.viewportBoxAt(span, 1000), { left: 120, top: 500, width: 860, height: 394 });
+  assert.deepEqual(Roll.viewportBoxAt(span, 1500, 20), { left: 100, top: 0, width: 860, height: 394 });
+
+  // Sticky act stage: grid spans [2000, 4200], wrapH=600 => maxTop=3600, stickyTop=68, cell offsetY=6.
+  const act = { sticky: true, left: 48, width: 700, height: 580, minTop: 2000, maxTop: 3600, stickyTop: 68, offsetY: 6 };
+  // Before sticky engagement (y + 68 < 2000): scrolls normally at minTop.
+  assert.deepEqual(Roll.viewportBoxAt(act, 1500), { left: 48, top: 506, width: 700, height: 580 });
+  // While stuck (2000 <= y + 68 <= 3600): pinned at stickyTop + offsetY = 74.
+  assert.deepEqual(Roll.viewportBoxAt(act, 2500), { left: 48, top: 74, width: 700, height: 580 });
+  // Past bottom of act-grid (y + 68 > 3600): leaves viewport clamped at maxTop.
+  assert.deepEqual(Roll.viewportBoxAt(act, 3700), { left: 48, top: -94, width: 700, height: 580 });
+  // Invalid/zero-sized box returns null.
+  assert.equal(Roll.viewportBoxAt({ sticky: false, left: 0, top: 0, width: 0, height: 100 }, 0), null);
+});
+
+test('projectAnchor matches preserveAspectRatio="xMidYMid meet" for wider, taller, and zoomed ch4 viewBoxes', () => {
+  // Wider container (horizontal letterboxing): 960x400 holding 480x400 => scale=1, offsetX=240.
+  const wide = Roll.projectAnchor(
+    { left: 100, top: 50, width: 960, height: 400 },
+    '0 0 480 400',
+    { x: 204, y: 262, w: 72, h: 36 }
+  );
+  assert.deepEqual(wide, { left: 544, top: 312, width: 72, height: 36 });
+
+  // Taller container (vertical letterboxing): 480x600 holding 480x220 => scale=1, offsetY=190.
+  const tall = Roll.projectAnchor(
+    { left: 40, top: 80, width: 480, height: 600 },
+    '0 0 480 220',
+    { x: 225, y: 95, w: 30, h: 30 }
+  );
+  assert.deepEqual(tall, { left: 265, top: 365, width: 30, height: 30 });
+
+  // ch4 zoomed camera keyframe with negative viewBox origin and non-unit scale.
+  const ch4 = Roll.projectAnchor(
+    { left: 600, top: 74, width: 500, height: 700 },
+    '-28.0 600.0 514.0 719.6',
+    { x: 285, y: 896, w: 30, h: 30 }
+  );
+  const scale = Math.min(500 / 514, 700 / 719.6);
+  const expectedLeft = 600 + (500 - 514 * scale) / 2 + (285 - (-28)) * scale;
+  const expectedTop = 74 + (700 - 719.6 * scale) / 2 + (896 - 600) * scale;
+  assert.ok(Math.abs(ch4.left - expectedLeft) < 1e-9);
+  assert.ok(Math.abs(ch4.top - expectedTop) < 1e-9);
+  assert.ok(Math.abs(ch4.width - 30 * scale) < 1e-9);
+  assert.ok(Math.abs(ch4.height - 30 * scale) < 1e-9);
+
+  // Invalid inputs return null.
+  assert.equal(Roll.projectAnchor({ left: 0, top: 0, width: 0, height: 100 }, '0 0 480 400', { x: 0, y: 0, w: 10, h: 10 }), null);
+  assert.equal(Roll.projectAnchor({ left: 0, top: 0, width: 480, height: 400 }, '0 0 0 400', { x: 0, y: 0, w: 10, h: 10 }), null);
+});

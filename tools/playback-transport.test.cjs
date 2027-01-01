@@ -174,6 +174,15 @@ test('mount renders controls, fires callbacks, updates scrubber/status, and hono
   assert.equal(ctl.els.statusText.textContent, 'Text-only · Audio unavailable');
   assert.equal(ctl.els.retry.hidden, false);
 
+  // A mouse drag leaves the focus on the scrubber. The thumb still follows playback once the drag ends.
+  doc.activeElement = ctl.els.seek;
+  ctl.els.seek.dispatchEvent({ type: 'pointerdown' });
+  ctl.update({ currentTime: 103, duration: 484, seekValue: 103 });
+  assert.equal(ctl.els.seek.value, '102', 'playback does not move the thumb during a drag');
+  ctl.els.seek.dispatchEvent({ type: 'pointerup' });
+  ctl.update({ currentTime: 104, duration: 484, seekValue: 104 });
+  assert.equal(ctl.els.seek.value, '104');
+
   ctl.setStatus({ kind: 'tech', text: 'Text-only · Technical reading', retry: false });
   assert.equal(ctl.els.status.dataset.kind, 'tech');
   assert.equal(ctl.els.statusText.textContent, 'Text-only · Technical reading');

@@ -325,6 +325,15 @@
 
     container.replaceChildren(dock);
 
+    // The thumb follows playback unless a pointer is holding it. Focus is no guide: a mouse drag leaves it there.
+    let dragging = false;
+    if (els.seek) {
+      els.seek.addEventListener('pointerdown', () => { dragging = true; });
+      for (const type of ['pointerup', 'pointercancel', 'change', 'blur']) {
+        els.seek.addEventListener(type, () => { dragging = false; });
+      }
+    }
+
     let lastClock = '';
     let lastProgress = '';
     let lastStatusKey = '';
@@ -398,7 +407,7 @@
             lastProgress = pct;
             els.seek.style.setProperty('--ot-progress', pct);
           }
-          if (doc.activeElement !== els.seek || patch.forceSeekValue) {
+          if (!dragging || patch.forceSeekValue) {
             els.seek.value = String(seekVal);
           }
           const valueText = formatClock(cur) + ' of ' + formatClock(dur);

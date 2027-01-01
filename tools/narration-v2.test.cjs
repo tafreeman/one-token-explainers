@@ -15,7 +15,7 @@ const FORMULA = /[=×÷∑√∫^]|\d\s*[+*/]\s*\d/;
 
 test('unified narration scripts cover all 107 clips across quick, story, deep, and everyday with zero Fable namedrops', async () => {
   const { getPlanWithStatus } = await import('../lib/narration-sync.mjs');
-  const plan = getPlanWithStatus(ROOT);
+  const plan = await getPlanWithStatus(ROOT);
   assert.equal(plan.summary.totalClips, 107);
   assert.deepEqual(
     Object.fromEntries(Object.entries(plan.summary.byTrack).map(([k, v]) => [k, v.total])),
@@ -93,7 +93,7 @@ test('syncClipToManifests updates unified script JSON, UMD manifest JS, and narr
     const fakeMp3 = path.join(tmp, 'sample.mp3');
     fs.writeFileSync(fakeMp3, Buffer.from('ID3-unified-test-audio'));
 
-    const res = syncClipToManifests({
+    const res = await syncClipToManifests({
       rootDir: tmp,
       clipSpec: { track: 'quick', id: '00-intro', cues: ['Follow one token.', 'The token is sat.'] },
       duration: 8.5,
@@ -134,13 +134,13 @@ test('syncClipToManifests keeps display captions (d) for unchanged spoken lines 
     assert.ok(clip, 'a Deep clip with a display caption exists');
     const withD = clip.cues.findIndex((q) => q.d);
     const spoken = clip.cues.map((q) => q.s);
-    let res = syncClipToManifests({ rootDir: tmp, clipSpec: { track: 'deep', id: clip.id, cues: spoken }, duration: clip.dur + 1, mp3Path: fakeMp3 });
+    let res = await syncClipToManifests({ rootDir: tmp, clipSpec: { track: 'deep', id: clip.id, cues: spoken }, duration: clip.dur + 1, mp3Path: fakeMp3 });
     assert.equal(res.cues[withD].d, clip.cues[withD].d, 'unchanged spoken line keeps its display caption');
     const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'shared/narration/scripts/deep.json'), 'utf8')).clips.find((c) => c.id === clip.id);
     assert.equal(saved.cues[withD].d, clip.cues[withD].d, 'the script keeps it too');
     assert.ok(fs.readFileSync(path.join(tmp, 'shared/narration/manifests/deep.js'), 'utf8').includes(JSON.stringify(clip.cues[withD].d).slice(1, -1)), 'and the manifest');
     const edited = spoken.map((s, k) => (k === withD ? s + ' Edited.' : s));
-    res = syncClipToManifests({ rootDir: tmp, clipSpec: { track: 'deep', id: clip.id, cues: edited }, duration: clip.dur, mp3Path: fakeMp3 });
+    res = await syncClipToManifests({ rootDir: tmp, clipSpec: { track: 'deep', id: clip.id, cues: edited }, duration: clip.dur, mp3Path: fakeMp3 });
     assert.equal(res.cues[withD].d, undefined, 'a changed spoken line drops the stale caption');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -217,7 +217,7 @@ test('an edited recording syncs the edited speech, not the script it replaced', 
     }
     const mp3 = path.join(tmp, 'sample.mp3');
     fs.writeFileSync(mp3, Buffer.from('ID3-edited-speech'));
-    const res = syncClipToManifests({ rootDir: tmp, clipSpec: edited, duration: 5, mp3Path: mp3 });
+    const res = await syncClipToManifests({ rootDir: tmp, clipSpec: edited, duration: 5, mp3Path: mp3 });
     const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'shared/narration/scripts/deep.json'), 'utf8')).clips.find((c) => c.id === '3c');
     assert.deepEqual(saved.cues.map((c) => c.s), edited.cues, 'the script captions the edit');
     const lock = JSON.parse(fs.readFileSync(path.join(tmp, 'tools/narration-lock.json'), 'utf8')).clips.find((c) => c.track === 'deep' && c.id === '3c');
@@ -255,10 +255,10 @@ test('voice records: the sync pins the voice, unknown new audio drops it, and a 
     const spec = { track: 'quick', id: '00-intro', cues: ['Follow one token.'] };
     const lockClip = () => JSON.parse(fs.readFileSync(path.join(tmp, 'tools/narration-lock.json'), 'utf8')).clips.find((c) => c.track === 'quick' && c.id === '00-intro');
     fs.writeFileSync(mp3, Buffer.from('ID3-voice-a'));
-    syncClipToManifests({ rootDir: tmp, clipSpec: spec, duration: 3, mp3Path: mp3, voice: zephyr });
+    await syncClipToManifests({ rootDir: tmp, clipSpec: spec, duration: 3, mp3Path: mp3, voice: zephyr });
     assert.equal(lockClip().voice, zephyr, 'the lock records the voice that spoke');
     fs.writeFileSync(mp3, Buffer.from('ID3-voice-b'));
-    syncClipToManifests({ rootDir: tmp, clipSpec: spec, duration: 3, mp3Path: mp3 });
+    await syncClipToManifests({ rootDir: tmp, clipSpec: spec, duration: 3, mp3Path: mp3 });
     assert.equal(lockClip().voice, undefined, 'new audio with no voice record does not inherit the old one');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -359,4 +359,89 @@ test('synthesizeElevenLabsAudio sends eleven_v4 the tagged prompt and the chosen
   assert.equal(calls[0].body.voice_settings, undefined, 'v4 uses the voice defaults, as the connector takes did');
   assert.equal(calls[1].body.model_id, 'eleven_multilingual_v2');
   assert.equal(calls[1].body.text, 'One. … Two.', 'older models keep the ellipsis pacing');
+});
+
+test('getClipSpec resolves a clip from a single track script without reading other tracks or lock files', async () => {
+  const { getClipSpec } = await import('../lib/narration-sync.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-single-clip-'));
+  try {
+    const dst = path.join(tmp, 'shared/narration/scripts/quick.json');
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'shared/narration/scripts/quick.json'), dst);
+
+    const spec = await getClipSpec(tmp, 'quick', '00-intro');
+    assert.ok(spec);
+    assert.equal(spec.track, 'quick');
+    assert.equal(spec.id, '00-intro');
+    assert.equal(spec.profile, 'journey');
+    assert.equal(spec.outFile, 'shared/narration/audio/quick/00-intro.mp3');
+    assert.ok(Array.isArray(spec.cues) && spec.cues.length >= 1);
+
+    assert.equal(await getClipSpec(tmp, 'quick', 'does-not-exist'), null);
+    assert.equal(await getClipSpec(tmp, 'deep', 'hero'), null, 'missing track script returns null');
+    assert.equal(await getClipSpec(tmp, '../evil', '00-intro'), null, 'unknown track is rejected');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('syncClipToManifests serializes overlapping writes and hashes in-memory mp3Buffer without disk reads', async () => {
+  const { syncClipToManifests } = await import('../lib/narration-sync.mjs');
+  const crypto = require('node:crypto');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-write-queue-'));
+  try {
+    for (const rel of ['tools/narration-lock.json', 'shared/narration/scripts/quick.json']) {
+      const dst = path.join(tmp, rel);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, rel), dst);
+    }
+    const script = JSON.parse(fs.readFileSync(path.join(tmp, 'shared/narration/scripts/quick.json'), 'utf8'));
+    const targets = script.clips.slice(0, 4);
+
+    await Promise.all(
+      targets.map((clip, i) => {
+        const buf = Buffer.from(`ID3-in-memory-clip-${i}`);
+        return syncClipToManifests({
+          rootDir: tmp,
+          clipSpec: { track: 'quick', id: clip.id, cues: [`Queued line ${i}.`] },
+          duration: 4 + i,
+          mp3Path: path.join(tmp, `does-not-exist-${i}.mp3`),
+          mp3Buffer: buf,
+        });
+      })
+    );
+
+    const savedScript = JSON.parse(fs.readFileSync(path.join(tmp, 'shared/narration/scripts/quick.json'), 'utf8'));
+    const savedLock = JSON.parse(fs.readFileSync(path.join(tmp, 'tools/narration-lock.json'), 'utf8'));
+    for (let i = 0; i < targets.length; i += 1) {
+      const savedClip = savedScript.clips.find((c) => c.id === targets[i].id);
+      assert.equal(savedClip.dur, 4 + i);
+      assert.deepEqual(savedClip.cues.map((c) => c.s), [`Queued line ${i}.`]);
+      const lockEntry = savedLock.clips.find((c) => c.track === 'quick' && c.id === targets[i].id);
+      const expectedSha = crypto.createHash('sha256').update(Buffer.from(`ID3-in-memory-clip-${i}`)).digest('hex');
+      assert.equal(lockEntry.audioSha256, expectedSha, 'lock hashes in-memory mp3Buffer');
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('wavToNormalizedMp3 cleans up its temp directory when ffmpeg exits with an error', async () => {
+  const { wavToNormalizedMp3 } = await import('../lib/gemini-tts.mjs');
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-fail-ffmpeg-'));
+  const savedPath = process.env.PATH;
+  const before = new Set(fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('ot-tts-')));
+  try {
+    const ffmpegBin = path.join(binDir, 'ffmpeg');
+    fs.writeFileSync(ffmpegBin, '#!/usr/bin/env node\nprocess.stderr.write("stub ffmpeg error\\n");\nprocess.exit(1);\n', { mode: 0o755 });
+    fs.writeFileSync(path.join(binDir, 'ffmpeg.cmd'), '@node "%~dp0ffmpeg" %*\r\n');
+    process.env.PATH = `${binDir}${path.delimiter}${savedPath}`;
+
+    await assert.rejects(() => wavToNormalizedMp3(Buffer.from('fake-wav')), /ffmpeg loudnorm pass 1 failed/);
+    const leaked = fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('ot-tts-') && !before.has(name));
+    assert.deepEqual(leaked, [], 'temp directory is removed in finally even on error');
+  } finally {
+    process.env.PATH = savedPath;
+    fs.rmSync(binDir, { recursive: true, force: true });
+  }
 });
