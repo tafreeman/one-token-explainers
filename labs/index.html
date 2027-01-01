@@ -60,7 +60,7 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.2 6 7.8l3.5-3.6'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .lab-item[open] > summary::before { rotate: 0deg; opacity: 1; }
-@media (prefers-reduced-motion: no-preference) { .lab-item > summary::before { transition: rotate .2s var(--ease), opacity .2s; } }
+@media (prefers-reduced-motion: no-preference) { html:not(.rm) .lab-item > summary::before { transition: rotate .2s var(--ease), opacity .2s; } }
 .lab-item > summary strong { font-weight: 640; font-size: 1.05rem; }
 .lab-item > summary .lab-sub { color: var(--muted); font-size: 15px; }
 .lab-item > summary:hover strong { text-decoration: underline; text-decoration-color: var(--token); text-decoration-thickness: 2px; }
@@ -86,6 +86,14 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
 .check-opts button[aria-pressed="true"] { border-color: var(--token-edge); background: #FFF1EC; font-weight: 620; }
 .check-ans { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--inset); font-size: 15px; color: var(--ink); }
 
+@media (pointer: coarse) {
+  .phase-nav a { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phase-nav a, .check-opts button, .lab-item > summary::before { transition: none; }
+}
+html.rm .phase-nav a, html.rm .check-opts button, html.rm .lab-item > summary::before { transition: none; }
+
 @media (max-width: 640px) { .lab-body { padding-left: 0; } }
 </style>
 </head>
@@ -110,6 +118,7 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
 </main>
 
 <script src="../shared/suite-nav.js"></script>
+<script src="../shared/companion-controls.js"></script>
 <script src="../shared/concept-map.js"></script>
 <script src="../shared/concept-registry.js"></script>
 <script src="../shared/bpe-merges.js"></script>
@@ -120,6 +129,21 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
 <script>
 (() => {
   'use strict';
+
+  const onReducedMotionChange = (matches) => {
+    document.documentElement.classList.toggle('rm', matches);
+    if (matches) window.MicroLabs?.settleTweens?.();
+  };
+  const reduced = window.CompanionControls?.watchReducedMotion
+    ? window.CompanionControls.watchReducedMotion(onReducedMotionChange, { immediate: true })
+    : (() => {
+      const mql = matchMedia('(prefers-reduced-motion: reduce)');
+      const forced = new URLSearchParams(location.search).get('rm') === '1';
+      const current = () => forced || mql.matches;
+      onReducedMotionChange(current());
+      mql.addEventListener?.('change', () => onReducedMotionChange(current()));
+      return { get matches() { return current(); } };
+    })();
 
   window.OneTokenNav.mountNav(document.getElementById('navHost'), {
     title: 'Labs',
@@ -348,7 +372,7 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
     const target = resolveTarget();
     if (!target) return;
     target.open = true;
-    requestAnimationFrame(() => target.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
+    requestAnimationFrame(() => target.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' }));
   }
 
   addEventListener('hashchange', openFromLocation);
