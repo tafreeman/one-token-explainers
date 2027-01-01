@@ -7,6 +7,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { performance } = require('node:perf_hooks');
+const zlib = require('node:zlib');
 const { createApp, isLoopbackAddress, isLoopbackHostname } = require('../server.js');
 
 function request(port, urlPath, { method = 'GET', headers = {}, body } = {}) {
@@ -170,6 +171,84 @@ test('static server serves all explainers, redirects bare dirs, and blocks priva
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('static server compresses JS with gzip/br, sets Cache-Control headers, and skips binary media', async () => {
+  const { server, port } = await listen(createApp());
+  try {
+    const rawThree = fs.readFileSync(path.join(__dirname, '..', 'shared/vendor/three-r160.min.js'));
+
+    const gzipRes = await request(port, '/shared/vendor/three-r160.min.js', {
+      headers: { 'Accept-Encoding': 'gzip' },
+    });
+    assert.equal(gzipRes.status, 200);
+    assert.equal(gzipRes.headers['content-encoding'], 'gzip');
+    assert.match(gzipRes.headers.vary || '', /Accept-Encoding/i);
+    assert.ok(gzipRes.body.length < 200 * 1024, `expected gzipped three.js < 200 KB, got ${gzipRes.body.length}`);
+    assert.deepEqual(zlib.gunzipSync(gzipRes.body), rawThree);
+    const jsMaxAge = /max-age=(\d+)/i.exec(gzipRes.headers['cache-control'] || '');
+    assert.ok(jsMaxAge && Number(jsMaxAge[1]) > 0, `expected non-zero max-age on JS, got ${gzipRes.headers['cache-control']}`);
+
+    const brRes = await request(port, '/shared/vendor/three-r160.min.js', {
+      headers: { 'Accept-Encoding': 'gzip, br' },
+    });
+    assert.equal(brRes.status, 200);
+    assert.equal(brRes.headers['content-encoding'], 'br');
+    assert.ok(brRes.body.length < 200 * 1024, `expected brotli three.js < 200 KB, got ${brRes.body.length}`);
+    assert.deepEqual(zlib.brotliDecompressSync(brRes.body), rawThree);
+
+    for (const htmlRoute of ['/', '/index.html', '/everyday/']) {
+      const htmlRes = await request(port, htmlRoute, { headers: { 'Accept-Encoding': 'gzip' } });
+      assert.equal(htmlRes.status, 200);
+      assert.equal(htmlRes.headers['content-encoding'], 'gzip');
+      assert.match(
+        htmlRes.headers['cache-control'] || '',
+        /max-age=0|no-cache|must-revalidate/i,
+        `expected prompt HTML revalidation on ${htmlRoute}, got ${htmlRes.headers['cache-control']}`
+      );
+    }
+
+    const scriptRes = await request(port, '/shared/spine-stage-pool.js');
+    assert.match(scriptRes.headers['cache-control'], /max-age=0/, 'a page never runs with an older copy of its scripts');
+    const unchanged = await request(port, '/shared/spine-stage-pool.js', {
+      headers: { 'If-None-Match': scriptRes.headers.etag },
+    });
+    assert.equal(unchanged.status, 304);
+
+    const fontRes = await request(port, '/shared/fonts/roboto-flex.woff2', {
+      headers: { 'Accept-Encoding': 'gzip, br' },
+    });
+    assert.equal(fontRes.status, 200);
+    assert.equal(fontRes.headers['content-encoding'], undefined, 'woff2 fonts stay uncompressed');
+
+    const audioRes = await request(port, '/shared/narration/audio/quick/00-intro.mp3', {
+      headers: { 'Accept-Encoding': 'gzip, br' },
+    });
+    assert.equal(audioRes.status, 200);
+    assert.equal(audioRes.headers['content-encoding'], undefined, 'mp3 audio stays uncompressed');
+    assert.equal(audioRes.headers['accept-ranges'], 'bytes');
+
+    const rangeRes = await request(port, '/shared/narration/audio/quick/00-intro.mp3', {
+      headers: { 'Accept-Encoding': 'gzip, br', Range: 'bytes=0-63' },
+    });
+    assert.equal(rangeRes.status, 206);
+    assert.equal(rangeRes.headers['content-encoding'], undefined);
+    assert.equal(rangeRes.body.length, 64);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('everyday/index.html defers every external script except the theme bootstrap and omits unused scene-diagram.js', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'everyday/index.html'), 'utf8');
+  const scriptTags = [...html.matchAll(/<script\b([^>]*)>/gi)].map((m) => m[1]);
+  assert.ok(scriptTags.length > 0, 'everyday/index.html includes script tags');
+  const blocking = scriptTags
+    .filter((attrs) => /\bsrc=/i.test(attrs) && !/\b(?:defer|async)\b/i.test(attrs))
+    .map((attrs) => attrs.match(/\bsrc="([^"]*)"/i)[1]);
+  // The theme has to be applied before first paint, or a saved dark theme flashes light.
+  assert.deepEqual(blocking, ['../shared/theme-bootstrap.js'], 'only the theme bootstrap may block parsing');
+  assert.equal(/scene-diagram\.js/i.test(html), false, 'everyday/index.html should not load unused scene-diagram.js');
 });
 
 test('POST /api/tts/synthesize runs audio normalization asynchronously without blocking concurrent GET / and GET /api/tts/status', async () => {

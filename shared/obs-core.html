@@ -1,5 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141c27'/%3E%3Cpath fill='none' stroke='%23c9a15a' stroke-width='2' d='m6 11 10-5 10 5-10 5z'/%3E%3Cpath fill='none' stroke='%234ea5b8' stroke-width='2' d='m6 16 10 5 10-5M6 21l10 5 10-5'/%3E%3C/svg%3E"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#eceae3;color:#1e2530}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>LLM Systems Observatory</title>
 <meta name="description" content="An explorable 3D map of DeepSeek-V4-Pro in 31 stages, from training data through the layer stack to serving and the tool loop."><meta property="og:title" content="LLM Systems Observatory"><meta property="og:description" content="An explorable 3D map of DeepSeek-V4-Pro in 31 stages, from training data through the layer stack to serving and the tool loop."><meta property="og:type" content="website"><meta property="og:url" content="https://tafreeman.github.io/one-token-explainers/shared/obs-core.html"><meta property="og:image" content="https://tafreeman.github.io/one-token-explainers/shared/og-one-token.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="One token travelling along a line of stages, from training data to a streamed reply."><meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="./theme-bootstrap.css">
+<link rel="stylesheet" href="./suite-nav.css">
+<script src="./theme-bootstrap.js"></script>
 <style>
     /* Theme tokens: light values on bare :root; dark under prefers-color-scheme and [data-theme="dark"] */
     :root {
@@ -47,44 +50,7 @@
       --glow-brass: rgba(158, 115, 43, 0.28);
     }
 
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg-studio: #0e131c;
-        --surface-glass: rgba(23, 29, 41, 0.88);
-        --surface-elevated: rgba(32, 40, 56, 0.94);
-        --surface-inset: rgba(16, 21, 30, 0.78);
-        --border-hairline: rgba(96, 114, 145, 0.42);
-        --border-active: rgba(201, 161, 90, 0.78);
-        --text-primary: #eef2f7;
-        --text-secondary: #b3bfd1;
-        --text-muted: #8a98ad;
-        --accent-brass: #d4ab62;
-        --accent-teal: #56b8cc;
-        --accent-copper: #e07c58;
-        --accent-emerald: #44bf86;
-        --accent-steel: #b0bac9;
-        --shadow-panel: 0 14px 36px rgba(4, 7, 13, 0.48);
-        --shadow-label: 0 3px 10px rgba(0, 0, 0, 0.28);
-        --focus-ring: #d4ab62;
-        --on-brass: #d4ab62;
-        --on-teal: #6dc3d5;
-        --on-copper: #ec8f6e;
-        --on-emerald: #5fcf98;
-        --tint-brass: rgba(201, 161, 90, 0.18);
-        --ring-brass: rgba(201, 161, 90, 0.48);
-        --tint-teal: rgba(78, 165, 184, 0.18);
-        --ring-teal: rgba(78, 165, 184, 0.48);
-        --tint-copper: rgba(200, 100, 66, 0.18);
-        --ring-copper: rgba(200, 100, 66, 0.48);
-        --tint-emerald: rgba(59, 168, 116, 0.18);
-        --ring-emerald: rgba(59, 168, 116, 0.48);
-        --tint-brass-strong: rgba(201, 161, 90, 0.24);
-        --glow-emerald: rgba(59, 168, 116, 0.25);
-        --glow-brass: rgba(201, 161, 90, 0.28);
-        color-scheme: dark;
-      }
-    }
-
+    :root[data-theme="studio"],
     :root[data-theme="dark"] {
       --bg-studio: #0e131c;
       --surface-glass: rgba(23, 29, 41, 0.88);
@@ -119,6 +85,17 @@
       --glow-emerald: rgba(59, 168, 116, 0.25);
       --glow-brass: rgba(201, 161, 90, 0.28);
       color-scheme: dark;
+    }
+
+    :root[data-theme="schematic"] {
+      --bg-studio: #f8f7f1;
+      --surface-glass: rgba(248, 247, 241, 0.94);
+      --surface-elevated: rgba(255, 254, 249, 0.97);
+      --surface-inset: rgba(238, 237, 230, 0.9);
+      --border-hairline: rgba(154, 166, 181, 0.65);
+      --text-primary: #112034;
+      --text-secondary: #405069;
+      --text-muted: #586275;
     }
 
     *, *::before, *::after {
@@ -203,20 +180,47 @@
     /* ==========================================================================
      * TOP FLOATING BAR
      * ========================================================================== */
-    .top-bar {
+    .top-bar.ot-nav {
       position: absolute;
       top: 6px;
       left: 12px;
       right: 12px;
-      min-height: 44px;
+      height: auto;
+      min-height: 48px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       padding: 4px 10px;
+      border: 1px solid var(--border-hairline);
       border-radius: 8px;
       z-index: 40;
       flex-wrap: wrap;
+      background: var(--surface-glass);
+      color: var(--text-primary);
+    }
+    .top-bar.ot-nav .ot-nav-mark { min-height: 36px; font-size: 15.5px; }
+    .top-bar.ot-nav .ot-nav-leading { gap: 6px; }
+    .top-bar.ot-nav .brand-tag { padding-left: 4px; }
+    .top-bar.ot-nav .ot-nav-actions { flex-wrap: wrap; gap: 6px; max-width: 100%; }
+    .top-bar.ot-nav .ot-nav-trailing { flex-wrap: wrap; gap: 6px; max-width: 100%; }
+    .top-bar.ot-nav .ot-nav-back,
+    .top-bar.ot-nav .ot-theme-btn { min-height: 32px; height: 32px; padding: 0 10px; font-size: 12px; }
+    @media (max-width: 1480px) {
+      .top-bar.ot-nav .brand-tag { display: none; }
+    }
+    @media (max-width: 680px) {
+      .top-bar.ot-nav { padding: 6px 8px; gap: 6px; }
+      .top-bar.ot-nav .ot-nav-actions { width: 100%; margin-left: 0; justify-content: flex-start; }
+      .top-bar.ot-nav .ot-nav-trailing {
+        width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; overscroll-behavior-x: contain;
+      }
+      .top-bar.ot-nav .ot-nav-trailing::-webkit-scrollbar { display: none; }
+      .top-bar.ot-nav .ot-nav-trailing .pill-row { flex-wrap: nowrap; flex-shrink: 0; }
+      .top-bar.ot-nav .ot-nav-trailing .btn { flex-shrink: 0; }
+      .top-bar.ot-nav .ot-nav-back-slot { flex-wrap: wrap; max-width: 100%; }
+      .top-bar.ot-nav .ot-nav-back,
+      .top-bar.ot-nav .ot-theme-btn { min-height: 36px; height: 36px; }
+      #obsReturnSlot button { min-height: 36px; }
     }
 
     .top-actions { display: contents; }
@@ -1092,6 +1096,7 @@ window.obs={};window.obs.ready=new Promise((resolve,reject)=>{window.__obsResolv
 <script src="concept-map.js"></script>
 <script src="concept-registry.js"></script>
 <script src="companion-controls.js"></script>
+<script src="suite-nav.js"></script>
 <style id="suite-readability">
 /* Labels: code + name, a readable minimum size, and a lesson tag in the second line */
 .comp-label { font-size: 11px; padding: 3px 8px; }
@@ -1122,30 +1127,8 @@ window.obs={};window.obs.ready=new Promise((resolve,reject)=>{window.__obsResolv
     <div id="labelsLayer"></div>
     <div id="contextFallback" role="status" hidden>Training → Model → Inference</div>
 
-    <!-- TOP FLOATING BAR -->
-    <header class="top-bar glass-bar suite-bar-slot">
-      <div class="brand-group">
-        <a class="suite-home" href="../index.html"><svg class="suite-mark" aria-hidden="true" viewBox="0 0 20 20"><path d="m3 6 7-4 7 4v8l-7 4-7-4z M3 6l7 4 7-4 M10 10v8"/></svg>One Token</a>
-        <span class="suite-edition">Observatory</span>
-        <span id="obsReturnSlot"></span>
-        <span class="led-indicator" id="simLed" role="status" aria-label="Simulation running" title="Simulation Status"></span>
-        <span class="brand-tag tabular" id="statusReadout">31 Assemblies · 0.65x</span>
-      </div>
-
-      <div class="top-actions">
-      <nav class="pill-row" aria-label="Realm Camera Presets">
-        <button class="btn is-active" data-realm="ALL" id="btnRealmAll">Full Architecture</button>
-        <button class="btn" data-realm="TRAINING" id="btnRealmTraining">Training (6 + Infra)</button>
-        <button class="btn" data-realm="MODEL" id="btnRealmModel">Shared Core · 1 Forward Pass (12)</button>
-        <button class="btn" data-realm="INFERENCE" id="btnRealmInference">Inference (10 + Loop/Opts)</button>
-      </nav>
-
-      <div class="pill-row">
-        <button class="btn" id="btnThemeToggle" aria-pressed="false" title="Switch Studio Dark / Drafting Light">Studio Dark</button>
-        <button class="btn btn--pause" id="btnPause" aria-pressed="false" title="Pause / Resume Global Simulation (Space)">Pause</button>
-      </div>
-      </div>
-    </header>
+    <!-- TOP FLOATING BAR (mounted via OneTokenNav.mountNav) -->
+    <header id="obsNavHost" class="top-bar glass-bar suite-bar-slot"></header>
 
     <!-- LIVE FLOATING PROCESS NARRATIVE BANNER -->
     <div id="narrativeBanner" class="glass-bar visible" role="status" aria-live="polite">
@@ -1876,10 +1859,11 @@ let gantryShell=null;
       : (QS.get('rm') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches);
     pausedByReducedMotion = prefersReducedMotion;
     let isLightMode = (function () {
+      if (window.OneTokenThemeBootstrap) {
+        return window.OneTokenThemeBootstrap.getTheme() !== 'studio';
+      }
       const t = document.documentElement.dataset.theme;
-      if (t === 'dark') return false;
-      if (t === 'light' || FROM_READER) return true;
-      return !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      return t !== 'studio' && t !== 'dark';
     })();
     let isPaused = prefersReducedMotion;
     let isolatedDemoActive = !prefersReducedMotion;
@@ -6129,29 +6113,36 @@ let gantryShell=null;
       hemiLight.groundColor.setHex(isLightMode ? 0x6b665d : 0x161b24);
       paintLights();
       const btn = document.getElementById('btnThemeToggle');
-      btn.textContent = isLightMode ? 'Blueprint Light' : 'PCB Dark';
-      btn.setAttribute('aria-pressed', String(!isLightMode));
+      if (btn) {
+        btn.textContent = isLightMode ? 'Blueprint Light' : 'PCB Dark';
+        btn.setAttribute('aria-pressed', String(!isLightMode));
+      }
     }
 
     function toggleStudioTheme() {
-      isLightMode = !isLightMode;
-      document.documentElement.dataset.theme = isLightMode ? 'light' : 'dark';
-      applySceneTheme();
+      const next = isLightMode ? 'studio' : 'original';
+      if (window.OneTokenThemeBootstrap) {
+        window.OneTokenThemeBootstrap.setTheme(next, { persist: true });
+      } else {
+        isLightMode = !isLightMode;
+        document.documentElement.dataset.theme = isLightMode ? 'light' : 'studio';
+        applySceneTheme();
+      }
     }
 
-    // Follow host / OS theme changes made outside the toggle
+    // Follow suite theme changes made via the unified Theme popover or external data-theme updates
     function watchExternalTheme() {
-      const syncFromEnv = () => {
-        const t = document.documentElement.dataset.theme;
-        const want = t === 'light' ? true : (t === 'dark' ? false
-          : !(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches));
+      const syncFromTheme = (themeName) => {
+        const t = themeName || (window.OneTokenThemeBootstrap
+          ? window.OneTokenThemeBootstrap.getTheme()
+          : (document.documentElement.dataset.theme || 'original'));
+        const want = t !== 'studio' && t !== 'dark';
         if (want !== isLightMode) { isLightMode = want; applySceneTheme(); }
       };
-      if (window.matchMedia) {
-        const mq = window.matchMedia('(prefers-color-scheme: dark)');
-        if (mq.addEventListener) mq.addEventListener('change', syncFromEnv);
+      if (window.OneTokenThemeBootstrap) {
+        window.OneTokenThemeBootstrap.subscribe(syncFromTheme);
       }
-      new MutationObserver(syncFromEnv).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+      new MutationObserver(() => syncFromTheme()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     }
 
     // =========================================================================
@@ -6246,7 +6237,8 @@ let gantryShell=null;
       });
 
       // Theme & Pause
-      document.getElementById('btnThemeToggle').addEventListener('click', toggleStudioTheme);
+      const themeToggleBtn = document.getElementById('btnThemeToggle');
+      if (themeToggleBtn) themeToggleBtn.addEventListener('click', toggleStudioTheme);
       document.getElementById('btnPause').addEventListener('click', togglePause);
 
       // TOC Drawer collapse / expand & live filter
@@ -8738,16 +8730,51 @@ let gantryShell=null;
         perfInitHud();
         perfBindLifecycle();
         perf.settleUntil = performance.now() + 1500; // ignore shader-compile frames in the governor
+        const simLed = document.createElement('span');
+        simLed.className = 'led-indicator';
+        simLed.id = 'simLed';
+        simLed.setAttribute('role', 'status');
+        simLed.setAttribute('aria-label', 'Simulation running');
+        simLed.title = 'Simulation Status';
+
+        const statusReadout = document.createElement('span');
+        statusReadout.className = 'brand-tag tabular';
+        statusReadout.id = 'statusReadout';
+        statusReadout.textContent = '31 Assemblies · 0.65x';
+
+        const realmNav = document.createElement('nav');
+        realmNav.className = 'pill-row';
+        realmNav.setAttribute('aria-label', 'Realm Camera Presets');
+        realmNav.innerHTML =
+          '<button class="btn is-active" data-realm="ALL" id="btnRealmAll">Full Architecture</button>' +
+          '<button class="btn" data-realm="TRAINING" id="btnRealmTraining">Training (6 + Infra)</button>' +
+          '<button class="btn" data-realm="MODEL" id="btnRealmModel">Shared Core · 1 Forward Pass (12)</button>' +
+          '<button class="btn" data-realm="INFERENCE" id="btnRealmInference">Inference (10 + Loop/Opts)</button>';
+
+        const pauseBtn = document.createElement('button');
+        pauseBtn.className = 'btn btn--pause';
+        pauseBtn.id = 'btnPause';
+        pauseBtn.setAttribute('aria-pressed', 'false');
+        pauseBtn.title = 'Pause / Resume Global Simulation (Space)';
+        pauseBtn.textContent = 'Pause';
+
+        if (window.OneTokenNav) {
+          window.OneTokenNav.mountNav(document.getElementById('obsNavHost'), {
+            title: 'Observatory',
+            rootHref: '../index.html',
+            backHref: '../index.html#appendix',
+            backLabel: '← Appendix',
+            backSlotId: 'obsReturnSlot',
+            persistOnThemeChange: true,
+            leading: [simLed, statusReadout],
+            trailing: [realmNav, pauseBtn]
+          });
+        }
+
         renderTOC();
         bindUIEvents();
         const returnSlot = document.getElementById('obsReturnSlot');
         if (returnSlot) {
-          const back = document.createElement('a');
-          back.className = 'suite-return';
-          back.href = '../index.html#appendix';
-          back.textContent = '← Appendix';
-          returnSlot.appendChild(back);
-
           const qsMode = new URLSearchParams(location.search).get('mode');
           if (qsMode === 'flythrough') {
             let flyActive = !matchMedia('(prefers-reduced-motion: reduce)').matches;

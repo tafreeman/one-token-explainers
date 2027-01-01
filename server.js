@@ -2,6 +2,7 @@
 
 const express = require('express');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT) || 3000;
@@ -102,6 +103,132 @@ function redirectBareDir(mountPath) {
   };
 }
 
+// File names carry no content hash, so a cached script can be older than the page that loads it.
+// Everything is checked against its ETag first, except fonts and vendor files, which don't change in place.
+const REVALIDATE = 'public, max-age=0, must-revalidate';
+const LONG_LIVED = 'public, max-age=86400';
+const LONG_LIVED_DIRS = ['vendor', 'fonts'].map((dir) => path.join(ROOT, 'shared', dir) + path.sep);
+const COMPRESS_MIN_BYTES = 1024;
+const COMPRESSIBLE_CONTENT_TYPE =
+  /^(?:text\/|application\/(?:javascript|json|xml|xhtml\+xml|manifest\+json)|image\/svg\+xml)/i;
+const SKIP_COMPRESSION_EXT = /\.(?:mp3|wav|ogg|m4a|flac|woff2?|png|jpe?g|gif|webp|avif|ico|gz|br|zip)$/i;
+
+function pickEncoding(acceptEncoding) {
+  if (typeof acceptEncoding !== 'string' || !acceptEncoding) return null;
+  let best = null;
+  let bestQ = 0;
+  for (const part of acceptEncoding.split(',')) {
+    const [rawCoding, ...params] = part.trim().toLowerCase().split(';');
+    if (rawCoding !== 'br' && rawCoding !== 'gzip') continue;
+    let q = 1;
+    for (const param of params) {
+      const m = /^\s*q\s*=\s*([0-9.]+)\s*$/.exec(param);
+      if (m) q = Number(m[1]);
+    }
+    if (!(q > 0)) continue;
+    if (q > bestQ || (q === bestQ && rawCoding === 'br' && best === 'gzip')) {
+      best = rawCoding;
+      bestQ = q;
+    }
+  }
+  return best;
+}
+
+function compressionMiddleware(req, res, next) {
+  if (req.method === 'HEAD' || req.headers.range || SKIP_COMPRESSION_EXT.test(req.path)) {
+    return next();
+  }
+  const encoding = pickEncoding(req.get('accept-encoding'));
+  if (!encoding) return next();
+
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  const origWriteHead = res.writeHead.bind(res);
+  let decided = false;
+  let encoder = null;
+
+  function startCompression() {
+    if (decided) return;
+    decided = true;
+    const status = res.statusCode;
+    if (status < 200 || status === 204 || status === 206 || status === 304) return;
+    if (res.getHeader('Content-Encoding')) return;
+    const cacheControl = String(res.getHeader('Cache-Control') || '');
+    if (/\bno-transform\b/i.test(cacheControl)) return;
+    const contentType = String(res.getHeader('Content-Type') || '');
+    if (!COMPRESSIBLE_CONTENT_TYPE.test(contentType)) return;
+    res.vary('Accept-Encoding');
+    const rawLen = res.getHeader('Content-Length');
+    if (rawLen !== undefined && Number(rawLen) < COMPRESS_MIN_BYTES) return;
+
+    res.setHeader('Content-Encoding', encoding);
+    res.removeHeader('Content-Length');
+    const etag = res.getHeader('ETag');
+    if (typeof etag === 'string' && !etag.startsWith('W/')) {
+      res.setHeader('ETag', `W/${etag}`);
+    }
+
+    encoder =
+      encoding === 'br'
+        ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } })
+        : zlib.createGzip();
+    encoder.on('data', (chunk) => {
+      if (!origWrite(chunk)) encoder.pause();
+    });
+    encoder.on('drain', () => {
+      res.emit('drain');
+    });
+    encoder.on('end', () => {
+      origEnd();
+    });
+    encoder.on('error', () => {
+      res.destroy();
+    });
+    res.on('drain', () => {
+      if (encoder) encoder.resume();
+    });
+    res.on('close', () => {
+      if (encoder) encoder.destroy();
+    });
+  }
+
+  res.writeHead = function wrappedWriteHead(statusCode, ...args) {
+    res.statusCode = statusCode;
+    let reasonPhrase;
+    let headersArg;
+    if (typeof args[0] === 'string') {
+      reasonPhrase = args[0];
+      headersArg = args[1];
+    } else {
+      headersArg = args[0];
+    }
+    if (headersArg && typeof headersArg === 'object') {
+      for (const [key, value] of Object.entries(headersArg)) {
+        if (value !== undefined) res.setHeader(key, value);
+      }
+    }
+    startCompression();
+    return reasonPhrase !== undefined ? origWriteHead(statusCode, reasonPhrase) : origWriteHead(statusCode);
+  };
+
+  res.write = function wrappedWrite(...args) {
+    startCompression();
+    return encoder ? encoder.write(...args) : origWrite(...args);
+  };
+
+  res.end = function wrappedEnd(...args) {
+    startCompression();
+    return encoder ? encoder.end(...args) : origEnd(...args);
+  };
+
+  next();
+}
+
+function setStaticCacheHeaders(res, filePath) {
+  const longLived = LONG_LIVED_DIRS.some((dir) => filePath.startsWith(dir));
+  res.setHeader('Cache-Control', longLived ? LONG_LIVED : REVALIDATE);
+}
+
 function mountPublicDirs(app) {
   for (const dir of PUBLIC_DIRS) {
     const mountPath = `/${dir}`;
@@ -112,6 +239,7 @@ function mountPublicDirs(app) {
         dotfiles: 'deny',
         index: 'index.html',
         redirect: true,
+        setHeaders: setStaticCacheHeaders,
       })
     );
   }
@@ -278,9 +406,15 @@ function createApp({ allowRemoteTts = process.env.TTS_ALLOW_REMOTE === '1' } = {
     next();
   });
 
-  app.get(['/', '/index.html'], (_req, res) => {
-    res.sendFile(path.join(ROOT, 'index.html'));
+  app.use(compressionMiddleware);
+
+  const rootStatic = express.static(ROOT, {
+    dotfiles: 'deny',
+    index: 'index.html',
+    redirect: false,
+    setHeaders: setStaticCacheHeaders,
   });
+  app.get(['/', '/index.html'], rootStatic);
 
   mountPublicDirs(app);
 

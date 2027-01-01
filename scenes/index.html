@@ -6,9 +6,11 @@
 <title>Scenes the Paths Skip · One Token</title>
 <meta name="description" content="Play the 3D scenes that Quick, Story, Deep and the plain-language guide leave out.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316181A'/%3E%3Crect x='7' y='11' width='18' height='10' rx='5' fill='%23FF4A1C'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../shared/theme-bootstrap.css">
 <link rel="stylesheet" href="../shared/suite-nav.css">
 <link rel="stylesheet" href="../shared/spine-stage-pool.css">
 <link rel="stylesheet" href="../shared/playback-transport.css">
+<script src="../shared/theme-bootstrap.js"></script>
 <style>
 @font-face { font-family: "Roboto Flex"; src: url("../shared/fonts/roboto-flex.woff2") format("woff2"); font-weight: 100 1000; font-stretch: 25% 151%; font-display: swap; }
 @font-face { font-family: "Martian Mono"; src: url("../shared/fonts/martian-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
@@ -67,6 +69,11 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 2.7rem); font-weight: 780; font-stretch: 76
   .viewer { top: calc(var(--nav) + 20px); border-bottom: 0; }
   .plate { height: min(52svh, 540px); }
 }
+html[data-theme="studio"] .plate { background: var(--stage-paper); border-color: var(--stage-lines); }
+html[data-theme="studio"] .index h3 { border-bottom-color: var(--line); }
+html[data-theme="schematic"] .plate { background: var(--stage-paper); border-radius: var(--stage-radius, 4px); }
+html[data-theme="schematic"] .controls button,
+html[data-theme="schematic"] .index li a[aria-current="true"] { border-radius: var(--stage-radius, 4px); }
 </style>
 </head>
 <body>

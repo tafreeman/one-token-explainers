@@ -1,12 +1,12 @@
-/* Calm return header for Appendix surfaces (Labs, Sources, Everyday, Observatory). */
+/* Calm unified header for Appendix surfaces (Labs, Sources, Scenes, Everyday, Observatory, Audio Studio). */
 .ot-nav {
   position: sticky;
   top: 0;
-  z-index: 20;
-  height: 52px;
+  z-index: 30;
+  min-height: 52px;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 0 max(20px, env(safe-area-inset-left));
   background: rgba(246, 245, 242, 0.94);
   border-bottom: 1px solid #D6D3CB;
@@ -30,6 +30,8 @@
   font-size: 16.5px;
   color: inherit;
   min-height: 44px;
+  white-space: nowrap;
+  flex: none;
 }
 .ot-nav-mark svg {
   width: 22px;
@@ -45,6 +47,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
 }
 .ot-nav-here::before {
   content: "";
@@ -53,61 +56,172 @@
   background: #D6D3CB;
   flex: none;
 }
-.ot-nav-back {
+.ot-nav-leading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ot-nav-actions {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.ot-nav-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ot-nav-back-slot {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
+}
+.ot-nav-back,
+.ot-nav .ot-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   min-height: 36px;
+  height: 36px;
   padding: 0 14px;
   border: 1px solid #D6D3CB;
   border-radius: 999px;
   background: #FFFFFF;
   color: #16181A;
+  font-family: inherit;
   font-size: 14px;
   font-weight: 560;
+  line-height: 1;
   text-decoration: none;
   white-space: nowrap;
+  cursor: pointer;
   transition: border-color 0.2s, background-color 0.2s;
 }
-.ot-nav-back:hover {
+.ot-nav .ot-theme-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.ot-nav-back:hover,
+.ot-nav .ot-theme-btn:hover {
   border-color: #52575D;
 }
 .ot-nav-mark:focus-visible,
-.ot-nav-back:focus-visible {
+.ot-nav-back:focus-visible,
+.ot-nav .ot-theme-btn:focus-visible {
   outline: 2px solid #16181A;
   outline-offset: 2px;
   border-radius: 6px;
 }
+
+/* Studio dark theme (and legacy dark-theme hooks) */
+html[data-theme="studio"] .ot-nav,
 html[data-theme="dark"] .ot-nav,
 body.dark-theme .ot-nav,
 .ot-nav.is-dark {
-  background: rgba(16, 23, 32, 0.92);
-  border-bottom-color: #2D3C4F;
-  color: #E9E7E1;
+  background: color-mix(in srgb, var(--ground, #0d121c) 92%, transparent);
+  border-bottom-color: var(--line, #344158);
+  color: var(--ink, #f4f6fc);
 }
+html[data-theme="studio"] .ot-nav-here,
 html[data-theme="dark"] .ot-nav-here,
 body.dark-theme .ot-nav-here,
 .ot-nav.is-dark .ot-nav-here {
-  color: #9AA4B0;
+  color: var(--muted, #bcc8da);
 }
+html[data-theme="studio"] .ot-nav-here::before,
 html[data-theme="dark"] .ot-nav-here::before,
 body.dark-theme .ot-nav-here::before,
 .ot-nav.is-dark .ot-nav-here::before {
-  background: #2D3C4F;
+  background: var(--line, #344158);
 }
+html[data-theme="studio"] .ot-nav-back,
+html[data-theme="studio"] .ot-nav .ot-theme-btn,
 html[data-theme="dark"] .ot-nav-back,
+html[data-theme="dark"] .ot-nav .ot-theme-btn,
 body.dark-theme .ot-nav-back,
-.ot-nav.is-dark .ot-nav-back {
-  background: #172230;
-  border-color: #2D3C4F;
-  color: #E9E7E1;
+body.dark-theme .ot-nav .ot-theme-btn,
+.ot-nav.is-dark .ot-nav-back,
+.ot-nav.is-dark .ot-theme-btn {
+  background: var(--plate, #141c2a);
+  border-color: var(--line, #344158);
+  color: var(--ink, #f4f6fc);
 }
+html[data-theme="studio"] .ot-nav-back:hover,
+html[data-theme="studio"] .ot-nav .ot-theme-btn:hover {
+  border-color: var(--muted, #bcc8da);
+  background: var(--inset, #202b3e);
+}
+html[data-theme="studio"] .ot-nav .ot-theme-btn svg {
+  color: var(--token, #ff6836);
+}
+html[data-theme="studio"] .ot-nav-mark:focus-visible,
+html[data-theme="studio"] .ot-nav-back:focus-visible,
+html[data-theme="studio"] .ot-nav .ot-theme-btn:focus-visible,
 html[data-theme="dark"] .ot-nav-mark:focus-visible,
 html[data-theme="dark"] .ot-nav-back:focus-visible,
 body.dark-theme .ot-nav-mark:focus-visible,
 body.dark-theme .ot-nav-back:focus-visible,
 .ot-nav.is-dark .ot-nav-mark:focus-visible,
 .ot-nav.is-dark .ot-nav-back:focus-visible {
-  outline-color: #E9E7E1;
+  outline-color: var(--ink, #f4f6fc);
+}
+
+/* Schematic ivory theme */
+html[data-theme="schematic"] .ot-nav {
+  background: color-mix(in srgb, var(--ground, #f8f7f1) 94%, transparent);
+  border-bottom-color: var(--line, #bfc4c7);
+  color: var(--ink, #112034);
+}
+html[data-theme="schematic"] .ot-nav-here {
+  color: var(--muted, #405069);
+}
+html[data-theme="schematic"] .ot-nav-here::before {
+  background: var(--line, #bfc4c7);
+}
+html[data-theme="schematic"] .ot-nav-back,
+html[data-theme="schematic"] .ot-nav .ot-theme-btn {
+  background: var(--plate, #fffef9);
+  border-color: var(--line, #bfc4c7);
+  border-radius: var(--stage-radius, 4px);
+  color: var(--ink, #112034);
+}
+html[data-theme="schematic"] .ot-nav-back:hover,
+html[data-theme="schematic"] .ot-nav .ot-theme-btn:hover {
+  border-color: var(--muted, #405069);
+}
+html[data-theme="schematic"] .ot-nav-mark:focus-visible,
+html[data-theme="schematic"] .ot-nav-back:focus-visible,
+html[data-theme="schematic"] .ot-nav .ot-theme-btn:focus-visible {
+  outline-color: var(--ink, #112034);
+}
+
+@media (max-width: 600px) {
+  .ot-nav {
+    gap: 8px;
+    padding-inline: max(12px, env(safe-area-inset-left));
+  }
+  .ot-nav-here {
+    display: none;
+  }
+  .ot-nav-back {
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .ot-nav .ot-theme-btn {
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .ot-nav .ot-theme-btn span {
+    display: none;
+  }
 }

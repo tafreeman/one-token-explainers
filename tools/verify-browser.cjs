@@ -363,14 +363,58 @@ async function verifyEverydayTour(browser, base) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   try {
     const errors = [];
+    const requests = [];
     page.on('console', (msg) => { if (failsGate(msg)) errors.push(msg.text()); });
     page.on('pageerror', (err) => errors.push(err.message));
+    page.on('request', (req) => requests.push(req.url()));
     await page.goto(base + 'everyday/index.html', { waitUntil: 'load' });
     await page.waitForFunction(() => document.querySelector('.ot-nav') && window.__everyday);
     assert.ok(await page.locator('.ot-nav-back', { hasText: 'Appendix' }).count() === 1);
     assert.equal(await page.locator('#beat-pos').isVisible(), true);
+    assert.ok(await page.locator('#puzzle span').count() > 0, 'Beat 1 workbench initialized');
+    assert.ok((await page.locator('#practice-note').innerText()).length > 0, 'Beat 2 workbench initialized');
+    assert.ok(await page.locator('#ribbon span').count() > 0, 'Beat 3 workbench initialized');
+    assert.equal(await page.locator('#team-grid span').count(), 36, 'Beat 4 workbench initialized');
+    assert.match(await page.locator('#answer').innerText(), /In Paris it/);
+    const stageStats = await page.evaluate(() => window.__everyday.stage);
+    assert.equal(stageStats.failed, false, 'Everyday 3D pool initialized cleanly');
+    assert.equal(stageStats.engine, 'spatial', 'Everyday 3D pool uses spatial engine');
+    assert.equal(requests.some((u) => /scene-diagram\.js/.test(u)), false, 'Everyday never requests unused scene-diagram.js');
     assert.deepEqual(errors, [], `Everyday errors: ${errors.join('; ')}`);
     console.log('Everyday plain-language pathway passed');
+  } finally {
+    await page.close();
+  }
+}
+
+async function verifyDeepTextBefore3d(browser, base) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    const errors = [];
+    page.on('console', (msg) => { if (failsGate(msg)) errors.push(msg.text()); });
+    page.on('pageerror', (err) => errors.push(err.message));
+    await page.route('https://fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
+    let release3d;
+    const held3d = new Promise((resolve) => { release3d = resolve; });
+    await page.route(/\/shared\/(?:vendor\/three-r160\.min\.js|spine-stage-pool\.js)$/, async (route) => {
+      await held3d;
+      await route.continue();
+    });
+    await page.goto(base + '#deep', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.__oneToken && window.__oneToken.route === 'deep' && document.querySelectorAll('#text .stop').length > 0, null, { timeout: 30000 });
+    const before = await page.evaluate(() => ({
+      loading: document.getElementById('stage').classList.contains('is-loading-3d'),
+      hasPool: Boolean(window.__oneToken.stageStats),
+      stops: document.querySelectorAll('#text .stop').length,
+    }));
+    assert.equal(before.loading, true, 'Deep stage shows loading state while 3D scripts are throttled');
+    assert.equal(before.hasPool, false, 'Deep text mounted before 3D pool initialized');
+    assert.ok(before.stops > 10, 'Deep written stops mounted');
+    release3d();
+    await page.waitForFunction(() => window.__oneToken.stageStats && !document.getElementById('stage').classList.contains('is-loading-3d'), null, { timeout: 60000 });
+    assert.equal(await page.evaluate(() => window.__oneToken.stageStats.failed), false, 'Deep 3D hydrated cleanly');
+    assert.deepEqual(errors, [], `Deep decoupled mount errors: ${errors.join('; ')}`);
+    console.log('Deep text mounts before 3D finishes downloading and hydrates cleanly');
   } finally {
     await page.close();
   }
@@ -496,6 +540,7 @@ const BROWSER_CHECKS = [
   [['paths', 'simple', 'legacy'], verifySkipLinkKeepsPath],
   [['paths', 'simple', 'legacy'], verifyLegacyLandings],
   [['paths', 'simple', 'legacy'], verifyDeepWithoutBundledThree],
+  [['paths', 'simple', 'deep'], verifyDeepTextBefore3d],
   [['scenes', 'simple'], verifySceneLibrary],
   [['offline', 'simple'], verifyOfflineFileMode],
   [['observatory', 'simple'], verifyObservatoryFlythroughAndContext],

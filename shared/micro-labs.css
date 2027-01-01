@@ -2,6 +2,7 @@
    Same copper-orange pair the Journey uses for its gradient flow (#E5672F to #F2A65A). Text on either
    orange is near-black ink (about 6:1 on #E5672F, 9:1 on #F2A65A), never white. */
 :root { --ml-orange: #E5672F; --ml-orange-hi: #F2A65A; --ml-orange-ink: #1B1209 }
+html[data-theme="studio"] .micro-lab { --ml-danger: #ff9879; }
 .micro-lab { --ml-accent: var(--c-acc, var(--token-ink, var(--accent-brass, #347398))); --ml-danger: #B92B08; --ml-line: color-mix(in srgb, currentColor 24%, transparent); --ml-radius: var(--r-control, 4px); color: inherit; margin: .8rem 0 .3rem; border-block-start: 1px solid var(--ml-line); font: 400 .88rem/1.45 var(--sans, system-ui, sans-serif); text-align: left; min-width: 0 }
 .micro-lab > summary { cursor: pointer; padding: .62rem .1rem; font-size: .87rem; line-height: 1.35; font-weight: 600; }
 .micro-lab :is(summary,button,input,textarea,select):focus-visible { outline: 2px solid currentColor; outline-offset: 2px }

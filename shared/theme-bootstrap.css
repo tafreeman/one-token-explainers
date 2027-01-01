@@ -1,0 +1,88 @@
+/* Shared suite appearance tokens and Theme popover chrome.
+   Loaded early across index.html and all companion pages so saved themes apply before first paint. */
+html[data-theme="studio"] {
+  color-scheme: dark;
+  --ground: #0d121c; --plate: #141c2a; --inset: #202b3e; --line: #344158;
+  --ink: #f4f6fc; --muted: #bcc8da; --faint: #a0afc5;
+  --token: #ff6836; --token-edge: #ff9166; --fault: #ff9879;
+  --attention: #93b9ff; --cache: #eac27c; --cache-on-tint: #ffda92; --tool: #76d9b0;
+  --training-tint: #382523; --training-rule: #754236;
+  --inference-tint: #1a2a47; --inference-rule: #355585;
+  --cache-tint: #332b20; --cache-rule: #6c5430; --tool-tint: #112f2c; --tool-rule: #2b6356;
+  --stage-paper: #080e1a; --stage-ink: #f5f7ff; --stage-minor: #b9c5dc;
+  --stage-thread: #a4c5ff; --stage-wire: #679dff; --stage-hot: #ff612c;
+  --stage-case: #242e3e; --stage-deck: #68788f; --stage-lines: #303e55;
+  --stage-floor: #09101d; --stage-key: #fff1e0; --stage-rim: #94c4ff;
+  --stage-cache: #eac27c; --stage-tool: #76d9b0; --stage-fault: #ff9879;
+  --stage-light: 2.35; --stage-edge: 1.45; --stage-glass: .11;
+  --stage-gain: 1.18; --stage-width: 2; --stage-radius: 16px;
+}
+
+html[data-theme="schematic"] {
+  color-scheme: light;
+  --ground: #f8f7f1; --plate: #fffef9; --inset: #eeede6; --line: #bfc4c7;
+  --ink: #112034; --muted: #405069; --faint: #586275; --attention: #184bac;
+  --token: #ff4a1c; --token-edge: #b8320d;
+  --stage-paper: #f6f5ee; --stage-ink: #142239; --stage-minor: #44556e;
+  --stage-thread: #1c2d42; --stage-wire: #1e4ec8; --stage-hot: #d53712;
+  --stage-case: #fffef9; --stage-deck: #b7c9df; --stage-lines: #b2c0d2;
+  --stage-floor: #f6f5ee; --stage-key: #ffffff; --stage-rim: #eff5ff;
+  --stage-cache: #855d14; --stage-tool: #1c6b4c; --stage-fault: #9e3e22;
+  --stage-light: 1.5; --stage-edge: .65; --stage-glass: .065;
+  --stage-gain: 1; --stage-width: 1.7; --stage-radius: 4px;
+}
+
+html:has(#themePanel:not([hidden]), #lessonTools:not([hidden])) { overflow-anchor: none; }
+#appearance { position: relative; flex: none; }
+#themeButton { gap: 8px; }
+#themeButton[aria-expanded="true"] { border-color: var(--ink, #16181a); }
+#themePanel {
+  position: absolute; top: calc(100% + 7px); right: 0; width: min(306px, calc(100vw - 2 * var(--gut, 20px)));
+  max-height: calc(100dvh - var(--bar, 52px) - 12px); overflow: auto;
+  padding: 14px; border: 1px solid var(--line, #d6d3cb); border-radius: 16px;
+  background: var(--plate, #ffffff); color: var(--ink, #16181a); box-shadow: 0 16px 44px #11203429;
+  font: 560 16px/1.35 var(--sans, "Roboto Flex", ui-sans-serif, system-ui, "Segoe UI", sans-serif);
+  z-index: 60;
+  text-align: left;
+}
+html[data-theme="studio"] #themePanel {
+  box-shadow: 0 20px 52px rgba(4, 8, 16, 0.72);
+}
+html[data-theme="schematic"] #themePanel {
+  border-radius: var(--stage-radius, 4px);
+  box-shadow: 0 12px 28px rgba(17, 32, 52, 0.14);
+}
+#themePanel fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+#themePanel legend { font-weight: 720; padding: 3px 6px 10px; color: var(--ink, #16181a); }
+#themePanel label {
+  display: flex; align-items: center; gap: 11px; cursor: pointer;
+  padding: 9px 6px; border-radius: 9px; border: 1px solid transparent;
+  color: var(--ink, #16181a);
+}
+#themePanel label:hover, #themePanel label:has(:checked) { background: var(--inset, #eceae3); }
+html[data-theme="studio"] #themePanel label:has(:checked) { border-color: color-mix(in srgb, var(--token) 55%, transparent); }
+#themePanel input { order: 1; accent-color: var(--attention, #1e4ec8); width: 16px; height: 16px; margin: 0 3px 0 auto; }
+#themePanel small { display: block; color: var(--muted, #52575d); font: 440 13px/1.4 var(--sans, "Roboto Flex", ui-sans-serif, system-ui, sans-serif); }
+#themePanel i {
+  flex: none; width: 42px; height: 36px; border: 1px solid #74797f66; border-radius: 6px;
+  background: radial-gradient(circle at 52% 49%,#ff4a1c 0 4px,transparent 5px), linear-gradient(0deg,#f6f5ef 47%,#abadaa 47% 51%,#f6f5ef 51%);
+}
+#themePanel [value="studio"] + i {
+  background: radial-gradient(circle at center,#fff1cc,#ff5925 13%,transparent 43%),repeating-linear-gradient(-25deg,#0d1525 0 4px,#283d60 5px 6px);
+}
+#themePanel [value="schematic"] + i {
+  background: radial-gradient(circle,#e73b19 0 3px,transparent 4px),repeating-linear-gradient(90deg,#50648152 0 1px,transparent 1px 7px),repeating-linear-gradient(#50648152 0 1px,#fffef9 1px 7px);
+}
+.theme-save {
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line, #d6d3cb);
+  display: flex; gap: 8px; align-items: center; justify-content: space-between;
+  font-size: 13px; color: var(--muted, #52575d);
+}
+.theme-save button {
+  border: 0; border-radius: 24px; cursor: pointer;
+  background: var(--ink, #16181a); color: var(--plate, #ffffff);
+  font: 600 13px var(--sans, "Roboto Flex", ui-sans-serif, system-ui, sans-serif);
+  padding: 10px 12px; flex: none;
+}
+#clearTheme { display: block; background: transparent; color: var(--attention, #1e4ec8); text-decoration: underline; padding: 5px 0; }
+#saveTheme:disabled { opacity: .66; cursor: default; }

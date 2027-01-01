@@ -1,22 +1,4 @@
-/* Appearance tokens. The original path inherits its untouched chapter palette.
-   Both the HTML and WebGL readers resolve their colors from this sheet. */
-html[data-theme="studio"] {
-  color-scheme: dark;
-  --ground: #0d121c; --plate: #141c2a; --inset: #202b3e; --line: #344158;
-  --ink: #f4f6fc; --muted: #bcc8da; --faint: #a0afc5;
-  --token: #ff6836; --token-edge: #ff9166; --fault: #ff9879;
-  --attention: #93b9ff; --cache: #eac27c; --cache-on-tint: #ffda92; --tool: #76d9b0;
-  --training-tint: #382523; --training-rule: #754236;
-  --inference-tint: #1a2a47; --inference-rule: #355585;
-  --cache-tint: #332b20; --cache-rule: #6c5430; --tool-tint: #112f2c; --tool-rule: #2b6356;
-  --stage-paper: #080e1a; --stage-ink: #f5f7ff; --stage-minor: #b9c5dc;
-  --stage-thread: #a4c5ff; --stage-wire: #679dff; --stage-hot: #ff612c;
-  --stage-case: #242e3e; --stage-deck: #68788f; --stage-lines: #303e55;
-  --stage-floor: #09101d; --stage-key: #fff1e0; --stage-rim: #94c4ff;
-  --stage-cache: #eac27c; --stage-tool: #76d9b0; --stage-fault: #ff9879;
-  --stage-light: 2.35; --stage-edge: 1.45; --stage-glass: .11;
-  --stage-gain: 1.18; --stage-width: 2; --stage-radius: 16px;
-}
+/* Reader-specific appearance rules. Palette tokens and the Theme popover live in shared/theme-bootstrap.css. */
 html[data-theme="studio"] :is(.tok,.begin,.roll-tok,.sb.is-here .sb-n,.paths a:is(:hover,:focus-visible) .p-arrow) { color: var(--ground); }
 html[data-theme="studio"] .tw { background: var(--training-tint); }
 html[data-theme="studio"] .prov[data-kind="mixed"] { background: var(--tool-tint); border-color: var(--tool-rule); }
@@ -28,41 +10,8 @@ html[data-theme="studio"] .stage.skin-light {
 html[data-theme="studio"] .skin-light .sv :is([fill="#EEF1F7"],[fill="#F6F7FA"]) { fill: var(--inset); }
 html[data-theme="studio"] .skin-light .sv [fill="#2b5b84"] { fill: var(--attention); }
 html[data-theme="studio"] .stage-focus-lab { background: var(--ink); color: var(--ground); }
-html[data-theme="schematic"] {
-  --ground: #f8f7f1; --plate: #fffef9; --inset: #eeede6; --line: #bfc4c7;
-  --ink: #112034; --muted: #405069; --faint: #586275; --attention: #184bac;
-  --stage-paper: #f6f5ee; --stage-ink: #142239; --stage-minor: #44556e;
-  --stage-thread: #1c2d42; --stage-wire: #1e4ec8; --stage-hot: #d53712;
-  --stage-case: #fffef9; --stage-deck: #b7c9df; --stage-lines: #b2c0d2;
-  --stage-floor: #f6f5ee; --stage-key: #ffffff; --stage-rim: #eff5ff;
-  --stage-cache: #855d14; --stage-tool: #1c6b4c; --stage-fault: #9e3e22;
-  --stage-light: 1.5; --stage-edge: .65; --stage-glass: .065;
-  --stage-gain: 1; --stage-width: 1.7; --stage-radius: 4px;
-}
 
-html:has(#themePanel:not([hidden]), #lessonTools:not([hidden])) { overflow-anchor: none; }
-#appearance { position: relative; flex: none; }
 #barActions[hidden] + #appearance { margin-left: auto; }
-#themeButton { gap: 8px; }
-#themeButton[aria-expanded="true"] { border-color: var(--ink); }
-#themePanel {
-  position: absolute; top: calc(100% + 7px); right: 0; width: min(306px, 100vw - 2 * var(--gut));
-  max-height: calc(100dvh - var(--bar) - 12px); overflow: auto;
-  padding: 14px; border: 1px solid var(--line); border-radius: 16px;
-  background: var(--plate); color: var(--ink); box-shadow: 0 16px 44px #11203429;
-  font: 560 16px/1.35 var(--sans);
-}
-#themePanel fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-#themePanel legend { font-weight: 720; padding: 3px 6px 10px; }
-#themePanel label { display: flex; align-items: center; gap: 11px; cursor: pointer; padding: 9px 6px; border-radius: 9px; }
-#themePanel label:hover, #themePanel label:has(:checked) { background: var(--inset); }
-#themePanel input { order: 1; accent-color: var(--attention); width: 16px; height: 16px; margin: 0 3px 0 auto; }
-#themePanel small { display: block; color: var(--muted); font: 440 13px/1.4 var(--sans); }
-#themePanel i { width: 42px; height: 36px; border: 1px solid #74797f66; border-radius: 6px; background: radial-gradient(circle at 52% 49%,#ff4a1c 0 4px,transparent 5px), linear-gradient(0deg,#f6f5ef 47%,#abadaa 47% 51%,#f6f5ef 51%); }
-#themePanel [value="studio"] + i { background: radial-gradient(circle at center,#fff1cc,#ff5925 13%,transparent 43%),repeating-linear-gradient(-25deg,#0d1525 0 4px,#283d60 5px 6px); }
-#themePanel [value="schematic"] + i { background: radial-gradient(circle,#e73b19 0 3px,transparent 4px),repeating-linear-gradient(90deg,#50648152 0 1px,transparent 1px 7px),repeating-linear-gradient(#50648152 0 1px,#fffef9 1px 7px); }
-.theme-save { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); }
-.theme-save button { border: 0; border-radius: 24px; cursor: pointer; background: var(--ink); color: var(--plate); font: 600 13px var(--sans); padding: 10px 12px; flex: none; }
 @media (max-width: 760px) {
   #bar:has(#barPath:not([hidden])), #bar:has(#barActions:not([hidden])) { gap: 7px; }
   #bar .bar-path .m, #bar:has(#barPath:not([hidden])) #themeButton span, #barActions:not([hidden]) + #appearance #themeButton span { display: none; }
@@ -75,11 +24,13 @@ html:has(#themePanel:not([hidden]), #lessonTools:not([hidden])) { overflow-ancho
   #barActions { gap: 6px; }
 }
 @media (max-width: 414px) {
-  #bar:has(#barPath:not([hidden])), #bar:has(#barActions:not([hidden])) { padding-inline: 10px; }
-  #bar .bar-path { gap: 6px; }
+  #bar:has(#barPath:not([hidden])), #bar:has(#barActions:not([hidden])) { padding-inline: 10px; gap: 6px; }
+  #bar .bar-path { gap: 4px; padding-right: 2px; font-size: 14px; }
+  #bar .bar-path::before { margin-right: 2px; }
+  #bar .bar-path .chev { width: 12px; height: 12px; }
   /* Deep plays with four controls; keep its path name clear of them down to 375px. */
-  #barActions { gap: 5px; }
-  #barActions .ctrl, #themeButton { padding-inline: 9px; }
+  #barActions { gap: 4px; }
+  #barActions .ctrl, #themeButton { padding-inline: 8px; }
 }
 @media (max-width: 374px) {
   #bar .bar-path { display: none; }
@@ -273,8 +224,6 @@ html[data-theme="schematic"] .model-tools :is(button,select) { border-radius: 3p
 .model-art .meter { top: 10px; left: 10px; letter-spacing: .04em; color: var(--stage-minor); }
 @media(max-width:520px) { .model-art { font-size: 10px; } }
 
-#clearTheme { display: block; background: transparent; color: var(--attention); text-decoration: underline; padding: 5px 0; }
-#saveTheme:disabled { opacity: .66; cursor: default; }
 .model-tools select {
   background: var(--stage-paper); color: var(--stage-ink); border: 1px solid var(--stage-lines);
   border-radius: 7px; min-height: 32px; padding: 0 4px; font: 560 13px var(--sans); cursor: pointer;
