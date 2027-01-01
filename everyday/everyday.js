@@ -12,12 +12,32 @@
 
   // Motion explains each change of state. Reduced motion keeps the same feedback as short
   // fades with no travel. Content is always in its final state without script or animation.
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const ARRIVE = 'cubic-bezier(0.16, 1, 0.3, 1)';
   const canAnimate = typeof Element.prototype.animate === 'function';
   // While the narrated tour plays it drives the beat's 3D scene from its own smooth clock;
   // otherwise reading down the page does.
   const tourScrub = {section: null, progress: 0, kick: null};
+  const layoutInvalidators = [];
+  let activeTour = null;
+  function invalidateLayout() {
+    for (const fn of layoutInvalidators) fn();
+    activeTour?.invalidateLayout?.();
+  }
+  function onReducedMotionChange(matches) {
+    document.documentElement.classList.toggle('rm', matches);
+    activeTour?.onReducedMotion?.(matches);
+    tourScrub.kick?.();
+  }
+  const calm = window.CompanionControls?.watchReducedMotion
+    ? window.CompanionControls.watchReducedMotion(onReducedMotionChange, {immediate: true})
+    : (() => {
+      const mql = matchMedia('(prefers-reduced-motion: reduce)');
+      const forced = new URLSearchParams(location.search).get('rm') === '1';
+      const current = () => forced || mql.matches;
+      document.documentElement.classList.toggle('rm', current());
+      mql.addEventListener?.('change', () => onReducedMotionChange(current()));
+      return {get matches() { return current(); }};
+    })();
   const mobileStage = matchMedia('(max-width: 720px)');
   let stageCollapsed = false;
   const stageToggles = [...document.querySelectorAll('.stage-toggle')];
@@ -28,6 +48,7 @@
       btn.setAttribute('aria-expanded', String(!stageCollapsed));
       btn.textContent = stageCollapsed ? 'Show 3D' : 'Hide 3D';
     }
+    invalidateLayout();
     tourScrub.kick?.();
   }
   for (const btn of stageToggles) {
@@ -239,22 +260,62 @@
     // Read-only hook for the browser gate, like the Journey's window.__journey.
     window.__everyday = Object.freeze({get stage() { return pool.stats(); }});
     let queued = false;
+    let layoutDirty = true;
+    let slotCache = [];
+    function measureSlots() {
+      const sy = scrollY;
+      slotCache = slots.map(slot => {
+        const section = slot.closest('section');
+        const stage = slot.closest('.stage');
+        const secRect = section.getBoundingClientRect();
+        const stRect = stage.getBoundingClientRect();
+        const slotRect = slot.getBoundingClientRect();
+        const secStyle = getComputedStyle(section);
+        const stStyle = getComputedStyle(stage);
+        const sectionDocTop = secRect.top + sy;
+        const borderTop = parseFloat(secStyle.borderTopWidth) || 0;
+        const padTop = parseFloat(secStyle.paddingTop) || 0;
+        const borderBottom = parseFloat(secStyle.borderBottomWidth) || 0;
+        const padBottom = parseFloat(secStyle.paddingBottom) || 0;
+        return {
+          slot,
+          section,
+          sectionDocTop,
+          sectionHeight: secRect.height,
+          stageNaturalDocTop: sectionDocTop + borderTop + padTop,
+          stageContentDocBottom: sectionDocTop + secRect.height - borderBottom - padBottom,
+          stageStickyTop: parseFloat(stStyle.top) || 0,
+          stageHeight: stRect.height,
+          slotOffsetInStage: slotRect.top - stRect.top,
+          slotHeight: slotRect.height
+        };
+      });
+      layoutDirty = false;
+    }
     function frame() {
       queued = false;
-      if (mobileStage.matches && stageCollapsed) { pool.sync({slot: '__none__'}); return; }
-      const vh = innerHeight, target = vh * 0.5;
-      let best = null, bestScore = -Infinity;
-      for (const slot of slots) {
-        const r = slot.getBoundingClientRect();
-        if (r.height < 16 || r.bottom <= 0 || r.top >= vh) continue;
-        const visible = (Math.min(vh, r.bottom) - Math.max(0, r.top)) / r.height;
-        const score = visible * 2 - Math.abs((r.top + r.bottom) / 2 - target) / vh;
-        if (score > bestScore) { bestScore = score; best = slot; }
+      const reducedMotion = calm.matches;
+      if (mobileStage.matches && stageCollapsed) { pool.sync({slot: '__none__', reducedMotion}); return; }
+      if (layoutDirty) measureSlots();
+      const sy = scrollY, vh = innerHeight, target = vh * 0.5;
+      let bestEntry = null, bestScore = -Infinity;
+      for (const entry of slotCache) {
+        if (entry.slotHeight < 16) continue;
+        const minTop = entry.stageNaturalDocTop - sy;
+        const maxTop = entry.stageContentDocBottom - entry.stageHeight - sy;
+        const stageTop = Math.max(minTop, Math.min(entry.stageStickyTop, maxTop));
+        const top = stageTop + entry.slotOffsetInStage;
+        const bottom = top + entry.slotHeight;
+        if (bottom <= 0 || top >= vh) continue;
+        const visible = (Math.min(vh, bottom) - Math.max(0, top)) / entry.slotHeight;
+        const score = visible * 2 - Math.abs((top + bottom) / 2 - target) / vh;
+        if (score > bestScore) { bestScore = score; bestEntry = entry; }
       }
-      if (!best) { pool.sync({slot: '__none__'}); return; }
-      const section = best.closest('section'), beat = section.getBoundingClientRect();
+      if (!bestEntry) { pool.sync({slot: '__none__', reducedMotion}); return; }
+      const {slot: best, section, sectionDocTop, sectionHeight} = bestEntry;
       // 0 when the stage pins near the top, 1 as the beat's last line leaves.
-      const scrolled = clamp01((vh * 0.1 - beat.top) / Math.max(1, beat.height - vh * 0.9));
+      const beatTop = sectionDocTop - sy;
+      const scrolled = clamp01((vh * 0.1 - beatTop) / Math.max(1, sectionHeight - vh * 0.9));
       const progress = tourScrub.section === section ? clamp01(tourScrub.progress) : scrolled;
       const steps = TIMELINE[best.dataset.slotId];
       const i = Math.min(steps.length - 1, Math.floor(progress * steps.length));
@@ -265,13 +326,19 @@
       best.dataset.localT = (from + (to - from) * within).toFixed(3);
       // Phones get the engine's close shot so the mechanism fills the smaller stage.
       best.dataset.camera = phone.matches ? 'close' : (shot || 'director');
-      pool.sync({slot: best});
+      pool.sync({slot: best, reducedMotion});
     }
     const kick = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
+    const markDirty = () => { layoutDirty = true; kick(); };
+    layoutInvalidators.push(() => { layoutDirty = true; });
     tourScrub.kick = kick;
     addEventListener('scroll', kick, {passive: true});
-    addEventListener('resize', kick);
-    if (typeof mobileStage.addEventListener === 'function') mobileStage.addEventListener('change', kick);
+    addEventListener('resize', markDirty);
+    if (typeof mobileStage.addEventListener === 'function') mobileStage.addEventListener('change', markDirty);
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(markDirty).observe(document.documentElement);
+    }
+    document.fonts?.ready.then(markDirty);
     kick();
   }
 
@@ -318,10 +385,15 @@
     const stops = [document.querySelector('.opening'), ...document.querySelectorAll('main > section')];
     const pos = byId('beat-pos'), prev = byId('beat-prev'), next = byId('beat-next');
     const deeper = document.querySelector('.beat-deeper'), deeperBeat = byId('deeper-beat');
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-    let current = -1, queued = false;
+    let current = -1, queued = false, stopsDirty = true, stopTops = [], docScrollHeight = 0;
     for (const stop of stops) stop.querySelector('h1, h2').tabIndex = -1;
 
+    function measureStops() {
+      const sy = scrollY;
+      stopTops = stops.map(stop => stop.getBoundingClientRect().top + sy);
+      docScrollHeight = document.documentElement.scrollHeight;
+      stopsDirty = false;
+    }
     function setCurrent(i) {
       if (i === current) return;
       current = i;
@@ -333,9 +405,14 @@
     }
     function track() {
       queued = false;
-      const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      if (stopsDirty) measureStops();
+      const sy = scrollY;
+      const atEnd = innerHeight + sy >= docScrollHeight - 2;
+      const cutoff = sy + innerHeight * 0.4;
       let i = 0;
-      stops.forEach((stop, j) => { if (stop.getBoundingClientRect().top <= innerHeight * 0.4) i = j; });
+      for (let j = 0; j < stopTops.length; j++) {
+        if (stopTops[j] <= cutoff) i = j;
+      }
       setCurrent(atEnd ? stops.length - 1 : i);
     }
     function beatText(i) {
@@ -348,13 +425,14 @@
       tourScrub.progress = progress;
       tourScrub.kick?.();
     };
-    const tour = window.EverydayTour?.mount({stops, textOf: beatText, currentStop: () => current, reduce, onScrub});
+    const tour = window.EverydayTour?.mount({stops, textOf: beatText, currentStop: () => current, reduce: calm, onScrub});
+    activeTour = tour || null;
     // While the tour plays, the stepper moves the tour; otherwise it scrolls to the beat.
     function go(i) {
       const index = Math.max(0, Math.min(stops.length - 1, i));
       if (tour?.playing) { tour.jumpTo(index); setCurrent(index); return; }
       const target = stops[index];
-      target.scrollIntoView({behavior: reduce.matches ? 'auto' : 'smooth', block: 'start'});
+      target.scrollIntoView({behavior: calm.matches ? 'auto' : 'smooth', block: 'start'});
       target.querySelector('h1, h2').focus({preventScroll: true});
       setCurrent(index);
     }
@@ -377,8 +455,14 @@
         if (muteBtn && !muteBtn.disabled) muteBtn.click();
       }
     });
+    const markStopsDirty = () => { stopsDirty = true; track(); };
+    layoutInvalidators.push(() => { stopsDirty = true; });
     addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(track); } }, {passive: true});
-    addEventListener('resize', track);
+    addEventListener('resize', markStopsDirty);
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(markStopsDirty).observe(document.documentElement);
+    }
+    document.fonts?.ready.then(markStopsDirty);
     bar.hidden = false;
     document.body.classList.add('has-beat-bar');
     track();

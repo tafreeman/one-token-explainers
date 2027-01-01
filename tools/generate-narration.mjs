@@ -163,14 +163,14 @@ async function runClips(plan, args, naturalOptions, eleven) {
     // No quota fallback here: the lite model's voice differs, and a track must not change voice mid-run.
     const res = await withQuotaRetry(tag, () =>
       generateMp3ToFile({ text: spoken, outPath, profile: clip.profile, provider: args.provider, allowModelFallback: false, ...eleven }));
-    const sync = syncClipToManifests({ rootDir: ROOT, clipSpec: clip, duration: res.duration, mp3Path: outPath, voice: res.voice });
+    const sync = await syncClipToManifests({ rootDir: ROOT, clipSpec: clip, duration: res.duration, mp3Path: outPath, mp3Buffer: res.mp3Buffer, voice: res.voice });
     console.log(`OK ${tag} -> ${res.duration}s (${res.bytes} bytes) ${res.voice} | synced: ${sync.updatedFiles.join(', ')}`);
   }
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const plan = getPlanWithStatus(ROOT);
+  const plan = await getPlanWithStatus(ROOT);
   const naturalOptions = deliveryOptions(args);
   // --model/--voice pick an ElevenLabs model and voice other than the profile's, e.g. to finish a track recorded elsewhere.
   const eleven = { elevenModelId: args.model || undefined, elevenVoiceIdOverride: args.voice || undefined };
