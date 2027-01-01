@@ -279,6 +279,7 @@
 
     const scenes = {};
     const origColors = new WeakMap();
+    let appliedSkins = new WeakMap();
     const spatialFrameCosts = [];
 
     let THREE = null;
@@ -358,6 +359,9 @@
     let hostWidth = '';
     let hostHeight = '';
     let hostRadius = '';
+    let pinBg = '';
+    let pinInk = '';
+    let pinBorder = '';
 
     function invalidateSlotRects() {
       slotRectCache = new WeakMap();
@@ -439,21 +443,34 @@
       const spec = externalState.palette ? readerSkin(externalState.palette) : SKINS[skin];
       const scene = currentSceneObj?.scene;
 
-      hostEl.style.setProperty('--pin-bg', spec.pinBg);
-      hostEl.style.setProperty('--pin-ink', spec.pinInk);
-      hostEl.style.setProperty('--pin-border', spec.pinBorder);
+      if (pinBg !== spec.pinBg) { hostEl.style.setProperty('--pin-bg', spec.pinBg); pinBg = spec.pinBg; }
+      if (pinInk !== spec.pinInk) { hostEl.style.setProperty('--pin-ink', spec.pinInk); pinInk = spec.pinInk; }
+      if (pinBorder !== spec.pinBorder) { hostEl.style.setProperty('--pin-border', spec.pinBorder); pinBorder = spec.pinBorder; }
 
       if (!scene || !THREE) return skin;
       // Studio scenes own their background and materials; only the pin colours follow the skin.
       if (engine === 'restaged') return skin;
+
+      const ground = bgHex ?? spec.bgHex;
+      const palette = externalState.palette || null;
+      const prev = appliedSkins.get(scene);
+      if (prev && prev.engine === engine && prev.skin === skin && prev.ground === ground && prev.palette === palette) {
+        return skin;
+      }
+
       if (window.ReaderAppearance) {
         appearance ??= window.ReaderAppearance.create(THREE, window.ReaderTheme, renderer,
           window.ReaderStudio?.geometryKit(THREE).softbox);
-        appearance.apply(scene, externalState.palette || null, engine);
-        if (externalState.palette || engine === 'studio') return skin;
-      } else if (engine === 'studio') return skin;
+        appearance.apply(scene, palette, engine);
+        if (palette || engine === 'studio') {
+          appliedSkins.set(scene, { engine, skin, ground, palette });
+          return skin;
+        }
+      } else if (engine === 'studio') {
+        appliedSkins.set(scene, { engine, skin, ground, palette });
+        return skin;
+      }
 
-      const ground = bgHex ?? spec.bgHex;
       if (scene.background?.isColor) scene.background.setHex(ground);
       else scene.background = new THREE.Color(ground);
 
@@ -490,6 +507,7 @@
           }
         });
       }
+      appliedSkins.set(scene, { engine, skin, ground, palette });
       return skin;
     }
 
@@ -899,6 +917,7 @@
         const current = scenes[engine] ?? (scenes[engine] = api.create(THREE, window.ReaderTheme, renderer, schedule));
         if (engine === 'spatial' && appliedSpatialQuality !== qualityTier) {
           appearance?.reset(current.scene, engine);
+          appliedSkins = new WeakMap();
           current.setQuality?.(qualityTier);
           appliedSpatialQuality = qualityTier;
         }
@@ -1162,6 +1181,7 @@
       scenes.spatial?.contextRestored?.();
       scenes.restaged?.contextRestored();
       appearance?.invalidate();
+      appliedSkins = new WeakMap();
       createFinish();
       appliedSpatialQuality = null;
       lastSignature = '';
@@ -1193,6 +1213,7 @@
       ? new MutationObserver(() => {
         invalidateSlotGeometry();
         pinSizeCache.clear();
+        appliedSkins = new WeakMap();
         if (!suspended && !document.hidden && !lost && !failed && activeSlot) {
           lastSignature = '';
           schedule();
@@ -1263,6 +1284,7 @@
         quality = tier === 'low' ? 0.85 : 1;
         appliedSpatialQuality = null;
         appearance?.invalidate();
+        appliedSkins = new WeakMap();
         lastSignature = '';
         if (activeSlot) schedule();
       },
@@ -1320,6 +1342,7 @@
         window.removeEventListener('scroll', onScroll, { capture: true });
         reduced.removeEventListener('change', onReducedChange);
         for (const scene of Object.values(scenes)) scene.dispose?.();
+        appliedSkins = new WeakMap();
         appearance?.dispose();
         finish?.dispose();
         renderer?.dispose?.();
