@@ -450,6 +450,54 @@ html.rm .stage-focus { transition-duration: 0s; }
 .eq-term[data-role="fault"] { background: rgba(158, 62, 34, .13); color: var(--fault); }
 .eq-gloss { min-height: 1.2em; font-size: 13px; color: var(--muted); }
 .eq-gloss b { color: var(--ink); }
+/* Inline glossary terms and shared floating popover across Quick, Story, and Deep. */
+.gloss-term {
+  display: inline; border: 0; margin: 0; padding: 0; border-radius: 3px;
+  background: transparent; color: inherit; font: inherit; line-height: inherit;
+  letter-spacing: inherit; text-align: inherit; cursor: pointer;
+  text-decoration: underline dotted 1.5px color-mix(in srgb, var(--cache) 72%, var(--muted));
+  text-underline-offset: 3px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  transition: background-color .15s ease, text-decoration-color .15s ease;
+}
+.gloss-term:hover, .gloss-term:focus-visible { background: var(--cache-tint); text-decoration-color: var(--cache); }
+.gloss-term[aria-expanded="true"] { background: var(--cache-tint); text-decoration-color: var(--cache); box-shadow: 0 0 0 2px var(--cache-tint); }
+.gloss-pop {
+  position: fixed; top: 0; left: 0; z-index: 30;
+  width: min(316px, calc(100vw - 24px)); padding: 13px 15px 12px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--plate); color: var(--ink);
+  box-shadow: 0 12px 32px rgba(22, 24, 26, .14);
+  font: 400 13.5px/1.5 var(--sans); text-align: left;
+  transition: opacity .14s var(--ease), transform .14s var(--ease);
+}
+.gloss-pop-arrow {
+  position: absolute; left: var(--arrow-x, 50%); width: 10px; height: 10px;
+  margin-left: -5px; background: var(--plate); transform: rotate(45deg);
+  pointer-events: none;
+}
+.gloss-pop[data-place="below"] .gloss-pop-arrow { top: -6px; border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
+.gloss-pop[data-place="above"] .gloss-pop-arrow { bottom: -6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.gloss-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.gloss-pop-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.gloss-pop-term { font: 700 14px/1.25 var(--sans); color: var(--ink); }
+.gloss-pop-group {
+  font: 500 10.5px/1.2 var(--mono); color: var(--muted);
+  background: var(--inset); border: 1px solid var(--line);
+  padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+}
+.gloss-pop-close {
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font: 400 18px/1 var(--sans); padding: 2px 6px; border-radius: 6px; flex: none;
+}
+.gloss-pop-close:hover { color: var(--ink); background: var(--inset); }
+.gloss-pop-def { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink); }
+.gloss-pop-foot { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.gloss-pop-link {
+  display: inline-flex; align-items: center; gap: 4px;
+  font: 600 12.5px/1.3 var(--sans); color: var(--token-edge); text-decoration: none;
+}
+.gloss-pop-link:hover { text-decoration: underline; }
 .deep-more-body dl.spec { margin: 0; display: grid; gap: 6px; }
 .deep-more-body dl.spec > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding-top: 5px; border-top: 1px solid var(--inset); }
 .deep-more-body dl.spec > div:first-child { border-top: 0; padding-top: 0; }
@@ -833,6 +881,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
 </main>
 
 <script src="./shared/token-spec.js"></script>
+<script src="./shared/glossary-data.js"></script>
 <script src="./shared/model-spec.js"></script>
 <script src="./shared/figure-provenance.js"></script>
 <script src="./shared/figure-focus.js"></script>
@@ -857,7 +906,10 @@ HOST=127.0.0.1 npm start</code></pre></li>
   const TS = window.OneTokenSpec;
   const getD = () => window.JourneyDrawings;
   const getCM = () => window.ConceptMap;
-  const getDD = () => window.DeepDetails || { steps: {}, eqSpecs: [] };
+  const getDD = () => window.DeepDetails || { steps: {}, eqSpecs: [], glossary: window.OneTokenGlossary || [] };
+  const getGlossary = () => (Array.isArray(window.OneTokenGlossary) && window.OneTokenGlossary.length)
+    ? window.OneTokenGlossary
+    : (getDD().glossary || []);
   const getNAR = () => window.OneTokenNarration || {};
   const NAR_INDEX = window.OneTokenNarrationIndex || (
     getNAR().quick && getNAR().story && getNAR().deep
@@ -1543,6 +1595,8 @@ HOST=127.0.0.1 npm start</code></pre></li>
   const textEl = $('text'), trackEl = $('track');
   let stopEls = [], chapEls = [], cueEls = [];
   let eqByTerm = new Map(), eqPattern = null;
+  let glossByKey = new Map(), glossPattern = null;
+  let glossPopEl = null, glossAnchor = null, glossPinned = false, glossCloseTimer = null, glossRestoring = false;
   const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   function ensureEqSpecs() {
     const DD = getDD();
@@ -1550,6 +1604,131 @@ HOST=127.0.0.1 npm start</code></pre></li>
       eqByTerm = new Map(DD.eqSpecs.map(([k, role, desc]) => [k, { role, desc }]));
       eqPattern = new RegExp('(' + DD.eqSpecs.map(([k]) => escRe(k)).sort((a, b) => b.length - a.length).join('|') + ')', 'g');
     }
+  }
+  function ensureGlossary() {
+    const list = getGlossary();
+    if (!glossPattern && list && list.length) {
+      glossByKey = new Map(list.map(g => [g.term.toLowerCase(), g]));
+      const parts = [...list]
+        .sort((a, b) => b.term.length - a.term.length)
+        .map(g => (/^\w/.test(g.term) ? '\\b' : '') + escRe(g.term) + (/\w$/.test(g.term) ? '\\b' : ''));
+      glossPattern = new RegExp('(' + parts.join('|') + ')', 'gi');
+    }
+  }
+  function clearGlossCloseTimer() {
+    if (glossCloseTimer) { clearTimeout(glossCloseTimer); glossCloseTimer = null; }
+  }
+  function isInsideGloss(node) {
+    if (!node) return false;
+    const inPop = glossPopEl && (glossPopEl.contains ? glossPopEl.contains(node) : node === glossPopEl);
+    const inAnchor = glossAnchor && (glossAnchor.contains ? glossAnchor.contains(node) : node === glossAnchor);
+    return Boolean(inPop || inAnchor);
+  }
+  function closeGlossPop(restoreFocus) {
+    clearGlossCloseTimer();
+    const prev = glossAnchor;
+    if (prev) prev.setAttribute('aria-expanded', 'false');
+    glossAnchor = null;
+    glossPinned = false;
+    if (glossPopEl) glossPopEl.hidden = true;
+    if (restoreFocus && prev && typeof prev.focus === 'function') {
+      // focus() fires the term's own focusin, which would open the definition again.
+      glossRestoring = true;
+      prev.focus({ preventScroll: true });
+      glossRestoring = false;
+    }
+  }
+  function scheduleGlossClose() {
+    if (glossPinned) return;
+    clearGlossCloseTimer();
+    glossCloseTimer = setTimeout(() => { if (!glossPinned) closeGlossPop(); }, 180);
+  }
+  function ensureGlossPop() {
+    if (glossPopEl) return glossPopEl;
+    const pop = el('div', 'gloss-pop');
+    pop.id = 'glossPopover';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-labelledby', 'glossPopTerm');
+    pop.setAttribute('aria-live', 'polite');
+    pop.hidden = true;
+    const arrow = el('span', 'gloss-pop-arrow');
+    arrow.setAttribute('aria-hidden', 'true');
+    const head = el('div', 'gloss-pop-head');
+    const title = el('div', 'gloss-pop-title');
+    const termEl = el('span', 'gloss-pop-term'); termEl.id = 'glossPopTerm';
+    const groupEl = el('span', 'gloss-pop-group'); groupEl.id = 'glossPopGroup';
+    title.append(termEl, groupEl);
+    const closeBtn = el('button', 'gloss-pop-close', '×');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close definition');
+    closeBtn.addEventListener('click', e => { e.stopPropagation(); closeGlossPop(true); });
+    head.append(title, closeBtn);
+    const defEl = el('p', 'gloss-pop-def'); defEl.id = 'glossPopDef';
+    const foot = el('div', 'gloss-pop-foot');
+    const link = el('a', 'gloss-pop-link', 'View full glossary →');
+    link.href = './sources/index.html#h-gloss';
+    foot.append(link);
+    pop.append(arrow, head, defEl, foot);
+    pop.addEventListener('pointerenter', () => clearGlossCloseTimer());
+    pop.addEventListener('pointerleave', () => scheduleGlossClose());
+    pop.addEventListener('click', e => e.stopPropagation());
+    pop._termEl = termEl;
+    pop._groupEl = groupEl;
+    pop._defEl = defEl;
+    if (document.body) document.body.append(pop);
+    glossPopEl = pop;
+    return pop;
+  }
+  function positionGlossPop(anchor) {
+    if (!glossPopEl || !anchor || typeof anchor.getBoundingClientRect !== 'function') return;
+    const r = anchor.getBoundingClientRect();
+    const vw = window.innerWidth || 1024;
+    const vh = window.innerHeight || 768;
+    const margin = 12;
+    const gap = 10;
+    const barH = 56;
+    const pw = glossPopEl.offsetWidth || Math.min(316, vw - margin * 2);
+    const ph = glossPopEl.offsetHeight || 156;
+    const spaceBelow = vh - r.bottom - margin;
+    const spaceAbove = r.top - barH - margin;
+    const place = (spaceBelow >= ph + gap || spaceBelow >= spaceAbove) ? 'below' : 'above';
+    const top = place === 'below'
+      ? Math.min(vh - ph - margin, r.bottom + gap)
+      : Math.max(barH + margin, r.top - ph - gap);
+    const anchorMid = r.left + r.width / 2;
+    const left = Math.max(margin, Math.min(vw - pw - margin, anchorMid - pw / 2));
+    const arrowX = Math.max(18, Math.min(pw - 18, anchorMid - left));
+    glossPopEl.dataset.place = place;
+    glossPopEl.style.top = Math.round(top) + 'px';
+    glossPopEl.style.left = Math.round(left) + 'px';
+    if (glossPopEl.style.setProperty) glossPopEl.style.setProperty('--arrow-x', Math.round(arrowX) + 'px');
+  }
+  function openGlossPop(anchor, pin) {
+    const key = anchor && anchor.dataset && anchor.dataset.gloss ? anchor.dataset.gloss.toLowerCase() : '';
+    const entry = glossByKey.get(key);
+    if (!entry) return;
+    clearGlossCloseTimer();
+    const pop = ensureGlossPop();
+    const sameAnchor = glossAnchor === anchor;
+    if (glossAnchor && !sameAnchor) glossAnchor.setAttribute('aria-expanded', 'false');
+    glossAnchor = anchor;
+    glossPinned = sameAnchor ? Boolean(pin || glossPinned) : Boolean(pin);
+    anchor.setAttribute('aria-expanded', 'true');
+    pop._termEl.textContent = entry.term;
+    pop._groupEl.textContent = entry.group;
+    pop._defEl.textContent = entry.definition;
+    pop.hidden = false;
+    positionGlossPop(anchor);
+  }
+  function wireGlossTerm(btn) {
+    btn.addEventListener('pointerenter', e => { if (e && e.pointerType === 'touch') return; openGlossPop(btn, false); });
+    btn.addEventListener('pointerleave', () => scheduleGlossClose());
+    btn.addEventListener('focusin', () => { if (!glossRestoring) openGlossPop(btn, false); });
+    btn.addEventListener('click', e => {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (glossAnchor === btn && glossPinned && glossPopEl && !glossPopEl.hidden) closeGlossPop();
+      else openGlossPop(btn, true);
+    });
   }
 
   const trackX = (track, pos) => 2 + ((pos + 1) / (track.stations.length + 1)) * 96;
@@ -1713,6 +1892,8 @@ HOST=127.0.0.1 npm start</code></pre></li>
   }
 
   function renderText(path) {
+    closeGlossPop();
+    ensureGlossary();
     if (rollStage) rollStage.end();
     textEl.replaceChildren();
     const roll = path.roll ? ensureRoll() : null;
@@ -1720,18 +1901,53 @@ HOST=127.0.0.1 npm start</code></pre></li>
     stopEls = []; chapEls = []; cueEls = [];
     let last;
     let phaseDivided = false;
-    // The tracked token is marked (span.tw) wherever the narration says it; a cue without it stays one text node.
+    // The tracked token is marked (span.tw) wherever the narration says it, and the first occurrence of each glossary
+    // term per stop is wrapped in button.gloss-term without overlapping span.tw.
     const twRe = new RegExp('\\b' + escRe(path.token.word) + '\\b', 'g');
-    const cueSpan = (text) => {
+    const cueSpan = (text, seenGloss) => {
       const span = el('span', 'cue');
-      let at = 0;
+      const hits = [];
+      const twRanges = [];
       for (const m of text.matchAll(twRe)) {
-        if (m.index > at) span.append(document.createTextNode(text.slice(at, m.index)));
-        span.append(el('span', 'tw', m[0]));
-        at = m.index + m[0].length;
+        const range = { start: m.index, end: m.index + m[0].length, kind: 'tw', text: m[0] };
+        twRanges.push(range);
+        hits.push(range);
       }
-      if (!at) span.textContent = text;
-      else if (at < text.length) span.append(document.createTextNode(text.slice(at)));
+      if (glossPattern && seenGloss) {
+        for (const m of text.matchAll(glossPattern)) {
+          const key = m[0].toLowerCase();
+          if (seenGloss.has(key)) continue;
+          const start = m.index, end = start + m[0].length;
+          if (twRanges.some(tw => start < tw.end && end > tw.start)) continue;
+          const entry = glossByKey.get(key);
+          if (!entry) continue;
+          seenGloss.add(key);
+          hits.push({ start, end, kind: 'gloss', text: m[0], entry });
+        }
+      }
+      if (!hits.length) {
+        span.textContent = text;
+        return span;
+      }
+      hits.sort((a, b) => a.start - b.start);
+      let at = 0;
+      for (const h of hits) {
+        if (h.start > at) span.append(document.createTextNode(text.slice(at, h.start)));
+        if (h.kind === 'tw') {
+          span.append(el('span', 'tw', h.text));
+        } else {
+          const b = el('button', 'gloss-term', h.text);
+          b.type = 'button';
+          b.dataset.gloss = h.entry.term;
+          b.setAttribute('aria-haspopup', 'dialog');
+          b.setAttribute('aria-expanded', 'false');
+          b.setAttribute('aria-controls', 'glossPopover');
+          wireGlossTerm(b);
+          span.append(b);
+        }
+        at = h.end;
+      }
+      if (at < text.length) span.append(document.createTextNode(text.slice(at)));
       return span;
     };
     const seenDetails = new Set();
@@ -1786,9 +2002,11 @@ HOST=127.0.0.1 npm start</code></pre></li>
         headBtn.addEventListener('click', () => go(i, { manual: true }));
         sec.append(headBtn);
       }
+      const seenGloss = new Set();
       const p = el('p', 'spoken');
-      const spans = s.cues.map((c, k) => { const span = cueSpan(c.d || c.s); p.append(span, k < s.cues.length - 1 ? ' ' : ''); return span; });
-      const readStop = () => {
+      const spans = s.cues.map((c, k) => { const span = cueSpan(c.d || c.s, seenGloss); p.append(span, k < s.cues.length - 1 ? ' ' : ''); return span; });
+      const readStop = (e) => {
+        if (e && e.target && e.target.closest && e.target.closest('button.gloss-term')) return;
         if (window.getSelection && String(window.getSelection()).trim()) return;
         go(i, { manual: true });
       };
@@ -1798,7 +2016,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
         // The Technical reading: a second paragraph after the plain one, shown only while the switch is on. Its cues follow the plain ones in cueEls.
         const tp = el('p', 'spoken tech');
         tp.setAttribute('aria-label', 'Technical reading');
-        s.tech.cues.forEach((c, k) => { const span = el('span', 'cue', c.d || c.s); tp.append(span, k < s.tech.cues.length - 1 ? ' ' : ''); spans.push(span); });
+        s.tech.cues.forEach((c, k) => { const span = cueSpan(c.d || c.s, seenGloss); tp.append(span, k < s.tech.cues.length - 1 ? ' ' : ''); spans.push(span); });
         tp.addEventListener('click', readStop);
         sec.append(tp);
       }
@@ -2152,9 +2370,14 @@ HOST=127.0.0.1 npm start</code></pre></li>
   addEventListener('wheel', takeOver, { passive: true });
   addEventListener('touchmove', takeOver, { passive: true });
   addEventListener('keydown', e => {
-    if (e.target.closest('#appearance, .model-tools')) return;
+    if (e.key === 'Escape' && glossPopEl && !glossPopEl.hidden) {
+      if (e.preventDefault) e.preventDefault();
+      closeGlossPop(true);
+      return;
+    }
+    if (e.target && e.target.closest && e.target.closest('#appearance, .model-tools')) return;
     if (!state.path || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-    const onInteractive = Boolean(e.target.closest('button,a,summary,input,textarea,select,[contenteditable]'));
+    const onInteractive = Boolean(e.target && e.target.closest && e.target.closest('button,a,summary,input,textarea,select,[contenteditable]'));
     // A button or link keeps focus after a click, and it uses neither arrow key: a reader who just clicked a stop
     // can still step with the arrows. Only widgets that own the arrows (fields, sliders, tabs) keep them.
     const ownsArrows = Boolean(e.target.closest('input,textarea,select,[contenteditable],[role="slider"],[role="tablist"],[role="radiogroup"],[role="listbox"]'));
@@ -2168,6 +2391,11 @@ HOST=127.0.0.1 npm start</code></pre></li>
   });
   addEventListener('scroll', () => {
     $('bar').classList.toggle('is-scrolled', scrollY > 4);
+    if (glossPopEl && !glossPopEl.hidden && glossAnchor) {
+      const r = glossAnchor.getBoundingClientRect();
+      if (r.bottom < 56 || r.top > (window.innerHeight || 768)) closeGlossPop();
+      else positionGlossPop(glossAnchor);
+    }
     if (nav) { clearTimeout(nav.timer); nav.timer = setTimeout(endNav, NAV_IDLE_MS); return; }
     if (!state.path || !userDriving() || state.paused) return;
     clearTimeout(settle);
@@ -2321,6 +2549,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
     const route = resolved.route;
     const isPath = route === 'quick' || route === 'story' || route === 'deep';
     stopPlayback();
+    closeGlossPop();
     looks?.route(route);
     if (!isPath) {
       $('entry').hidden = route === 'appendix';
@@ -2354,11 +2583,18 @@ HOST=127.0.0.1 npm start</code></pre></li>
   }
 
   document.addEventListener('click', e => {
-    const a = e.target.closest('a[data-path]');
+    if (glossPopEl && !glossPopEl.hidden && !isInsideGloss(e.target)) closeGlossPop();
+    const a = e.target && e.target.closest ? e.target.closest('a[data-path]') : null;
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     history.pushState(null, '', '#' + a.dataset.path);
     show(a.dataset.path);
+  });
+  document.addEventListener('focusin', e => {
+    if (glossPopEl && !glossPopEl.hidden && !isInsideGloss(e.target)) closeGlossPop();
+  });
+  addEventListener('resize', () => {
+    if (glossPopEl && !glossPopEl.hidden && glossAnchor) positionGlossPop(glossAnchor);
   });
   // "Skip to content" is an in-page anchor, not a route: move focus to <main> and leave the hash, and so the path, alone.
   document.querySelector('.skip-link')?.addEventListener('click', e => {
