@@ -44,12 +44,23 @@ test('arc hits compare visible segments per source in CSS pixels, rejecting join
 });
 
 test('theme resolution validates every level and permits explicit Original overrides', () => {
+  const bootstrap = require('../shared/theme-bootstrap.js');
+  assert.equal(bootstrap.key, 'one-token.reader.theme');
+  assert.deepEqual(bootstrap.themes, ['original', 'studio', 'schematic']);
+  assert.equal(bootstrap.name('studio'), 'Studio');
+  assert.equal(bootstrap.resolve, resolve);
   assert.equal(resolve(), 'original');
   assert.equal(resolve('original', 'studio', 'schematic'), 'original');
   assert.equal(resolve('studio', 'schematic', 'original'), 'studio');
   assert.equal(resolve('unknown', 'schematic', 'studio'), 'schematic');
   assert.equal(resolve('', 'toString', 'studio'), 'studio');
   assert.equal(resolve(null, '__proto__', 'invalid'), 'original');
+});
+
+test('suite-nav exports mountNav cleanly in Node without a DOM', () => {
+  const nav = require('../shared/suite-nav.js');
+  assert.equal(typeof nav.mountNav, 'function');
+  assert.equal(nav.mountNav(null), null);
 });
 
 test('only the matching lesson beats gain the interactive model', () => {

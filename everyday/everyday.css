@@ -1,8 +1,8 @@
 * { box-sizing: border-box; }
 :root { --paper: #faf7ef; --ink: #202f34; --green: #195543; --rule: #b6b9ac; --mono: Consolas, monospace; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 system-ui, sans-serif; }
-.topbar { position: relative; z-index: 2; padding: 8px max(clamp(20px,5vw,50px), calc((100vw - 1320px)/2 + clamp(20px,5vw,50px))); display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--rule); font-size: 14px; }
-.topbar > span { border-left: 1px solid var(--rule); padding-left: 14px; }
+.topbar:not(.ot-nav) { position: relative; z-index: 2; padding: 8px max(clamp(20px,5vw,50px), calc((100vw - 1320px)/2 + clamp(20px,5vw,50px))); display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.topbar:not(.ot-nav) > span { border-left: 1px solid var(--rule); padding-left: 14px; }
 main { max-width: 1320px; padding: 0 clamp(20px,5vw,50px) 5vh; margin: auto; }
 .opening { padding-block: clamp(32px,6vw,78px) clamp(32px,5vw,60px); }
 .time { color: var(--green); font: 650 13px/1.4 var(--mono); margin: 0 0 12px; }
@@ -124,6 +124,54 @@ body.has-beat-bar { padding-bottom: 72px; }
 .beat-deeper[open] summary::after { transform: translateY(2px) rotate(225deg); }
 .beat-deeper-menu { position: absolute; right: 0; bottom: calc(100% + 8px); width: min(300px, calc(100vw - 24px)); box-sizing: border-box; display: grid; gap: 2px; padding: 8px; background: var(--paper); border: 1px solid var(--rule); border-radius: 8px; box-shadow: 0 10px 28px rgba(32,47,52,.16); }
 .beat-deeper-menu a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 5px; color: var(--ink); text-decoration: none; font-size: 15px; }
+
+/* Studio dark theme (preserves Georgia serif headings and italic <em> per DESIGN.md:31) */
+html[data-theme="studio"] {
+  --paper: var(--ground);
+  --rule: var(--line);
+  --green: var(--tool);
+}
+html[data-theme="studio"] .stage { background: var(--stage-paper); border-color: var(--stage-lines); }
+html[data-theme="studio"] .workbench { background: var(--plate); border-color: var(--line); }
+html[data-theme="studio"] .workbench button { background: var(--inset); color: var(--ink); border-color: var(--line); }
+html[data-theme="studio"] .workbench button:hover:not([aria-pressed=true]) { background: #29364d; border-color: var(--green); }
+html[data-theme="studio"] .workbench button[aria-pressed=true],
+html[data-theme="studio"] #guess { background: var(--green); color: var(--ground); border-color: var(--green); }
+html[data-theme="studio"] ::selection { background: var(--tool-tint); color: var(--ink); }
+html[data-theme="studio"] :focus-visible { outline-color: var(--token-edge); }
+html[data-theme="studio"] .piece-tray span { background: #3c311b; color: #ffebc2; border-color: #8c6e37; }
+html[data-theme="studio"] .piece-tray span:nth-child(even) { background: var(--tool-tint); color: #d7f7e9; border-color: var(--tool-rule); }
+html[data-theme="studio"] .ribbon span { background: #253447; border-color: var(--line); }
+html[data-theme="studio"] .team-grid span { background: var(--inset); border-color: var(--line); }
+html[data-theme="studio"] .team-grid .awake::after { background: var(--ground); }
+html[data-theme="studio"] .stage-toggle { border-color: var(--line); background: var(--plate); color: var(--ink); }
+html[data-theme="studio"] .beat-bar { background: var(--plate); border-top-color: var(--line); box-shadow: 0 -8px 24px rgba(4, 8, 16, .45); }
+html[data-theme="studio"] .beat-bar button,
+html[data-theme="studio"] .beat-deeper summary,
+html[data-theme="studio"] .tour-panel select { background: var(--inset); border-color: var(--line); color: var(--ink); }
+html[data-theme="studio"] .beat-bar button:hover:not(:disabled):not([data-state=playing]):not([aria-pressed=true]),
+html[data-theme="studio"] .beat-deeper summary:hover { background: #29364d; border-color: var(--green); }
+html[data-theme="studio"] #tour-play[data-state="playing"] { background: var(--green); border-color: var(--green); color: var(--ground); }
+html[data-theme="studio"] #tour-controls[aria-expanded="true"],
+html[data-theme="studio"] #tour-cc[aria-pressed="true"] { background: var(--tool-tint); border-color: var(--green); color: var(--ink); }
+html[data-theme="studio"] .tour-panel,
+html[data-theme="studio"] .beat-deeper-menu { background: var(--plate); border-color: var(--line); box-shadow: 0 14px 36px rgba(4, 8, 16, .6); }
+html[data-theme="studio"] .beat-deeper-menu a:hover { background: var(--inset); }
+html[data-theme="studio"] .tour-caption { background: rgba(13, 18, 28, .94); border: 1px solid var(--line); color: var(--ink); }
+
+/* Schematic ivory theme */
+html[data-theme="schematic"] {
+  --paper: var(--ground);
+  --rule: var(--line);
+  --green: var(--stage-tool);
+}
+html[data-theme="schematic"] .stage { background: var(--stage-paper); border-radius: var(--stage-radius, 4px); }
+html[data-theme="schematic"] .workbench { background: var(--plate); border-radius: var(--stage-radius, 4px); }
+html[data-theme="schematic"] .workbench button,
+html[data-theme="schematic"] .beat-bar button,
+html[data-theme="schematic"] .beat-deeper summary,
+html[data-theme="schematic"] .tour-panel,
+html[data-theme="schematic"] .beat-deeper-menu { border-radius: var(--stage-radius, 4px); }
 .beat-deeper-menu a:hover, .beat-deeper-menu a:focus-visible { background: #eeeee3; color: var(--green); }
 @media (max-width: 479px) {
   #tour-play { padding: 0; }

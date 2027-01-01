@@ -6,10 +6,12 @@
 <title>Hands-on Labs · One Token</title>
 <meta name="description" content="Interactive experiments for every stage of a language model: BPE tokenization, deduplication, loss, Muon vs AdamW, GRPO, attention, RoPE, KV cache, 384-expert MoE router, causal steering, PD disaggregation, GB200 roofline, UTF-8 streaming, and prefix caching.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316181A'/%3E%3Crect x='7' y='11' width='18' height='10' rx='5' fill='%23FF4A1C'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../shared/theme-bootstrap.css">
 <link rel="stylesheet" href="../shared/suite-nav.css">
 <link rel="stylesheet" href="../shared/micro-labs.css">
 <link rel="stylesheet" href="../shared/learning-panels.css">
 <link rel="stylesheet" href="../shared/component-math.css">
+<script src="../shared/theme-bootstrap.js"></script>
 <style>
 @font-face { font-family: "Roboto Flex"; src: url("../shared/fonts/roboto-flex.woff2") format("woff2"); font-weight: 100 1000; font-stretch: 25% 151%; font-display: swap; }
 @font-face { font-family: "Martian Mono"; src: url("../shared/fonts/martian-mono.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
@@ -79,12 +81,25 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
 .check-opts { display: grid; gap: 8px; }
 .check-opts button {
   text-align: left; padding: 10px 14px; min-height: 44px;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--ground);
+  border: 1px solid var(--line); border-radius: 8px; background: var(--ground); color: var(--ink);
   font: 500 15px/1.4 var(--sans); cursor: pointer; transition: border-color .15s, background-color .15s;
 }
 .check-opts button:hover { border-color: var(--ink); }
 .check-opts button[aria-pressed="true"] { border-color: var(--token-edge); background: #FFF1EC; font-weight: 620; }
 .check-ans { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--inset); font-size: 15px; color: var(--ink); }
+
+html[data-theme="studio"] {
+  --c-bg: var(--ground); --c-ink: var(--ink); --c-ink2: var(--muted); --c-line: var(--line); --c-code: var(--inset); --c-acc: var(--token-edge);
+}
+html[data-theme="studio"] .check-opts button[aria-pressed="true"] { background: var(--training-tint); border-color: var(--token-edge); color: var(--ink); }
+html[data-theme="studio"] .group h2 { border-bottom-color: var(--line); }
+html[data-theme="schematic"] {
+  --c-bg: var(--ground); --c-ink: var(--ink); --c-ink2: var(--muted); --c-line: var(--line); --c-code: var(--inset); --c-acc: var(--token-edge);
+}
+html[data-theme="schematic"] .phase-nav a,
+html[data-theme="schematic"] .lab-host,
+html[data-theme="schematic"] .check-opts button,
+html[data-theme="schematic"] .check-ans { border-radius: var(--stage-radius, 4px); }
 
 @media (pointer: coarse) {
   .phase-nav a { min-height: 44px; }

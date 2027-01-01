@@ -68,9 +68,36 @@ h1, h2, h3, p { margin: 0; }
 @supports (backdrop-filter: blur(8px)) { .bar { background: rgba(246, 245, 242, .82); backdrop-filter: saturate(1.4) blur(10px); } }
 .mark { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-stretch: 92%; letter-spacing: -.01em; text-decoration: none; font-size: 17px; min-height: 44px; }
 .mark svg { width: 22px; height: 22px; }
-.bar-path { color: var(--muted); font-size: 15px; display: inline-flex; gap: 10px; align-items: baseline; min-width: 0; overflow: hidden; white-space: nowrap; }
-.bar-path::before { content: ""; width: 1px; height: 14px; background: var(--line); align-self: center; flex: none; }
+.bar-path-wrap { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.bar-path-wrap:has(> #barPath[hidden]) { display: none; }
+.bar-path {
+  color: var(--muted); font: 520 15px/1 var(--sans); display: inline-flex; gap: 8px; align-items: center;
+  min-width: 0; min-height: 36px; padding: 0 6px 0 0; border: 0; border-radius: 8px; background: transparent;
+  cursor: pointer; white-space: nowrap; transition: color .2s;
+}
+.bar-path:hover, .bar-path[aria-expanded="true"] { color: var(--ink); }
+.bar-path::before { content: ""; width: 1px; height: 14px; background: var(--line); align-self: center; flex: none; margin-right: 4px; }
 .bar-path .m { font: 500 12px/1 var(--mono); color: var(--faint); }
+.bar-path .chev { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; opacity: .7; transition: transform .2s var(--ease); }
+.bar-path[aria-expanded="true"] .chev { transform: rotate(180deg); opacity: 1; }
+.bar-path-menu {
+  position: absolute; top: calc(100% + 7px); left: 0; min-width: 210px; z-index: 40;
+  padding: 6px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--plate); color: var(--ink); box-shadow: 0 16px 40px #11203429;
+  display: grid; gap: 2px;
+}
+html[data-theme="studio"] .bar-path-menu { box-shadow: 0 20px 52px rgba(4, 8, 16, .72); }
+html[data-theme="schematic"] .bar-path-menu { border-radius: var(--stage-radius, 4px); box-shadow: 0 12px 28px rgba(17, 32, 52, .14); }
+.bar-path-menu a {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 38px; padding: 7px 11px; border-radius: 8px; text-decoration: none;
+  font: 540 14.5px/1.2 var(--sans); color: var(--ink);
+}
+.bar-path-menu a:hover, .bar-path-menu a:focus-visible { background: var(--inset); }
+.bar-path-menu a[aria-current="page"] { background: var(--inset); font-weight: 680; }
+.bar-path-menu a[aria-current="page"]::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--token); flex: none; }
+.bar-path-menu .bpm-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+.bar-path-menu .bpm-sub { font: 500 11.5px/1 var(--mono); color: var(--muted); }
 .bar-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
 .ctrl { display: inline-flex; align-items: center; gap: 7px; height: 42px; padding: 0 14px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--plate); color: var(--ink); font: 560 14.5px/1 var(--sans); cursor: pointer; transition: border-color .2s, background-color .2s, transform .2s var(--ease); }
 .ctrl:hover { border-color: var(--muted); }
@@ -580,8 +607,10 @@ html.rm .stage-focus { transition-duration: 0s; }
 }
 html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }
 </style>
+<link rel="stylesheet" href="./shared/theme-bootstrap.css">
 <link rel="stylesheet" href="./shared/reader-looks.css">
 <link rel="stylesheet" href="./shared/journey-roll.css">
+<script src="./shared/theme-bootstrap.js"></script>
 <script src="./shared/reader-looks.js"></script>
 </head>
 <body>
@@ -591,7 +620,16 @@ html.rm *, html.rm *::before, html.rm *::after { transition-duration: 0s !import
     <svg viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="6" width="20" height="10" rx="5" fill="#FF4A1C" stroke="#B8320D" stroke-width="1.5"/></svg>
     One Token
   </a>
-  <span class="bar-path" id="barPath" hidden></span>
+  <div class="bar-path-wrap" id="barPathWrap">
+    <button type="button" class="bar-path" id="barPath" aria-expanded="false" aria-controls="barPathMenu" hidden></button>
+    <nav class="bar-path-menu" id="barPathMenu" aria-label="Switch path" hidden>
+      <a href="#quick" data-menu-path="quick"><span>Quick</span><span class="bpm-sub">~4 min</span></a>
+      <a href="#story" data-menu-path="story"><span>Story</span><span class="bpm-sub">~12 min</span></a>
+      <a href="#deep" data-menu-path="deep"><span>Deep</span><span class="bpm-sub">~28 min</span></a>
+      <span class="bpm-sep" role="separator"></span>
+      <a href="#appendix" data-menu-path="appendix"><span>Appendix</span><span class="bpm-sub">Labs &amp; tools</span></a>
+    </nav>
+  </div>
   <div class="bar-actions" id="barActions" hidden>
     <button type="button" class="ctrl" id="pauseBtn" aria-pressed="false" aria-label="Pause narration">
       <svg class="i-def" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.5v11M13.5 4.5v11" stroke-width="2.2"/></svg>
@@ -2530,7 +2568,17 @@ HOST=127.0.0.1 npm start</code></pre></li>
     $('path').setAttribute('aria-label', `${path.name} path`);
     $('pathH1').textContent = `${path.name} path`;
     focusRoute(path.key, path);
-    $('barPath').replaceChildren(document.createTextNode(path.name), el('span', 'm', fmt(path.total)));
+    const chev = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chev.setAttribute('class', 'chev');
+    chev.setAttribute('viewBox', '0 0 14 14');
+    chev.setAttribute('aria-hidden', 'true');
+    const chevPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    chevPath.setAttribute('d', 'M3.5 5.25 7 8.75l3.5-3.5');
+    chev.append(chevPath);
+    $('barPath').replaceChildren(document.createTextNode(`${path.name} `), el('span', 'm', fmt(path.total)), chev);
+    $('barPath').setAttribute('aria-label', `${path.name} ${fmt(path.total)}, switch path or open Appendix`);
+    setPathMenuOpen(false);
+    syncPathMenu(path.key);
     state.path = path;
     if (pool) pool.setToken(path.token);
     renderTrack(path);
@@ -2544,12 +2592,65 @@ HOST=127.0.0.1 npm start</code></pre></li>
     go(resolveStopAt(resolved, path));
   }
 
+  function setPathMenuOpen(on) {
+    const menu = $('barPathMenu');
+    const btn = $('barPath');
+    if (!menu || !btn) return;
+    menu.hidden = !on;
+    btn.setAttribute('aria-expanded', String(Boolean(on)));
+    if (on) {
+      const current = menu.querySelector('a[aria-current="page"]') || menu.querySelector('a');
+      if (current) current.focus({ preventScroll: true });
+    }
+  }
+  function syncPathMenu(activeKey) {
+    const menu = $('barPathMenu');
+    if (!menu) return;
+    for (const link of menu.querySelectorAll('a[data-menu-path]')) {
+      if (link.dataset.menuPath === activeKey) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+  }
+  (function bindPathMenu() {
+    const wrap = $('barPathWrap');
+    const btn = $('barPath');
+    const menu = $('barPathMenu');
+    if (!wrap || !btn || !menu) return;
+    btn.addEventListener('click', () => setPathMenuOpen(menu.hidden));
+    document.addEventListener('pointerdown', e => {
+      if (!menu.hidden && !wrap.contains(e.target)) setPathMenuOpen(false);
+    });
+    wrap.addEventListener('focusout', e => {
+      if (!menu.hidden && e.relatedTarget && !wrap.contains(e.relatedTarget)) setPathMenuOpen(false);
+    });
+    wrap.addEventListener('keydown', e => {
+      if (menu.hidden) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPathMenuOpen(false);
+        btn.focus({ preventScroll: true });
+        return;
+      }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const links = [...menu.querySelectorAll('a')];
+        if (!links.length) return;
+        e.preventDefault();
+        const idx = links.indexOf(document.activeElement);
+        const next = e.key === 'ArrowDown'
+          ? (idx + 1 + links.length) % links.length
+          : (idx - 1 + links.length) % links.length;
+        links[next].focus({ preventScroll: true });
+      }
+    });
+  })();
+
   function show(rawHash) {
     const myGen = ++routeGen;
     const resolved = resolveInitialRoute(rawHash);
     const route = resolved.route;
     const isPath = route === 'quick' || route === 'story' || route === 'deep';
     stopPlayback();
+    setPathMenuOpen(false);
     closeGlossPop();
     looks?.route(route);
     if (!isPath) {

@@ -7,7 +7,8 @@
   padding-top: .65rem;
   font: .88rem/1.45 var(--sans);
 }
-.card .component-math { --matrix: #acbaff; --coordinate: #ffc28b; }
+.card .component-math,
+html[data-theme="studio"] .component-math { --matrix: #acbaff; --coordinate: #ffc28b; }
 .component-math .math-controls { display: flex; flex-wrap: wrap; gap: .28rem; }
 .component-math button {
   appearance: none;
