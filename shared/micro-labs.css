@@ -73,14 +73,17 @@ html[data-theme="studio"] .micro-lab { --ml-danger: #ff9879; }
 .eq [data-eq-target]:focus-visible { outline: 1px solid currentColor; outline-offset: 2px }
 /* Touch: reach the 44px target size on the lab's own controls. */
 @media (pointer: coarse) {
-  .micro-lab > summary { padding-block: .8rem }
-  .ml-trace > summary { min-height: 44px; box-sizing: border-box }
-  .ml-tokens button, .ml-presets button, .ml-prefix button, .ml-break { min-height: 44px }
+  .micro-lab > summary { padding-block: .8rem; min-height: 44px; box-sizing: border-box }
+  .ml-trace > summary, .ml-poe > summary { min-height: 44px; box-sizing: border-box }
+  .ml-poe > summary { padding-block: .65rem }
+  .ml-tokens button, .ml-presets button, .ml-prefix button, .ml-break, .ml-equation button, .ml-real .ml-pick select, .ml-control input { min-height: 44px; box-sizing: border-box }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ml-pieces > span, .ml-weight, .ml-break, .ml-presets button, .ml-prefix button { transition: none }
+  .ml-pieces > span, .ml-weight, .ml-break, .ml-equation button, .ml-tokens button, .ml-presets button, .ml-prefix button { transition: none }
   .ml-graphic rect, .ml-graphic line, .ml-graphic circle { transition: none }
 }
+html.rm .ml-pieces > span, html.rm .ml-weight, html.rm .ml-break, html.rm .ml-equation button, html.rm .ml-tokens button, html.rm .ml-presets button, html.rm .ml-prefix button { transition: none }
+html.rm .ml-graphic rect, html.rm .ml-graphic line, html.rm .ml-graphic circle { transition: none }
 /* Same plain disclosure look as the lab's own summary: no box, just a marker. */
 .ml-trace > summary { display: flex; align-items: center; gap: .4rem; padding: .62rem .1rem; font-weight: 600; font-size: .87rem; line-height: 1.35; cursor: pointer; list-style: none; }
 .ml-trace > summary::-webkit-details-marker { display: none; }

@@ -36,7 +36,7 @@ function findTake(dir, track, id) {
   return null;
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   const root = args.root || join(dirname(fileURLToPath(import.meta.url)), '..');
   if (!args.dir || !args.track || !args.voice) {
@@ -51,7 +51,7 @@ function main() {
     console.error(`Unknown profile "${args.profile}" (expected one of ${Object.keys(VOICE_PROFILES).join(', ')})`);
     process.exit(1);
   }
-  const clips = getPlanWithStatus(root).clips.filter((c) => args.track === 'all' || c.track === args.track);
+  const clips = (await getPlanWithStatus(root)).clips.filter((c) => args.track === 'all' || c.track === args.track);
   if (!clips.length) {
     console.error(`No clips for track "${args.track}".`);
     process.exit(1);
@@ -68,11 +68,11 @@ function main() {
       continue;
     }
     const inputExt = extname(file).slice(1).toLowerCase();
-    const { mp3Buffer, duration } = wavToNormalizedMp3(readFileSync(file), { bitrate: VOICE_PROFILES[profile].bitrate, targetLufs: -16, inputExt });
+    const { mp3Buffer, duration } = await wavToNormalizedMp3(readFileSync(file), { bitrate: VOICE_PROFILES[profile].bitrate, targetLufs: -16, inputExt });
     const outPath = join(root, clip.outFile);
     mkdirSync(dirname(outPath), { recursive: true });
     writeFileSync(outPath, mp3Buffer);
-    syncClipToManifests({ rootDir: root, clipSpec: clip, duration, mp3Path: outPath, voice });
+    await syncClipToManifests({ rootDir: root, clipSpec: clip, duration, mp3Path: outPath, mp3Buffer, voice });
     console.log(`OK ${clip.track}/${clip.id} -> ${duration}s ${voice}`);
   }
   if (missing.length) {
@@ -82,4 +82,7 @@ function main() {
   }
 }
 
-main();
+main().catch((err) => {
+  console.error(err?.stack || err?.message || err);
+  process.exit(1);
+});
