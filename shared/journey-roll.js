@@ -98,7 +98,51 @@
       || { x: clamp(box.x, NAME_EDGE, Math.max(NAME_EDGE, room.w - NAME_EDGE - size.w)), y: Math.max(0, over) };
   }
 
-  const api = { readingAt, actProgress, travel, formFor, nameSpot, SPAN_ROOMS, NEXT_AT };
+  // Parse an SVG viewBox string ("x y w h") or rect object into { x, y, w, h }.
+  function parseViewBox(vb) {
+    if (!vb) return null;
+    let vals;
+    if (typeof vb === 'string') {
+      vals = vb.trim().split(/[\s,]+/).map(Number);
+    } else if (Array.isArray(vb)) {
+      vals = vb.map(Number);
+    } else if (typeof vb === 'object') {
+      vals = [Number(vb.x), Number(vb.y), Number(vb.w), Number(vb.h)];
+    } else return null;
+    if (vals.length !== 4 || vals.some((v) => !Number.isFinite(v))) return null;
+    const [x, y, w, h] = vals;
+    if (w <= 0 || h <= 0) return null;
+    return { x, y, w, h };
+  }
+
+  // Compute a cached region container's current viewport rect from scroll offsets (y, x).
+  function viewportBoxAt(box, y, x = 0) {
+    if (!box || box.width <= 0 || box.height <= 0) return null;
+    if (box.sticky) {
+      const wrapDocTop = clamp(y + box.stickyTop, box.minTop, box.maxTop);
+      return { left: box.left - x, top: wrapDocTop - y + box.offsetY, width: box.width, height: box.height };
+    }
+    return { left: box.left - x, top: box.top - y, width: box.width, height: box.height };
+  }
+
+  // Project an untransformed user-space anchor rect through preserveAspectRatio="xMidYMid meet".
+  function projectAnchor(svgBox, viewBox, anchor) {
+    if (!svgBox || !anchor || svgBox.width <= 0 || svgBox.height <= 0) return null;
+    const vb = parseViewBox(viewBox);
+    if (!vb) return null;
+    const scale = Math.min(svgBox.width / vb.w, svgBox.height / vb.h);
+    if (!Number.isFinite(scale) || scale <= 0) return null;
+    const offsetX = svgBox.left + (svgBox.width - vb.w * scale) / 2;
+    const offsetY = svgBox.top + (svgBox.height - vb.h * scale) / 2;
+    return {
+      left: offsetX + (anchor.x - vb.x) * scale,
+      top: offsetY + (anchor.y - vb.y) * scale,
+      width: anchor.w * scale,
+      height: anchor.h * scale
+    };
+  }
+
+  const api = { readingAt, actProgress, travel, formFor, nameSpot, parseViewBox, viewportBoxAt, projectAnchor, SPAN_ROOMS, NEXT_AT };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (!root) return;
 
@@ -176,7 +220,7 @@
       grid.append(wrap, col);
       box.append(grid);
       text.append(box);
-      return addRegion({ kind: 'act', el: box, wrap, draw: cell, col, name, key: s.key, c0: c, c1: c, viewBox: v.gate ? '0 0 480 400' : D.chapterSvgs[name].viewBox });
+      return addRegion({ kind: 'act', el: box, grid, wrap, draw: cell, col, name, key: s.key, c0: c, c1: c, viewBox: v.gate ? '0 0 480 400' : D.chapterSvgs[name].viewBox });
     }
 
     // A scene with no drawing still gives the token somewhere to stand.
@@ -262,7 +306,33 @@
     function mirror() {
       if (!live || live.kind !== 'act') return;
       for (const c of ['has-band', 'band-side', 'mob-3d']) live.wrap.classList.toggle(c, stage.classList.contains(c));
-      size(live);
+      size(live, true);
+    }
+
+    function measureBox(r, y = scrollY, sx = scrollX) {
+      if (r.kind === 'flat') {
+        const dr = r.dock.getBoundingClientRect();
+        r.box = { sticky: false, left: dr.left + sx, top: dr.top + y, width: dr.width, height: dr.height };
+        return;
+      }
+      const target = (r.built && r.built.svg) || r.draw;
+      if (!target) return;
+      const dr = target.getBoundingClientRect();
+      if (r.kind === 'act') {
+        const cs = getComputedStyle(r.wrap);
+        if (cs.position === 'sticky') {
+          const wr = r.wrap.getBoundingClientRect(), gr = r.grid.getBoundingClientRect();
+          const stickyTop = parseFloat(cs.top) || 0;
+          const minTop = gr.top + y;
+          const maxTop = Math.max(minTop, gr.bottom + y - wr.height);
+          r.box = {
+            sticky: true, left: dr.left + sx, width: dr.width, height: dr.height,
+            minTop, maxTop, stickyTop, offsetY: dr.top - wr.top
+          };
+          return;
+        }
+      }
+      r.box = { sticky: false, left: dr.left + sx, top: dr.top + y, width: dr.width, height: dr.height };
     }
 
     function build(r) {
@@ -273,12 +343,13 @@
       const drawing = make(svg);
       if ('m' in drawing) drawing.m = drawing.mt = 1;
       r.built = { svg, api: drawing };
-      size(r);
+      size(r, false);
     }
 
-    function size(r) {
-      if (!r.built) return;
-      const { svg, api: a } = r.built, w = svg.clientWidth, h = svg.clientHeight;
+    function size(r, refresh = true) {
+      if (refresh || !r.box) measureBox(r, scrollY, scrollX);
+      if (!r.built || !r.box) return;
+      const { svg, api: a } = r.built, w = r.box.width, h = r.box.height;
       if (w < 2 || h < 2) return;
       if (r.name === 'ch4') {
         a.aspect = Math.max(h / w, TOWER_MIN_ASPECT);
@@ -301,11 +372,12 @@
       vh = innerHeight;
       mobile = phone.matches;
       hud = home.closest('.figure').getBoundingClientRect().height;
-      const y = scrollY, box = (n) => { const r = n.getBoundingClientRect(); return { top: r.top + y, h: r.height }; };
+      const y = scrollY, sx = scrollX, box = (n) => { const r = n.getBoundingClientRect(); return { top: r.top + y, h: r.height }; };
       regions.forEach((r) => {
         const b = box(r.el);
         r.top = b.top; r.h = b.h; r.bottom = b.top + b.h;
         r.edge = r.head ? b.top + r.head.getBoundingClientRect().height * 0.5 : b.top;
+        measureBox(r, y, sx);
       });
       const wrap = regions.find((r) => r.kind === 'act');
       stageH = wrap ? wrap.wrap.getBoundingClientRect().height : 0;
@@ -320,7 +392,7 @@
         s.top = b.top; s.h = b.h;
         s.rest = i === 0 ? 0 : clamp(rest, 0, last);
       });
-      regions.forEach((r) => size(r));
+      regions.forEach((r) => size(r, false));
       measured = true;
     }
 
@@ -349,6 +421,7 @@
     function step(now) {
       rollRaf = 0;
       if (!roll || document.hidden) return;
+      if (isReduced()) { settle(); kick(); return; }
       // Time runs in drawn frames: a slow frame holds the page where it is instead of throwing it forward.
       roll.spent += clamp(now - roll.at, 0, MAX_STEP_MS);
       roll.at = now;
@@ -359,7 +432,7 @@
     }
     function start(to, ms, curve) {
       cancel();
-      if (document.hidden) {
+      if (document.hidden || isReduced()) {
         snap = true;
         points = [];
         scrollTo({ top: to, behavior: 'instant' });
@@ -423,12 +496,24 @@
       html.classList.toggle('is-dusk', lum > DUSK[0] && lum < DUSK[1]);
     }
 
-    function anchorOf(r) {
-      if (!r) return null;
+    function anchorOf(r, y, sx) {
+      if (!r || !r.box) return null;
       const n = r.kind === 'flat' ? r.dock : r.built && r.built.api.anchor;
       if (!n) return null;
-      const b = n.getBoundingClientRect();
-      if (b.width < 0.5) return null;
+      let b;
+      if (r.kind === 'flat') {
+        b = viewportBoxAt(r.box, y, sx);
+      } else {
+        const svgBox = viewportBoxAt(r.box, y, sx);
+        const vb = r.built.svg.getAttribute('viewBox') || r.viewBox;
+        b = projectAnchor(svgBox, vb, {
+          x: Number(n.getAttribute('x')) || 0,
+          y: Number(n.getAttribute('y')) || 0,
+          w: Number(n.getAttribute('width')) || 0,
+          h: Number(n.getAttribute('height')) || 0
+        });
+      }
+      if (!b || b.width < 0.5) return null;
       const u = Number(n.dataset.u) || 30, f = formFor(u);
       const pw = Math.max(58, b.width * 0.86), ph = Math.max(28, b.width * 0.42);
       const ring = clamp(Math.min(b.width, b.height) * 1.08, 34, 54), dot = clamp(Math.min(b.width, b.height) * 1.05, 22, 28);
@@ -438,12 +523,12 @@
       };
     }
 
-    function placeToken(focus, at, now, top) {
+    function placeToken(focus, at, now, top, sx) {
       const r = regions[at], prev = regions[at - 1], next = regions[at + 1];
       const until = next ? next.edge : Infinity, W = HANDOFF * vh;
-      let a = anchorOf(r), b = null, u = 0;
-      if (prev && focus < r.edge + W) { b = a; a = anchorOf(prev); u = 0.5 + (focus - r.edge) / (2 * W); }
-      else if (next && focus > until - W) { b = anchorOf(next); u = (focus - until + W) / (2 * W); }
+      let a = anchorOf(r, top, sx), b = null, u = 0;
+      if (prev && focus < r.edge + W) { b = a; a = anchorOf(prev, top, sx); u = 0.5 + (focus - r.edge) / (2 * W); }
+      else if (next && focus > until - W) { b = anchorOf(next, top, sx); u = (focus - until + W) / (2 * W); }
       if (!a) { a = b; b = null; }
       if (!a) { token.hidden = true; tokenBox = null; points = []; return false; }
       u = isReduced() ? Math.round(u) : smooth(clamp(u));
@@ -480,13 +565,22 @@
       return true;
     }
 
-    // The callout's name must not cover what it names: no drawing label, and never the token.
-    function placeName(box, nameSize, view, keep) {
-      if (!live || !live.built) return null;
+    // Sample visible drawing labels and stage controls in the pre-write read phase so placeName() performs no layout reads.
+    function readNameObstacles(view) {
+      if (!live || !live.built || !view) return null;
       const { svg } = live.built, seen = (n) => { let o = 1; for (let e = n; e && e !== svg; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o > 0.35; };
       const rect = (n) => { const r = n.getBoundingClientRect(); return { x: r.left - view.left, y: r.top - view.top, w: r.width, h: r.height }; };
       const taken = [...svg.querySelectorAll('text')].filter((n) => n.textContent.trim() && seen(n)).map(rect);
       tools.forEach((n) => { if (n.offsetWidth) taken.push(rect(n)); }); // nor hide behind a switch that sits on the stage
+      return taken;
+    }
+
+    // The callout's name must not cover what it names: no drawing label, and never the token.
+    function placeName(box, nameSize, view, keep, preTaken) {
+      if (!live || !live.built) return null;
+      const base = preTaken !== undefined ? preTaken : readNameObstacles(view);
+      if (!base) return null;
+      const taken = base.slice();
       if (!token.hidden && tokenBox) {
         taken.push({ x: tokenBox.x - view.left, y: tokenBox.y - view.top, w: tokenBox.w, h: tokenBox.h });
       }
@@ -497,7 +591,7 @@
     function frame(now, dt, told, playing) {
       if (!route || !stops.length) return false;
       if (!measured) measure();
-      const y = scrollY, focus = y + vh * FOCUS, rm = isReduced(), read = reading(y);
+      const y = scrollY, sx = scrollX, focus = y + vh * FOCUS, rm = isReduced(), read = reading(y);
       let busy = Boolean(roll), at = 0;
       regions.forEach((r, k) => { if (r.edge <= focus) at = k; });
 
@@ -530,7 +624,7 @@
       const r = regions[at];
       const blend = smooth(clamp((r.p - 0.3) / 0.4));
       paintRoom(r.kind === 'span' && r.c0 !== r.c1 ? lerp(r.c0, r.c1, rm ? Math.round(r.p) : blend) : r.c1);
-      busy = placeToken(focus, at, now, y) || busy;
+      busy = placeToken(focus, at, now, y, sx) || busy;
       snap = false;
       return busy;
     }
@@ -540,8 +634,10 @@
     const grow = new ResizeObserver(() => { measured = false; kick(); });
     const looks = new MutationObserver(() => { room = -1; measured = false; kick(); });
     const onScroll = () => { if (route) kick(); };
+    const onResize = () => { if (route) { measured = false; kick(); } };
     const onVis = () => { if (document.hidden && route && roll) settle(); };
     addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onResize, { passive: true });
     document.addEventListener('visibilitychange', onVis);
 
     function end() {
@@ -561,7 +657,7 @@
 
     return Object.freeze({
       begin, head, host, interlude: () => addFlat('is-shift'), outro: () => addFlat('is-end'), ready, setLive, mirror,
-      frame, placeName, goTo, cancel, settle, end,
+      frame, readNameObstacles, placeName, goTo, cancel, settle, end,
       stopAt: () => reading().nearest,
       restOf: (i) => { if (!measured) measure(); return stops[i] ? stops[i].rest : 0; },
       readLimit: () => vh - hud - 24,

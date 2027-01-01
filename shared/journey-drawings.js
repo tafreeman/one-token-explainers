@@ -288,7 +288,7 @@ function buildS4(svg) {
   const acc = grad(svg, 'acc-s4', 0, 1400, 0, 0, '#4ea5b8', '#9fc4d7');
   const cuG = grad(svg, 'cu-s4', 0, 0, 0, 1400, '#F2A65A', '#E5672F');
   const W = E('g', null, svg);
-  const base = E('g', null, W), flow = E('g', null, W), DET = E('g', null, W), OV = E('g', { class: 'ov' }, W), TG = E('g', null, W);
+  const base = E('g', null, W), flow = E('g', null, W), DET = E('g', { class: 'det' }, W), OV = E('g', { class: 'ov' }, W), TG = E('g', null, W);
   const L = (d, c, g) => E('path', { d, class: c || 'ln' }, g || base);
   const R = (x, y, w, h, c, rx) => E('rect', { x, y, width: w, height: h, rx: rx == null ? 4 : rx, class: c || 'ln' }, base);
   const X = (x, y, s, c, a, g) => T(g || DET, x, y, s, c || 'w-lab', a ? { 'text-anchor': a } : null);
@@ -378,7 +378,6 @@ function buildS4(svg) {
   const self = { anchor: a, timeAnim: true, m: 0, mt: 0, aspect: 2, mobile: false, cw: 400 };
   // Overview and detail labels share the same places, so one set replaces the other; the camera may rest at any zoom.
   const DETAIL_ZOOM = 0.56;
-  DET.style.transition = OV.style.transition = RM ? 'none' : 'opacity .25s';
   self.render = function (p, time) {
     let k = 0; while (k < KF.length - 2 && p > KF[k + 1][0]) k++;
     const A0 = KF[k], A1 = KF[k + 1], u = RM ? (p >= A1[0] - 1e-6 ? 1 : 0) : sstep(lin(p, A0[0], A1[0]));
