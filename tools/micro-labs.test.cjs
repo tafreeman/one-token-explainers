@@ -433,6 +433,75 @@ test('under prefers-reduced-motion setValue snaps and flash is only a static hig
   }
 });
 
+test('setValue cancels RAF and settles active tweens on document.hidden, visibilitychange, and live reduced motion', () => {
+  const CompanionControls = require('../shared/companion-controls.js');
+  for (const useCompanion of [false, true]) {
+    const classes = () => { const set = new Set(); return {set, add: c => set.add(c), remove: c => set.delete(c), contains: c => set.has(c)}; };
+    const node = (text = '') => ({classList: classes(), textContent: text, isConnected: true, tagName: 'SPAN'});
+    const documentElement = {classList: classes(), offsetWidth: 0};
+    const docListeners = new Map();
+    const mqlListeners = new Set();
+    const mql = {
+      matches: false,
+      addEventListener(type, fn) { if (type === 'change') mqlListeners.add(fn); },
+      removeEventListener(type, fn) { if (type === 'change') mqlListeners.delete(fn); },
+      setMatches(next) { this.matches = next; for (const fn of [...mqlListeners]) fn({matches: next}); }
+    };
+    const frames = new Map();
+    let nextId = 1, canceled = 0, now = 0;
+    const doc = {
+      hidden: false,
+      documentElement,
+      addEventListener(type, fn) {
+        if (!docListeners.has(type)) docListeners.set(type, new Set());
+        docListeners.get(type).add(fn);
+      },
+      createElement: () => node()
+    };
+    const win = {location: {search: ''}, matchMedia: () => mql};
+    if (useCompanion) {
+      win.CompanionControls = {
+        watchReducedMotion: (cb, opts) => CompanionControls.watchReducedMotion(cb, {...opts, matchMedia: () => mql, search: ''})
+      };
+    }
+    const context = vm.createContext({
+      window: win, document: doc, matchMedia: () => mql,
+      setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: id => clearTimeout(id),
+      requestAnimationFrame: fn => { const id = nextId++; frames.set(id, fn); return id; },
+      cancelAnimationFrame: id => { if (frames.delete(id)) canceled++; },
+      performance: {now: () => now}, TextEncoder, TextDecoder, Node: class {}, MutationObserver: class { observe() {} }, console
+    });
+    vm.runInContext(readFileSync(path.join(root, 'shared/micro-labs.js'), 'utf8'), context);
+    const api = win.MicroLabs;
+
+    // 1. visibilitychange cancels RAF and settles active tweens immediately.
+    const a = node('10 MiB'), b = node('100 tokens');
+    api.setValue(a, '50 MiB');
+    api.setValue(b, '200 tokens');
+    assert.equal(frames.size, 2);
+    doc.hidden = true;
+    for (const fn of docListeners.get('visibilitychange') || []) fn();
+    assert.equal(frames.size, 0, 'all active RAF handles cancelled on hide');
+    assert.equal(canceled, 2);
+    assert.equal(a.textContent, '50 MiB');
+    assert.equal(b.textContent, '200 tokens');
+
+    // 2. While document.hidden is true, new setValue calls snap immediately without RAF.
+    api.setValue(a, '80 MiB');
+    assert.equal(frames.size, 0);
+    assert.equal(a.textContent, '80 MiB');
+
+    // 3. Live reduced-motion activation settles in-flight tweens immediately.
+    doc.hidden = false;
+    api.setValue(a, '120 MiB');
+    assert.equal(frames.size, 1);
+    mql.setMatches(true);
+    assert.equal(frames.size, 0, 'active RAF cancelled on live reduced-motion activation');
+    assert.equal(a.textContent, '120 MiB');
+    assert.equal(api.reducedMotion(), true);
+  }
+});
+
 // Where the orange appears, that its text is legible, and that reduced motion stills it, is checked on the page: verifyLabFeedback in tools/verify-browser.cjs.
 
 /* ---------- labs page mount contracts: window.JourneyMath and a bare handover container ---------- */
