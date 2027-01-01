@@ -222,7 +222,10 @@
         dummy.updateMatrix(); slots.setMatrixAt(i, dummy.matrix);
       }
       g.add(slots, drawers, handles);
-      function setFill(value) {
+      let lastFill = NaN;
+      function setFill(value, force = false) {
+        if (!force && value === lastFill) return;
+        lastFill = value;
         for (let i = 0; i < count; i++) {
           const fill = Math.max(0, Math.min(1, value - i));
           const col = i % columns, x = colX(col), y = .34 + Math.floor(i / columns) * .57;

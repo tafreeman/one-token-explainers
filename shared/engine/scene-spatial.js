@@ -25,6 +25,7 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const damp = (c, t, r, dt) => lerp(c, t, 1 - Math.exp(-r * dt));
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const setV3 = (out, x, y, z) => out ? out.set(x, y, z) : V3(x, y, z);
 const frac = x => x - Math.floor(x);
 const mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
 /* The hall is a warm stone floor that fades to a lighter haze at the horizon, so the hardware
@@ -135,10 +136,23 @@ const Track = (() => {
   conn([[X_SCREEN + 1.4, Y0, -.6], [X_SCREEN + 1.9, Y0, -3], [X_SCREEN + .6, Y0, Z_BACK]]);
   conn([[X_INTAKE - 1.2, Y0, Z_BACK], [X_INTAKE - 4.2, Y0, -3.6], [X_INTAKE - 2.6, Y0, -.3], [X_INTAKE - 1, Y0, 0]]);
   conn([[X_BENCH + 3, Y0, Z_BACK], [X_BENCH + 1.7, Y0, Z_BACK - 2.1], [X_BENCH, Y0, Z_BACK - 2.7], [X_BENCH - 1.7, Y0, Z_BACK - 2.1], [X_BENCH - 3, Y0, Z_BACK]], .06, HEX.tool);   // detour through the tool bench
-  return { update(S) {
-    fill(main, (x) => { if (!beamCacheBust && S.cache && x >= S.cache[0] && x <= S.cache[1]) return 'double'; return x <= S.mainX ? 'solid' : 'dash'; });
-    fill(back, (x) => x >= S.backX ? 'solid' : 'dash');
-  } };
+  let mainInit = false, lastMainX = NaN, lastHasCache = false, lastCache0 = 0, lastCache1 = 0;
+  let backInit = false, lastBackX = NaN;
+  return {
+    invalidate() { mainInit = false; backInit = false; },
+    update(S) {
+      const hasCache = Boolean(!beamCacheBust && S.cache);
+      const c0 = hasCache ? S.cache[0] : 0, c1 = hasCache ? S.cache[1] : 0;
+      if (!mainInit || S.mainX !== lastMainX || hasCache !== lastHasCache || (hasCache && (c0 !== lastCache0 || c1 !== lastCache1))) {
+        mainInit = true; lastMainX = S.mainX; lastHasCache = hasCache; lastCache0 = c0; lastCache1 = c1;
+        fill(main, (x) => { if (hasCache && x >= c0 && x <= c1) return 'double'; return x <= S.mainX ? 'solid' : 'dash'; });
+      }
+      if (!backInit || S.backX !== lastBackX) {
+        backInit = true; lastBackX = S.backX;
+        fill(back, (x) => x >= S.backX ? 'solid' : 'dash');
+      }
+    }
+  };
 })();
 
 /* ---------------- token bead ---------------- */
@@ -170,18 +184,25 @@ function makeTrain(ahead, behind, color = HEX.ink2) {
   let a = TOKW / 2, b = TOKW / 2; const GAP = .14;
   for (const it of list.filter(x => x.side === 1)) { const w = pieceW(it.p.t); it.off = a + GAP + w / 2; a += GAP + w; it.w = w; }
   for (const it of list.filter(x => x.side === -1)) { const w = pieceW(it.p.t); it.off = -(b + GAP + w / 2); b += GAP + w; it.w = w; }
-  const tan = new THREE.Vector3();
-  return { mesh, list, place(seg, u, vis, opts = {}) {
+  const tan = new THREE.Vector3(), pt = new THREE.Vector3();
+  let placed = false, lastSeg = null, lastU = NaN, lastVis = NaN, lastClimb, lastFloorEnd, lastHideAfterX;
+  return { mesh, list, invalidate() { placed = false; lastSeg = null; }, place(seg, u, vis, opts = {}) {
+    const tailHideAfterX = list.length ? list[list.length - 1].p.hideAfterX : undefined;
+    if (placed && seg === lastSeg && u === lastU && vis === lastVis && opts.climb === lastClimb && opts.floorEnd === lastFloorEnd && tailHideAfterX === lastHideAfterX) {
+      mesh.visible = vis > .01;
+      return;
+    }
+    placed = true; lastSeg = seg; lastU = u; lastVis = vis; lastClimb = opts.climb; lastFloorEnd = opts.floorEnd; lastHideAfterX = tailHideAfterX;
     const len = seg.len, fe = opts.floorEnd ?? 1;
     list.forEach((it, i) => {
       let uu = u + it.off / len, s = vis;
       if (uu < 0 || uu > 1) s = 0;
       if (opts.climb === false && uu > fe) s *= clamp(1 - (uu - fe) * len / 1.2);   // queue into tower base
-      if (it.p.hideAfterX !== undefined) { const px = seg.c.getPointAt(clamp(uu)).x; if (px > it.p.hideAfterX) s = 0; }
-      if (it.p.hideBeforeX !== undefined) { const px = seg.c.getPointAt(clamp(uu)).x; if (px < it.p.hideBeforeX) s = 0; }
+      if (it.p.hideAfterX !== undefined) { const px = seg.c.getPointAt(clamp(uu), pt).x; if (px > it.p.hideAfterX) s = 0; }
+      if (it.p.hideBeforeX !== undefined) { const px = seg.c.getPointAt(clamp(uu), pt).x; if (px < it.p.hideBeforeX) s = 0; }
       uu = clamp(uu, 0, opts.climb === false ? fe : 1);
-      const p = seg.c.getPointAt(uu); seg.c.getTangentAt(uu, tan);
-      dummy.position.copy(p); dummy.rotation.set(0, Math.atan2(-tan.z, tan.x), 0);
+      seg.c.getPointAt(uu, pt); seg.c.getTangentAt(uu, tan);
+      dummy.position.copy(pt); dummy.rotation.set(0, Math.atan2(-tan.z, tan.x), 0);
       dummy.scale.set(it.w * s, .32 * s, .32 * s); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
     });
     mesh.instanceMatrix.needsUpdate = true; mesh.visible = vis > .01;
@@ -222,13 +243,19 @@ const Corpus = (() => {
   const main = new THREE.CatmullRomCurve3([V3(-3, Y0, 0), V3(X_GATE, Y0, 0)]); const tail = new THREE.CatmullRomCurve3([V3(X_GATE, Y0, 0), V3(X_TOK - .6, Y0, 0)]);
   const tmp = new THREE.Vector3();
   modelKit.mergeStatic(g);
-  return { g, rails, update(S) {
-    const t = S.anim * .07, vis = S.v.corpus;
+  let corpusInit = false, lastAnim = NaN, lastVis = NaN;
+  return { g, rails, invalidate() { corpusInit = false; lastAnim = NaN; lastVis = NaN; }, update(S) {
+    const vis = S.v.corpus;
+    P.visible = vis > .001;
+    if (!P.visible) return;
+    if (corpusInit && S.anim === lastAnim && vis === lastVis) return;
+    corpusInit = true; lastAnim = S.anim; lastVis = vis;
+    const t = S.anim * .07;
     parts.forEach((p, i) => {
       const s = frac(t + p.ph); let sc = .2 * vis;
-      if (s < .45) tmp.copy(rails[p.r].getPointAt(s / .45));
-      else if (s < .72) tmp.copy(main.getPointAt((s - .45) / .27));
-      else if (!p.drop) { const u = (s - .72) / .28; tmp.copy(tail.getPointAt(u)); sc *= clamp((1 - u) * 6); }
+      if (s < .45) rails[p.r].getPointAt(s / .45, tmp);
+      else if (s < .72) main.getPointAt((s - .45) / .27, tmp);
+      else if (!p.drop) { const u = (s - .72) / .28; tail.getPointAt(u, tmp); sc *= clamp((1 - u) * 6); }
       else { const u = (s - .72) / .28; tmp.set(X_GATE + .18 + u * .78, lerp(Y0, .24, ease(clamp(u * 1.45))), lerp(.15, 2.32, ease(clamp(u * 1.25)))); sc *= clamp((1 - u) * 5); }
       dummy.position.copy(tmp); dummy.rotation.set(p.drop && s > .72 ? .28 : s * 2.2, s * 4.5, 0); dummy.scale.set(sc * 1.45, sc * .36, sc * 1.05); dummy.updateMatrix(); P.setMatrixAt(i, dummy.matrix);
       P.setColorAt(i, p.drop && s > .66 ? dropC : keepC);
@@ -259,7 +286,9 @@ const Tokenizer = (() => {
   const patches = new THREE.InstancedMesh(BOX, M.graphite, 16); patches.instanceMatrix.setUsage(THREE.DynamicDrawUsage); vis.add(patches);
   modelKit.mergeStatic(gate.g, [blade]);
   modelKit.mergeStatic(vocab.g, [vocab.selectedRow, vocab.vector]);
-  return { g, update(S) {
+  const patchP0 = new THREE.Vector3(), patchP1 = new THREE.Vector3();
+  let patchesInit = false, lastPatchAnim = NaN;
+  return { g, invalidate() { patchesInit = false; lastPatchAnim = NaN; }, update(S) {
     const a = S.anim;
     tex.offset.x = (a * .045) % 1;
     const chop = frac(a * 2.1); blade.position.y = 1.28 - (chop < .18 ? Math.sin(chop / .18 * Math.PI) * .5 : 0) * S.v.chop;
@@ -268,11 +297,13 @@ const Tokenizer = (() => {
     vocab.selectedRow.position.z = .3 + S.v.vocab * (.35 + .15 * Math.sin(a * 1.4));
     vis.visible = S.v.vision > .01; vis.scale.setScalar(Math.max(.001, S.v.vision));
     vis.position.set((X_TOK - 2.6) * (1 - vis.scale.x), 0, -3.3 * (1 - vis.scale.x));
-    if (vis.visible) {
+    if (vis.visible && (!patchesInit || a !== lastPatchAnim)) {
+      patchesInit = true; lastPatchAnim = a;
       for (let i = 0; i < 16; i++) {
         const cx = (i % 4) - 1.5, cz = Math.floor(i / 4) - 1.5, s = frac(a * .22 + i / 16 * .6);
-        const p0 = V3(X_TOK - 2.6 + cx * .42, .52, -3.3 + cz * .42), p1 = V3(X_TOK + 1.3 + (i % 8) * .44, Y0, -.95 - Math.floor(i / 8) * .44);
-        const u = ease(clamp((s - .15) / .7)); dummy.position.lerpVectors(p0, p1, u); dummy.position.y += Math.sin(u * Math.PI) * .9;
+        patchP0.set(X_TOK - 2.6 + cx * .42, .52, -3.3 + cz * .42);
+        patchP1.set(X_TOK + 1.3 + (i % 8) * .44, Y0, -.95 - Math.floor(i / 8) * .44);
+        const u = ease(clamp((s - .15) / .7)); dummy.position.lerpVectors(patchP0, patchP1, u); dummy.position.y += Math.sin(u * Math.PI) * .9;
         dummy.rotation.set(0, 0, 0); const sc = s < .9 ? 1 : (1 - s) * 10; dummy.scale.set(.36 * sc, .07 + u * .2, .36 * sc); dummy.updateMatrix(); patches.setMatrixAt(i, dummy.matrix);
       }
       patches.instanceMatrix.needsUpdate = true;
@@ -317,35 +348,57 @@ const Tower = (() => {
   const tokC = new THREE.Color(HEX.token), inkC = new THREE.Color(HEX.ink2);
   modelKit.mergeStatic(g, rings);
   modelKit.mergeStatic(embedding.g, [embedding.selectedRow, embedding.vector]);
-  return { g, update(S) {
+  let platesInit = false, pTr = NaN, pBy = NaN, pGv = NaN, pFl = NaN, pLy = NaN, pA = NaN;
+  let barsMatInit = false, bLv = NaN, bA = NaN;
+  let barsColInit = false, bWinHot = false;
+  let mtpInit = false, lastMtpLv = NaN;
+  return { g, invalidate() { platesInit = false; barsMatInit = false; barsColInit = false; mtpInit = false; }, update(S) {
     g.position.x = S.tower.x;
     const a = S.anim, tr = S.tower.trained;
     // gradient rings
     const gv = S.v.grad;
     rings.forEach((r, k) => { const s = frac(a * .42 + k / 3); r.position.y = lerp(TOWER_TOP + .2, PLATE0, s); r.visible = gv > .02; r.scale.setScalar(Math.max(.001, gv) * (1 + .03 * Math.sin(s * 9))); });
     const by = S.bead.visible && Math.abs(S.bead.pos.x - S.tower.x) < .6 ? S.bead.pos.y : -99;
-    for (let i = 0; i < NPL; i++) {
-      const y = PLATE0 + i * PSTEP;
-      c.copy(pale).lerp(graph, tr);
-      const fl = S.v.flicker * (1 - tr * .5) * .5 * (.5 + .5 * Math.sin(a * 6.3 + i * 1.73) * Math.sin(a * 2.1 + i * .61));
-      if (fl > 0) c.lerp(pale, fl * .55);
-      const fv = Math.exp(-Math.pow((by - y) / .55, 2)) * .7; if (fv > .01) c.lerp(flashC, fv);
-      if (gv > .02) { let rv = 0; rings.forEach(r => rv = Math.max(rv, Math.exp(-Math.pow((r.position.y - y) / .3, 2)))); c.lerp(gradC, rv * .55 * gv); }
-      if (S.v.layers > .02) { const sweep = frac(a * .35) * (NPL + 10) - 5; c.lerp(sweepC, Math.exp(-Math.pow((sweep - i) / 1.6, 2)) * .6 * S.v.layers); }
-      for (let q = 0; q < NQ; q++) plates.setColorAt(i * NQ + q, c);
+    const flV = S.v.flicker, gvEff = gv > .02 ? gv : 0, lyV = S.v.layers > .02 ? S.v.layers : 0;
+    const platesA = (flV > 0 || gvEff > 0 || lyV > 0) ? a : 0;
+    if (!platesInit || tr !== pTr || by !== pBy || gvEff !== pGv || flV !== pFl || lyV !== pLy || platesA !== pA) {
+      platesInit = true; pTr = tr; pBy = by; pGv = gvEff; pFl = flV; pLy = lyV; pA = platesA;
+      for (let i = 0; i < NPL; i++) {
+        const y = PLATE0 + i * PSTEP;
+        c.copy(pale).lerp(graph, tr);
+        const fl = flV * (1 - tr * .5) * .5 * (.5 + .5 * Math.sin(a * 6.3 + i * 1.73) * Math.sin(a * 2.1 + i * .61));
+        if (fl > 0) c.lerp(pale, fl * .55);
+        const fv = Math.exp(-Math.pow((by - y) / .55, 2)) * .7; if (fv > .01) c.lerp(flashC, fv);
+        if (gvEff > 0) { let rv = 0; rings.forEach(r => rv = Math.max(rv, Math.exp(-Math.pow((r.position.y - y) / .3, 2)))); c.lerp(gradC, rv * .55 * gvEff); }
+        if (lyV > 0) { const sweep = frac(a * .35) * (NPL + 10) - 5; c.lerp(sweepC, Math.exp(-Math.pow((sweep - i) / 1.6, 2)) * .6 * lyV); }
+        for (let q = 0; q < NQ; q++) plates.setColorAt(i * NQ + q, c);
+      }
+      plates.instanceColor.needsUpdate = true;
     }
-    plates.instanceColor.needsUpdate = true;
     // logits
     const lv = Math.max(S.v.logits, S.headHot);
-    for (let i = 0; i < NB; i++) {
-      // Reconstruct the exact pose on a seek; frame-history damping drifts on A → B → A.
-      const h = lerp(.1, barH[i] * (1 + .12 * Math.sin(a * 3 + i)), lv);
-      dummy.position.set(-1.62 + i * .135, TOWER_TOP + .22 + h / 2, .2); dummy.rotation.set(0, 0, 0); dummy.scale.set(.09, h, .09); dummy.updateMatrix(); bars.setMatrixAt(i, dummy.matrix);
-      bars.setColorAt(i, i === 12 && S.winnerHot > .5 ? tokC : inkC);
+    const barsA = lv > 0 ? a : 0;
+    if (!barsMatInit || lv !== bLv || barsA !== bA) {
+      barsMatInit = true; bLv = lv; bA = barsA;
+      for (let i = 0; i < NB; i++) {
+        // Reconstruct the exact pose on a seek; frame-history damping drifts on A → B → A.
+        const h = lerp(.1, barH[i] * (1 + .12 * Math.sin(a * 3 + i)), lv);
+        dummy.position.set(-1.62 + i * .135, TOWER_TOP + .22 + h / 2, .2); dummy.rotation.set(0, 0, 0); dummy.scale.set(.09, h, .09); dummy.updateMatrix(); bars.setMatrixAt(i, dummy.matrix);
+      }
+      bars.instanceMatrix.needsUpdate = true;
     }
-    bars.instanceMatrix.needsUpdate = true; bars.instanceColor.needsUpdate = true;
-    for (let i = 0; i < NM; i++) { const h = lerp(.08, mtpH[i], Math.max(.25, lv * .9)); dummy.position.set(-.8 + i * .135, TOWER_TOP + .22 + h / 2, -1.05); dummy.scale.set(.08, h, .08); dummy.updateMatrix(); mtp.setMatrixAt(i, dummy.matrix); }
-    mtp.instanceMatrix.needsUpdate = true;
+    const winHot = S.winnerHot > .5;
+    if (!barsColInit || winHot !== bWinHot) {
+      barsColInit = true; bWinHot = winHot;
+      for (let i = 0; i < NB; i++) bars.setColorAt(i, i === 12 && winHot ? tokC : inkC);
+      bars.instanceColor.needsUpdate = true;
+    }
+    const mtpLv = Math.max(.25, lv * .9);
+    if (!mtpInit || mtpLv !== lastMtpLv) {
+      mtpInit = true; lastMtpLv = mtpLv;
+      for (let i = 0; i < NM; i++) { const h = lerp(.08, mtpH[i], mtpLv); dummy.position.set(-.8 + i * .135, TOWER_TOP + .22 + h / 2, -1.05); dummy.rotation.set(0, 0, 0); dummy.scale.set(.08, h, .08); dummy.updateMatrix(); mtp.setMatrixAt(i, dummy.matrix); }
+      mtp.instanceMatrix.needsUpdate = true;
+    }
     // The selected library row carries a segmented activation vector strip toward the residual conduits.
     embedding.selectedRow.position.y = .51 + S.v.embed * .04 * Math.sin(a * 2);
     embedding.selectedRow.position.z = .28 + S.v.embed * .92;
@@ -366,13 +419,23 @@ const Cluster = (() => {
   const lit = new THREE.Color(colors.cache), dark = new THREE.Color(colors.hardwareSlate);
   const br = new THREE.Group(); scene.add(br);
   const tabL = box(.08, .9, .55, M.train, 0, .45, 0, br), tabR = box(.08, .9, .55, M.train, 0, .45, 0, br), bar = box(1, .07, .07, M.train, 0, .9, 0, br);
-  return { update(S) {
+  let clusterInit = false, lastDark = false, lastA = NaN, lastOn = NaN;
+  return { invalidate() { clusterInit = false; lastDark = false; lastA = NaN; lastOn = NaN; }, update(S) {
     const a = S.anim, on = S.v.cluster;
-    for (let i = 0; i < n; i++) racks.setColorAt(i, on > .05 && Math.sin(a * 5.1 + i * 2.3) * Math.sin(a * 1.7 + i) > .35 ? lit : dark);
-    racks.instanceColor.needsUpdate = true;
+    if (on <= .05) {
+      if (!clusterInit || !lastDark) {
+        for (let i = 0; i < n; i++) racks.setColorAt(i, dark);
+        racks.instanceColor.needsUpdate = true;
+        clusterInit = true; lastDark = true; lastA = NaN; lastOn = on;
+      }
+    } else if (!clusterInit || lastDark || a !== lastA || on !== lastOn) {
+      for (let i = 0; i < n; i++) racks.setColorAt(i, Math.sin(a * 5.1 + i * 2.3) * Math.sin(a * 1.7 + i) > .35 ? lit : dark);
+      racks.instanceColor.needsUpdate = true;
+      clusterInit = true; lastDark = false; lastA = a; lastOn = on;
+    }
     br.visible = S.v.ctx > .01; const L = lerp(1.2, 9.6, S.ctx), xr = X_TRAIN - 3.6;
     tabR.position.x = xr; tabL.position.x = xr - L; bar.scale.x = L; bar.position.x = xr - L / 2; br.scale.y = Math.max(.001, S.v.ctx);
-  }, bracketLeft: () => V3(X_TRAIN - 3.6 - lerp(1.2, 9.6, State.ctx), 1.05, 0) };
+  }, bracketLeft: (out) => setV3(out, X_TRAIN - 3.6 - lerp(1.2, 9.6, State.ctx), 1.05, 0) };
 })();
 
 /* ---------------- stations 4–5: post-training, release ---------------- */
@@ -544,7 +607,8 @@ const Serve = (() => {
   }
   drawScreen({ status: 'waiting for input' });
   const lanes = [1.55, -1.55];
-  return { g, drawScreen, resetScreen() { screenKey = ''; }, update(S) {
+  let kvForce = false;
+  return { g, drawScreen, resetScreen() { screenKey = ''; }, invalidate() { kvForce = true; }, update(S) {
     const a = S.anim;
     bench.visible = S.v.bench > .01;
     bench.scale.setScalar(Math.max(.001, S.v.bench));
@@ -552,7 +616,7 @@ const Serve = (() => {
     scr.scale.setScalar(Math.max(.001, S.v.screen));
     cache.g.visible = S.v.sampler < .99;
     cache.g.scale.setScalar(Math.max(.001, 1 - S.v.sampler));
-    cache.setFill(S.kv);
+    if (cache.g.visible) { cache.setFill(S.kv, kvForce); kvForce = false; }
     const sample = sstep(.12, .78, S.prog);
     sampler.pointer.rotation.z = lerp(-1.9, .82, sample);
     sampler.winner.scale.setScalar(.8 + .2 * sstep(.65, .9, S.prog));
@@ -688,18 +752,32 @@ const Callouts = (() => {
   signal.frustumCulled = false;
   signal.userData.connectionSignal = true;
   g.add(signal);
-  const signalUp = V3(0, 1, 0), signalDirection = V3(0, 0, 0);
+  const signalUp = V3(0, 1, 0), signalDirection = V3(0, 0, 0), signalPos = V3(0, 0, 0);
+  const leadA = V3(0, 0, 0), leadB = V3(0, 0, 0);
+  const EMPTY_PATHS = [];
   const signalBlue = new THREE.Color(colors.attention);
   const signalToken = new THREE.Color(colors.token);
   // Pre-allocate instanceColor so compileAsync compiles USE_INSTANCING_COLOR upfront instead of mid-scroll at 7.2.
   signal.setColorAt(0, signalBlue); signal.count = 0; signal.visible = false;
+  let sigInit = false, sigPaths = null, sigProg = NaN, sigColor = null, sigReduced = false;
+  let keysMode = null;
   function setSignals(paths, progress, color, reducedMotion) {
-    signal.visible = paths.length > 0;
+    if (paths.length === 0) {
+      if (sigInit && !signal.visible) return;
+      signal.visible = false;
+      signal.count = 0;
+      sigInit = true; sigPaths = null; sigProg = NaN; sigColor = null; sigReduced = false;
+      return;
+    }
+    if (sigInit && signal.visible && paths === sigPaths && progress === sigProg && color === sigColor && reducedMotion === sigReduced) return;
+    sigInit = true; sigPaths = paths; sigProg = progress; sigColor = color; sigReduced = reducedMotion;
+    signal.visible = true;
     signal.count = paths.length;
     paths.forEach((path, i) => {
       const u = reducedMotion ? .92 : lerp(.08, .92, sstep(i * .012, .82 + i * .012, progress));
       const curve = path.userData.curve;
-      dummy.position.copy(curve.getPoint(u));
+      curve.getPoint(u, signalPos);
+      dummy.position.copy(signalPos);
       dummy.quaternion.setFromUnitVectors(signalUp, curve.getTangent(u, signalDirection).normalize());
       dummy.scale.setScalar(1);
       dummy.updateMatrix();
@@ -711,8 +789,9 @@ const Callouts = (() => {
   }
   const lead2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V3(0, 0, 0), V3(0, 0, 0)]), new THREE.LineDashedMaterial({ color: colors.hardwareFrame, dashSize: .2, gapSize: .14 })); g.add(lead2);
   const setLead = (l, a, b) => { const p = l.geometry.attributes.position; p.setXYZ(0, a.x, a.y, a.z); p.setXYZ(1, b.x, b.y, b.z); p.needsUpdate = true; l.computeLineDistances(); l.geometry.computeBoundingSphere(); };
-  return { anchors: { query: () => V3(AX + 12 * SP, AY + .6, AZ), mask: () => V3(AX + 12.55 * SP, AY + .95, AZ), blocks: () => V3(AX + 3.5 * SP, AY + .5, AZ), window: () => V3(AX + 10 * SP, AY + .5, AZ), indexer: () => V3(AX + 5.5 * SP, AY + 1.9, AZ),
-      router: () => V3(MX + .5, MY - 1.2, MZ), shared: () => V3(MX + .5, MY + 1.7, MZ), experts: () => V3(MX + 1.9 + COLS / 2 * CW, MY + ROWS * CW / 2 + .25, MZ) },
+  return { anchors: { query: out => setV3(out, AX + 12 * SP, AY + .6, AZ), mask: out => setV3(out, AX + 12.55 * SP, AY + .95, AZ), blocks: out => setV3(out, AX + 3.5 * SP, AY + .5, AZ), window: out => setV3(out, AX + 10 * SP, AY + .5, AZ), indexer: out => setV3(out, AX + 5.5 * SP, AY + 1.9, AZ),
+      router: out => setV3(out, MX + .5, MY - 1.2, MZ), shared: out => setV3(out, MX + .5, MY + 1.7, MZ), experts: out => setV3(out, MX + 1.9 + COLS / 2 * CW, MY + ROWS * CW / 2 + .25, MZ) },
+    invalidate() { sigInit = false; sigPaths = null; keysMode = null; },
     setRouting(k, bias) {
       if (!window.MicroLabs) return;
       // The lab routes over its own 384-expert pool. Keep in-range picks in place and wrap any beyond this
@@ -730,13 +809,25 @@ const Callouts = (() => {
       const va = Math.max(S.v.attn, S.v.attnS), vm = S.v.moe;
       att.visible = va > .01; att.scale.set(1, Math.max(.001, va), 1); att.position.y = AY * (1 - Math.max(.001, va));
       keys.visible = S.v.attn > .01; arcD.forEach(m => m.visible = S.v.attn > .01); sp.visible = S.v.attnS > .01;
-      if (S.v.attnS > .01) { for (let i = 0; i < 12; i++) { dummy.position.set(AX + i * SP, AY, AZ); dummy.rotation.set(0, 0, 0); const sc = i < 8 ? 0 : 1; dummy.scale.set(.56 * sc + 1e-4, .3, .3); dummy.updateMatrix(); keys.setMatrixAt(i, dummy.matrix); } keys.visible = true; keys.instanceMatrix.needsUpdate = true; }
-      else if (S.v.attn > .01) { for (let i = 0; i < 12; i++) { dummy.position.set(AX + i * SP, AY, AZ); dummy.rotation.set(0, 0, 0); dummy.scale.set(.56, .3, .3); dummy.updateMatrix(); keys.setMatrixAt(i, dummy.matrix); } keys.instanceMatrix.needsUpdate = true; }
-      lead.visible = va > .3; if (lead.visible) setLead(lead, V3(AX + 12 * SP, AY - .2, AZ), V3(S.tower.x + .2, AY, 1.7));
+      if (S.v.attnS > .01) {
+        keys.visible = true;
+        if (keysMode !== 'sparse') {
+          keysMode = 'sparse';
+          for (let i = 0; i < 12; i++) { dummy.position.set(AX + i * SP, AY, AZ); dummy.rotation.set(0, 0, 0); const sc = i < 8 ? 0 : 1; dummy.scale.set(.56 * sc + 1e-4, .3, .3); dummy.updateMatrix(); keys.setMatrixAt(i, dummy.matrix); }
+          keys.instanceMatrix.needsUpdate = true;
+        }
+      } else if (S.v.attn > .01) {
+        if (keysMode !== 'dense') {
+          keysMode = 'dense';
+          for (let i = 0; i < 12; i++) { dummy.position.set(AX + i * SP, AY, AZ); dummy.rotation.set(0, 0, 0); dummy.scale.set(.56, .3, .3); dummy.updateMatrix(); keys.setMatrixAt(i, dummy.matrix); }
+          keys.instanceMatrix.needsUpdate = true;
+        }
+      }
+      lead.visible = va > .3; if (lead.visible) setLead(lead, leadA.set(AX + 12 * SP, AY - .2, AZ), leadB.set(S.tower.x + .2, AY, 1.7));
       moe.visible = vm > .01; moe.scale.set(1, Math.max(.001, vm), 1); moe.position.y = MY * (1 - Math.max(.001, vm));
       router.pointer.rotation.z = -1.1 + 2.2 * sstep(.15, .82, S.prog);
-      lead2.visible = vm > .3; if (lead2.visible) setLead(lead2, V3(collectorX + .32, MY, MZ + .08), V3(S.tower.x + .2, MY, 1.7));
-      setSignals(vm > .01 ? streams : va > .01 ? (S.v.attnS > .01 ? arcS : arcD) : [],
+      lead2.visible = vm > .3; if (lead2.visible) setLead(lead2, leadA.set(collectorX + .32, MY, MZ + .08), leadB.set(S.tower.x + .2, MY, 1.7));
+      setSignals(vm > .01 ? streams : va > .01 ? (S.v.attnS > .01 ? arcS : arcD) : EMPTY_PATHS,
         S.prog, vm > .01 ? signalToken : signalBlue, S.reducedMotion);
     } };
 })();
@@ -846,40 +937,40 @@ const STEP_BEATS = {
 
 /* tag anchors */
 const TAGS = {
-  s1: ['1 Corpus', () => V3(-13, 6.4, -1.6)], s2: ['2 Tokenizer', () => V3(X_TOK, 2.3, 0)], s3: ['3 Pretraining', () => V3(X_TRAIN, 1.2, 3.6)],
-  s4: ['4 Post-training', () => V3(X_POST + 7.2, 6.2, 4.1)], s5: ['5 Release gate', () => V3(X_REL, 16.4, 2.8)], s6: ['6 Request', () => V3(X_INTAKE, 1.6, 0)],
-  s7: ['7 Model', () => V3(X_TOWER, 1.2, 3.6)], s8: ['8 Decode', () => V3(X_SAMPLE, 2.2, 0)], s9: ['9 Stream', () => V3(X_STREAM, 1.6, 0)],
-  s10: ['10 Tool loop', () => V3(X_BENCH, 1.6, Z_BACK - 2.6)], s11: ['11 Reply', () => V3(X_SCREEN + 2.7, 4.4, 0)],
-  r0: ['public web', () => V3(-15.2, 5.9, -3.2)], r1: ['code', () => V3(-15.2, 5.9, -1.6)], r2: ['books & papers', () => V3(-15.2, 5.9, 0)],
-  r3: ['math', () => V3(-15.2, 5.9, 1.6)], r4: ['synthetic traces', () => V3(-15.2, 5.9, 3.2)],
-  gate: ['dedupe · filter', () => V3(X_GATE, 2.45, 0)], reject: ['dropped', () => V3(X_GATE + .9, .3, 2.35)],
-  blade: ['BPE cut', () => V3(X_TOK, 2.1, 0)], ribbon: ['raw text', () => V3(X_TOK - 5, .32, 0)], vision: ['image → patches', () => V3(X_TOK - 2.6, .6, -3.3)],
-  cluster: ['accelerator cluster', () => V3(X_TRAIN, 1.6, -7.5)], head: ['scores for every token', () => V3(State.tower.x, HEAD_Y + 2.1, 0)],
-  grad: ['gradients', () => V3(State.tower.x + 2.1, 4.4, 0)], ctx: ['ctx', () => Cluster.bracketLeft().add(V3(0, 1.1, 0))],
-  verifier: ['verifier', () => V3(X_POST + 7.2, 6.6, -4.1)], ref: ['reference model', () => V3(X_POST - 6, TOWER_TOP + .4, -3.6)], cons: ['constitution', () => V3(X_POST + 3.8, 2.95, -5.6)],
-  evals: ['pre-deployment evals', () => V3(X_REL + .3, 16.3, 0)],
-  screen: ['your app', () => V3(X_SCREEN + 2.7, 4.2, 0)], backtrack: ['app resends conversation context', () => V3(X_INTAKE + 14, .2, Z_BACK)],
-  intake: ['template · classifiers · tokenizer', () => V3(X_INTAKE + .6, 1.45, 0)],
-  cache: ['cached prefix', () => V3(X_INTAKE + 3.6, 1.0, .9)], others: ['other users’ requests', () => V3(X_INTAKE + 6, .95, 1.55)],
-  embed: ['one row of the embedding table', () => V3(X_TOWER - 1.4, 1.5, 3.2)], rod: ['residual stream', () => V3(X_TOWER + .05, clamp(State.bead.pos.y - 1.6, 2, 11), .05)],
-  query: ['query', () => Callouts.anchors.query()], mask: ['causal mask', () => Callouts.anchors.mask()],
-  blocks: ['compressed blocks', () => Callouts.anchors.blocks()], window: ['window · 128', () => Callouts.anchors.window()], indexer: ['indexer picks top-k', () => Callouts.anchors.indexer()],
-  router: ['router', () => Callouts.anchors.router()], shared: ['shared expert', () => Callouts.anchors.shared()], experts: [SPEC.render('{experts.active} of {experts.routed} routed experts'), () => Callouts.anchors.experts()],
-  layers: [SPEC.render('{layers} layers'), () => V3(X_TOWER - 1.65, 9, 1.65)], lmhead: ['LM head · 129,280 scores', () => V3(X_TOWER, HEAD_Y + 2.3, .2)], mtp: ['draft module (MTP in the preview)', () => V3(X_TOWER + .1, HEAD_Y + .9, -1.05)],
-  kv: ['KV cache', () => V3(X_TOWER + 4.4, 1.8, 2.7)], thinking: ['illustrative thinking', () => V3(X_TOWER + 7.5, 1, -1.8)], notret: ['raw reasoning encrypted', () => V3(X_STREAM - 2.6, 1.1, -1.8)],
-  sampler: ['sampler', () => V3(X_SAMPLE, 2.05, 0)], outcls: ['output classifiers', () => V3(X_STREAM, 1.35, 0)],
-  bench: ['get_weather · your code', () => V3(X_BENCH, 1.45, Z_BACK - 2.6)], compact: ['compacted history', () => V3(X_INTAKE + 3.2, .9, 0)],
-  mix: ['filter · source mix', () => V3(X_GATE, 2.45, 0)],
-  vocab: ['fixed vocabulary · 129,280 (V4-Pro)', () => V3(X_TOK + 3.2, 1.4, -2.8)],
-  loss: ['loss = −log p(“ Paris”)', () => V3(State.tower.x, HEAD_Y + 2.2, 0)],
-  safeguards: ['red-team → deployment safeguards', () => V3(X_REL + .3, 16.3, 0)],
-  template: ['tools → system → messages', () => V3(X_INTAKE + .6, 1.45, -1.6)],
-  'intake-tokenizer': ['same tokenizer as training',() => V3(X_INTAKE + 2.1, 1.4, 0)],
-  'tool-choice': ['reasoning selects get_weather', () => V3(X_STREAM - 2.6, 1.6, -1.8)],
-  draft: ['draft → target verification', () => V3(X_TOWER + 4.6, 1.25, 0)],
-  'paris-attention': ['attend to Paris in the prompt', () => V3((X_SAMPLE + X_INTAKE) / 2, 4.4, 2.1)],
-  detok: ['tokens → UTF-8 buffer → text', () => V3(X_STREAM, 1.6, 0)],
-  stop: ['stop_reason: “tool_use”', () => V3(X_SCREEN + 2.7, 4.2, 0)],
+  s1: ['1 Corpus', out => setV3(out, -13, 6.4, -1.6)], s2: ['2 Tokenizer', out => setV3(out, X_TOK, 2.3, 0)], s3: ['3 Pretraining', out => setV3(out, X_TRAIN, 1.2, 3.6)],
+  s4: ['4 Post-training', out => setV3(out, X_POST + 7.2, 6.2, 4.1)], s5: ['5 Release gate', out => setV3(out, X_REL, 16.4, 2.8)], s6: ['6 Request', out => setV3(out, X_INTAKE, 1.6, 0)],
+  s7: ['7 Model', out => setV3(out, X_TOWER, 1.2, 3.6)], s8: ['8 Decode', out => setV3(out, X_SAMPLE, 2.2, 0)], s9: ['9 Stream', out => setV3(out, X_STREAM, 1.6, 0)],
+  s10: ['10 Tool loop', out => setV3(out, X_BENCH, 1.6, Z_BACK - 2.6)], s11: ['11 Reply', out => setV3(out, X_SCREEN + 2.7, 4.4, 0)],
+  r0: ['public web', out => setV3(out, -15.2, 5.9, -3.2)], r1: ['code', out => setV3(out, -15.2, 5.9, -1.6)], r2: ['books & papers', out => setV3(out, -15.2, 5.9, 0)],
+  r3: ['math', out => setV3(out, -15.2, 5.9, 1.6)], r4: ['synthetic traces', out => setV3(out, -15.2, 5.9, 3.2)],
+  gate: ['dedupe · filter', out => setV3(out, X_GATE, 2.45, 0)], reject: ['dropped', out => setV3(out, X_GATE + .9, .3, 2.35)],
+  blade: ['BPE cut', out => setV3(out, X_TOK, 2.1, 0)], ribbon: ['raw text', out => setV3(out, X_TOK - 5, .32, 0)], vision: ['image → patches', out => setV3(out, X_TOK - 2.6, .6, -3.3)],
+  cluster: ['accelerator cluster', out => setV3(out, X_TRAIN, 1.6, -7.5)], head: ['scores for every token', out => setV3(out, State.tower.x, HEAD_Y + 2.1, 0)],
+  grad: ['gradients', out => setV3(out, State.tower.x + 2.1, 4.4, 0)], ctx: ['ctx', out => { const v = Cluster.bracketLeft(out); v.y += 1.1; return v; }],
+  verifier: ['verifier', out => setV3(out, X_POST + 7.2, 6.6, -4.1)], ref: ['reference model', out => setV3(out, X_POST - 6, TOWER_TOP + .4, -3.6)], cons: ['constitution', out => setV3(out, X_POST + 3.8, 2.95, -5.6)],
+  evals: ['pre-deployment evals', out => setV3(out, X_REL + .3, 16.3, 0)],
+  screen: ['your app', out => setV3(out, X_SCREEN + 2.7, 4.2, 0)], backtrack: ['app resends conversation context', out => setV3(out, X_INTAKE + 14, .2, Z_BACK)],
+  intake: ['template · classifiers · tokenizer', out => setV3(out, X_INTAKE + .6, 1.45, 0)],
+  cache: ['cached prefix', out => setV3(out, X_INTAKE + 3.6, 1.0, .9)], others: ['other users’ requests', out => setV3(out, X_INTAKE + 6, .95, 1.55)],
+  embed: ['one row of the embedding table', out => setV3(out, X_TOWER - 1.4, 1.5, 3.2)], rod: ['residual stream', out => setV3(out, X_TOWER + .05, clamp(State.bead.pos.y - 1.6, 2, 11), .05)],
+  query: ['query', out => Callouts.anchors.query(out)], mask: ['causal mask', out => Callouts.anchors.mask(out)],
+  blocks: ['compressed blocks', out => Callouts.anchors.blocks(out)], window: ['window · 128', out => Callouts.anchors.window(out)], indexer: ['indexer picks top-k', out => Callouts.anchors.indexer(out)],
+  router: ['router', out => Callouts.anchors.router(out)], shared: ['shared expert', out => Callouts.anchors.shared(out)], experts: [SPEC.render('{experts.active} of {experts.routed} routed experts'), out => Callouts.anchors.experts(out)],
+  layers: [SPEC.render('{layers} layers'), out => setV3(out, X_TOWER - 1.65, 9, 1.65)], lmhead: ['LM head · 129,280 scores', out => setV3(out, X_TOWER, HEAD_Y + 2.3, .2)], mtp: ['draft module (MTP in the preview)', out => setV3(out, X_TOWER + .1, HEAD_Y + .9, -1.05)],
+  kv: ['KV cache', out => setV3(out, X_TOWER + 4.4, 1.8, 2.7)], thinking: ['illustrative thinking', out => setV3(out, X_TOWER + 7.5, 1, -1.8)], notret: ['raw reasoning encrypted', out => setV3(out, X_STREAM - 2.6, 1.1, -1.8)],
+  sampler: ['sampler', out => setV3(out, X_SAMPLE, 2.05, 0)], outcls: ['output classifiers', out => setV3(out, X_STREAM, 1.35, 0)],
+  bench: ['get_weather · your code', out => setV3(out, X_BENCH, 1.45, Z_BACK - 2.6)], compact: ['compacted history', out => setV3(out, X_INTAKE + 3.2, .9, 0)],
+  mix: ['filter · source mix', out => setV3(out, X_GATE, 2.45, 0)],
+  vocab: ['fixed vocabulary · 129,280 (V4-Pro)', out => setV3(out, X_TOK + 3.2, 1.4, -2.8)],
+  loss: ['loss = −log p(“ Paris”)', out => setV3(out, State.tower.x, HEAD_Y + 2.2, 0)],
+  safeguards: ['red-team → deployment safeguards', out => setV3(out, X_REL + .3, 16.3, 0)],
+  template: ['tools → system → messages', out => setV3(out, X_INTAKE + .6, 1.45, -1.6)],
+  'intake-tokenizer': ['same tokenizer as training', out => setV3(out, X_INTAKE + 2.1, 1.4, 0)],
+  'tool-choice': ['reasoning selects get_weather', out => setV3(out, X_STREAM - 2.6, 1.6, -1.8)],
+  draft: ['draft → target verification', out => setV3(out, X_TOWER + 4.6, 1.25, 0)],
+  'paris-attention': ['attend to Paris in the prompt', out => setV3(out, (X_SAMPLE + X_INTAKE) / 2, 4.4, 2.1)],
+  detok: ['tokens → UTF-8 buffer → text', out => setV3(out, X_STREAM, 1.6, 0)],
+  stop: ['stop_reason: “tool_use”', out => setV3(out, X_SCREEN + 2.7, 4.2, 0)],
 };
 
 /* ---------------- state ---------------- */
@@ -1032,55 +1123,90 @@ function locate(state) {
   return { b, u, j, flow, scrollLesson };
 }
 
-/* Director framing helpers */
+/* Director framing helpers and reusable scratch pools */
+const _ipPool = [], _ipPoints = [];
+let _ipLen = 0;
+function _resetPoints() { _ipLen = 0; _ipPoints.length = 0; }
+function _nextPoint() {
+  let pt = _ipPool[_ipLen];
+  if (!pt) { pt = new THREE.Vector3(); _ipPool[_ipLen] = pt; }
+  _ipLen++;
+  _ipPoints.push(pt);
+  return pt;
+}
+function _pushPoint(x, y, z) { return _nextPoint().set(x, y, z); }
+const _fitBox = new THREE.Box3();
+const _fitCenter = new THREE.Vector3();
+const _fitBack = new THREE.Vector3();
+const _fitRight = new THREE.Vector3();
+const _fitUp = new THREE.Vector3();
+const _fitRel = new THREE.Vector3();
+const _yUp = new THREE.Vector3(0, 1, 0);
+const _fitResult = { center: _fitCenter, distance: 0 };
+const _beadTan = new THREE.Vector3();
+const _canonicalBead = { seg: null, sk: '', t: 0, pos: new THREE.Vector3(), rotY: 0, scale: 1, visible: false };
+const _liveBead = { seg: null, sk: '', t: 0, pos: new THREE.Vector3(), rotY: 0, scale: 1, visible: false };
+const _livePos = new THREE.Vector3();
+const _eye = new THREE.Vector3();
+const _target = new THREE.Vector3();
+const _offset = new THREE.Vector3();
+const _goalEye = new THREE.Vector3();
+const _ndc = new THREE.Vector3();
+const _extCenter = new THREE.Vector2();
+const _extSize = new THREE.Vector2();
+
 function interestPoints(b, scale) {
-  const points = [];
+  _resetPoints();
   if (State.bead.visible) {
-    const half = V3(TOKW * scale / 2, .34 * scale / 2, .34 * scale / 2);
+    const hx = TOKW * scale / 2, hy = .34 * scale / 2;
+    const bx = State.bead.pos.x, by = State.bead.pos.y, bz = State.bead.pos.z;
     for (const sign of [-1, 1]) {
-      points.push(State.bead.pos.clone().add(V3(sign * half.x, 0, 0)), State.bead.pos.clone().add(V3(0, sign * half.y, 0)));
+      _pushPoint(bx + sign * hx, by, bz);
+      _pushPoint(bx, by + sign * hy, bz);
     }
   }
-  for (const tag of b.tags || []) if (TAGS[tag]) points.push(TAGS[tag][1]());
-  for (const extent of b.fit || []) points.push(V3(...extent));
+  for (const tag of b.tags || []) if (TAGS[tag]) TAGS[tag][1](_nextPoint());
+  for (const extent of b.fit || []) _pushPoint(extent[0], extent[1], extent[2]);
   if ((b.tower && b.frameTower !== false) || b === B['5b'] || b === B['5f']) {
-    for (const x of [-1.9, 1.9]) for (const y of [0, TOWER_TOP + 1.2]) for (const z of [-1.9, 1.9]) points.push(V3(State.tower.x + x, y, z));
+    for (const x of [-1.9, 1.9]) for (const y of [0, TOWER_TOP + 1.2]) for (const z of [-1.9, 1.9]) _pushPoint(State.tower.x + x, y, z);
   }
-  return points;
+  return _ipPoints;
 }
 function fitShot(points, offset, fovDeg, aspect, margin) {
-  const center = new THREE.Box3().setFromPoints(points).getCenter(V3(0, 0, 0));
-  const back = offset.clone().normalize();
-  const right = V3(0, 1, 0).cross(back).normalize();
-  const up = back.clone().cross(right);
+  _fitBox.setFromPoints(points).getCenter(_fitCenter);
+  _fitBack.copy(offset).normalize();
+  _fitRight.copy(_yUp).cross(_fitBack).normalize();
+  _fitUp.copy(_fitBack).cross(_fitRight);
   const tanV = Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2), tanH = tanV * aspect;
   let distance = 0;
   for (const point of points) {
-    const relative = point.clone().sub(center);
-    const depth = relative.dot(back);
-    distance = Math.max(distance, depth + Math.abs(relative.dot(right)) / (margin.x * tanH), depth + Math.abs(relative.dot(up)) / (margin.y * tanV));
+    _fitRel.copy(point).sub(_fitCenter);
+    const depth = _fitRel.dot(_fitBack);
+    distance = Math.max(distance, depth + Math.abs(_fitRel.dot(_fitRight)) / (margin.x * tanH), depth + Math.abs(_fitRel.dot(_fitUp)) / (margin.y * tanV));
   }
   // Sparse beats may zoom in, but never closer than 60% of the authored distance, so context stays in view.
-  return { center, distance: Math.max(distance, offset.length() * .6) };
+  _fitResult.distance = Math.max(distance, offset.length() * .6);
+  return _fitResult;
 }
 
-function beadPoseAt(jVal, towerX, opening, b, flow) {
+function beadPoseAt(jVal, towerX, opening, b, flow, out) {
   const seg = segAtJ(jVal), sk = seg.k, t = uIn(seg, jVal);
   let scale = opening ? 1.42 : 1, rotY = 0;
-  const pos = V3(0, 0, 0);
+  const pos = out.pos;
   if (seg.c) {
-    pos.copy(seg.c.getPointAt(t));
-    const tangent = seg.c.getTangentAt(t);
-    rotY = Math.abs(tangent.y) > .8 ? 0 : Math.atan2(-tangent.z, tangent.x);
+    seg.c.getPointAt(t, pos);
+    seg.c.getTangentAt(t, _beadTan);
+    rotY = Math.abs(_beadTan.y) > .8 ? 0 : Math.atan2(-_beadTan.z, _beadTan.x);
   } else {
     pos.set(towerX, TOWER_TOP + .4, 0);
     if (sk === 'absorb') scale *= 1 - .85 * sstep(.2, .9, t);
   }
-  if (b.parkToken) { pos.set(...b.parkToken); rotY = 0; }
+  if (b.parkToken) { pos.set(b.parkToken[0], b.parkToken[1], b.parkToken[2]); rotY = 0; }
   if (sk === 'cached') scale *= 1 - .45 * sstep(.6, 1, t);
   if (sk === 'answer' || sk === 'stream') scale *= 1 - .65 * sstep(.9, .985, t);
   const visible = !(flow?.hideBead ?? b.hideBead) && (!!seg.c || sk === 'absorb');
-  return { seg, sk, t, pos, rotY, scale, visible };
+  out.seg = seg; out.sk = sk; out.t = t; out.rotY = rotY; out.scale = scale; out.visible = visible;
+  return out;
 }
 
 function update(state, aspect, viewportWidth) {
@@ -1137,8 +1263,8 @@ function update(state, aspect, viewportWidth) {
   if (!towerMoving) { rig.towerX = towerGoal; rig.vTowerX = 0; }
   S.tower.x = rig.towerX;
 
-  const canonicalBead = beadPoseAt(jGoal, towerGoal, state.opening, b, flow);
-  const liveBead = (j === jGoal && S.tower.x === towerGoal) ? canonicalBead : beadPoseAt(j, S.tower.x, state.opening, b, flow);
+  const canonicalBead = beadPoseAt(jGoal, towerGoal, state.opening, b, flow, _canonicalBead);
+  const liveBead = (j === jGoal && S.tower.x === towerGoal) ? canonicalBead : beadPoseAt(j, S.tower.x, state.opening, b, flow, _liveBead);
   const { seg: segment, sk, t, scale } = liveBead;
   S.bead.seg = segment;
   S.bead.u = t;
@@ -1260,24 +1386,26 @@ function update(state, aspect, viewportWidth) {
   }
 
   // Frame camera goals from canonical (undamped) token and tower poses so flights stay exact at any Hz.
-  const livePos = S.bead.pos.clone(), liveVis = S.bead.visible, liveTowerX = S.tower.x;
+  _livePos.copy(S.bead.pos);
+  const liveVis = S.bead.visible, liveTowerX = S.tower.x;
   S.bead.pos.copy(canonicalBead.pos); S.bead.visible = canonicalBead.visible; S.tower.x = towerGoal;
   let shot = b.cam || B.hero.cam;
   if (state.opening) shot = compact ? openingTight : openingCam;
-  const eye = V3(...shot.slice(0, 3));
-  const target = V3(...shot.slice(3));
+  const eye = _eye.set(shot[0], shot[1], shot[2]);
+  const target = _target.set(shot[3], shot[4], shot[5]);
   if (b.follow) {
     const [x, y, z, tx, ty, tz] = b.off;
     if (b.follow === 'tower') {
       eye.set(S.tower.x + x, y, z);
       target.set(S.tower.x + tx, ty, tz);
     } else {
-      target.copy(S.bead.visible ? S.bead.pos : V3(S.tower.x, 6.5, 0));
-      eye.copy(target).add(V3(x, target.y > 3 ? 3 : y, z));
+      if (S.bead.visible) target.copy(S.bead.pos);
+      else target.set(S.tower.x, 6.5, 0);
+      eye.set(target.x + x, target.y + (target.y > 3 ? 3 : y), target.z + z);
     }
   }
 
-  const offset = eye.sub(target);
+  const offset = _offset.copy(eye).sub(target);
   const directorFit = state.camera === 'director' && !state.opening && !state.recap && !b.A && !b.follow && !(state.present && aspect < 0.9);
   let fitPoints = null;
   if (state.camera === 'overhead') {
@@ -1287,25 +1415,26 @@ function update(state, aspect, viewportWidth) {
   } else if (!state.opening && state.present && aspect < 0.9) {
     // Frame the tracked token together with this beat's explanatory anchors.
     // A landscape shot's fixed target can put the token beyond a portrait edge.
-    const points = [];
+    _resetPoints();
     if (S.bead.visible) {
-      const half = V3(TOKW * canonicalBead.scale / 2, .34 * canonicalBead.scale / 2, .34 * canonicalBead.scale / 2);
-      for (let corner = 0; corner < 8; corner++) points.push(S.bead.pos.clone().add(V3(
-        corner & 1 ? half.x : -half.x, corner & 2 ? half.y : -half.y, corner & 4 ? half.z : -half.z)));
+      const hx = TOKW * canonicalBead.scale / 2, hy = .34 * canonicalBead.scale / 2, hz = .34 * canonicalBead.scale / 2;
+      const bx = S.bead.pos.x, by = S.bead.pos.y, bz = S.bead.pos.z;
+      for (let corner = 0; corner < 8; corner++) _pushPoint(
+        bx + (corner & 1 ? hx : -hx), by + (corner & 2 ? hy : -hy), bz + (corner & 4 ? hz : -hz));
     }
-    for (const tag of b.tags || []) if (TAGS[tag]) points.push(TAGS[tag][1]());
-    for (const extent of b.fit || []) points.push(V3(...extent));
-    if (!points.length) points.push(target.clone());
-    target.copy(new THREE.Box3().setFromPoints(points).getCenter(V3(0, 0, 0)));
-    const back = offset.clone().normalize();
-    const right = V3(0, 1, 0).cross(back).normalize();
-    const up = back.clone().cross(right);
+    for (const tag of b.tags || []) if (TAGS[tag]) TAGS[tag][1](_nextPoint());
+    for (const extent of b.fit || []) _pushPoint(extent[0], extent[1], extent[2]);
+    if (!_ipPoints.length) _pushPoint(target.x, target.y, target.z);
+    _fitBox.setFromPoints(_ipPoints).getCenter(target);
+    _fitBack.copy(offset).normalize();
+    _fitRight.copy(_yUp).cross(_fitBack).normalize();
+    _fitUp.copy(_fitBack).cross(_fitRight);
     const tanV = Math.tan(THREE.MathUtils.degToRad(b.fov || 30) / 2);
     let distance = offset.length();
-    for (const point of points) {
-      const relative = point.clone().sub(target);
-      distance = Math.max(distance, relative.dot(back) + Math.abs(relative.dot(right)) / (tanV * aspect * .82),
-        relative.dot(back) + Math.abs(relative.dot(up)) / (tanV * .72));
+    for (const point of _ipPoints) {
+      _fitRel.copy(point).sub(target);
+      distance = Math.max(distance, _fitRel.dot(_fitBack) + Math.abs(_fitRel.dot(_fitRight)) / (tanV * aspect * .82),
+        _fitRel.dot(_fitBack) + Math.abs(_fitRel.dot(_fitUp)) / (tanV * .72));
     }
     offset.setLength(distance);
   } else if (directorFit) {
@@ -1322,7 +1451,7 @@ function update(state, aspect, viewportWidth) {
   } else if (!state.opening && (state.camera === 'close' || compact)) {
     offset.multiplyScalar(compact ? .79 : .69);
   }
-  S.bead.pos.copy(livePos); S.bead.visible = liveVis; S.tower.x = liveTowerX;
+  S.bead.pos.copy(_livePos); S.bead.visible = liveVis; S.tower.x = liveTowerX;
   // Wide overview shots gain enough depth to fit the hall in nearly square plates.
   if (b.A && !state.opening && !state.recap && !compact) {
     offset.multiplyScalar(Math.max(1, Math.sqrt(b.A / aspect)));
@@ -1330,7 +1459,7 @@ function update(state, aspect, viewportWidth) {
   // Fitting always starts from the same projection, including after resize or
   // leaving the corpus close-up. Do not measure through the previous fit.
   const goalFov = state.opening ? 34 : (b.fov || 30);
-  const goalEye = target.clone().add(offset);
+  const goalEye = _goalEye.copy(target).add(offset);
   let goalZoom = 1, goalShiftX = 0, goalShiftY = state.recap || state.present ? -.085 : 0;
   let activeCoverage;
   if (corpusOpening) {
@@ -1339,8 +1468,8 @@ function update(state, aspect, viewportWidth) {
     fitCamera.clearViewOffset(); fitCamera.position.copy(goalEye); fitCamera.lookAt(target);
     fitCamera.updateProjectionMatrix();
     const extent = theme.projectedExtent(THREE, Corpus.g, fitCamera);
-    const center = extent.getCenter(new THREE.Vector2());
-    const size = extent.getSize(new THREE.Vector2());
+    const center = extent.getCenter(_extCenter);
+    const size = extent.getSize(_extSize);
     goalZoom = Math.min(1.3 / size.y, 1.76 / size.x);
     goalShiftX = center.x * .5 * goalZoom; goalShiftY = -center.y * .5 * goalZoom;
     activeCoverage = size.y * goalZoom / 2;
@@ -1377,7 +1506,7 @@ function update(state, aspect, viewportWidth) {
   scene.fog.far = offset.length() * 4;
 
   if (fitPoints) camera.updateMatrixWorld();
-  const frame = fitPoints && fitPoints.map(point => { const ndc = point.clone().project(camera); return [+ndc.x.toFixed(3), +ndc.y.toFixed(3)]; });
+  const frame = fitPoints && fitPoints.map(point => { _ndc.copy(point).project(camera); return [+_ndc.x.toFixed(3), +_ndc.y.toFixed(3)]; });
   const tags = b.tags || [];
   const tag = tags[Math.min(tags.length - 1, Math.floor(u * tags.length))];
   let pinState;
@@ -1397,9 +1526,9 @@ function lightSubject(pinState, moving, S, scale) {
     keyTarget.position.set(pinState.anchor.x, 0, pinState.anchor.z);
     lightRig.key.position.set(pinState.anchor.x - 24, 44, pinState.anchor.z + 28);
   }
-  lightRig.active.position.copy(pinState.anchor).add(V3(-3.5, 7, 5));
+  lightRig.active.position.set(pinState.anchor.x - 3.5, pinState.anchor.y + 7, pinState.anchor.z + 5);
   lightRig.activeTarget.position.copy(pinState.anchor);
-  lightRig.edge.position.copy(pinState.anchor).add(V3(2.5, 2.8, -3));
+  lightRig.edge.position.set(pinState.anchor.x + 2.5, pinState.anchor.y + 2.8, pinState.anchor.z - 3);
   lightRig.active.intensity = qualityTier === 'low' ? 55 : 118;
   lightRig.edge.intensity = qualityTier === 'high' ? 36 : 16;
   return {...pinState, moving, tokenAnchor: S.bead.visible ? S.bead.pos : null, tokenRadius: .85 * scale};
@@ -1449,7 +1578,21 @@ function setQuality(tier) {
   beadModel.core.material.emissiveIntensity = qualityTier === 'low' ? .12 : .24;
   beadModel.core.material.envMapIntensity = qualityTier === 'high' ? 1.25 : qualityTier === 'medium' ? .75 : 0;
 }
-function contextRestored() { materialSystem.invalidate(); materialSystem.setQuality(scene, qualityTier); }
+function contextRestored() {
+  materialSystem.invalidate();
+  materialSystem.setQuality(scene, qualityTier);
+  Track.invalidate();
+  Corpus.invalidate();
+  Tokenizer.invalidate();
+  Tower.invalidate();
+  Cluster.invalidate();
+  Serve.invalidate();
+  Callouts.invalidate();
+  trainCorpus.invalidate();
+  trainPrompt.invalidate();
+  trainResend.invalidate();
+  trainAnswer.invalidate();
+}
 return { scene, camera, update, setRouting: Callouts.setRouting, setQuality, contextRestored,
   get exposure() { return exposure; }, get qualityTier() { return qualityTier; } };
 }
