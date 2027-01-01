@@ -239,12 +239,15 @@ test('static server compresses JS with gzip/br, sets Cache-Control headers, and 
   }
 });
 
-test('everyday/index.html defers all external scripts and omits unused scene-diagram.js', () => {
+test('everyday/index.html defers every external script except the theme bootstrap and omits unused scene-diagram.js', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'everyday/index.html'), 'utf8');
   const scriptTags = [...html.matchAll(/<script\b([^>]*)>/gi)].map((m) => m[1]);
   assert.ok(scriptTags.length > 0, 'everyday/index.html includes script tags');
-  const blocking = scriptTags.filter((attrs) => /\bsrc=/i.test(attrs) && !/\b(?:defer|async)\b/i.test(attrs));
-  assert.deepEqual(blocking, [], 'everyday/index.html should have zero parser-blocking scripts');
+  const blocking = scriptTags
+    .filter((attrs) => /\bsrc=/i.test(attrs) && !/\b(?:defer|async)\b/i.test(attrs))
+    .map((attrs) => attrs.match(/\bsrc="([^"]*)"/i)[1]);
+  // The theme has to be applied before first paint, or a saved dark theme flashes light.
+  assert.deepEqual(blocking, ['../shared/theme-bootstrap.js'], 'only the theme bootstrap may block parsing');
   assert.equal(/scene-diagram\.js/i.test(html), false, 'everyday/index.html should not load unused scene-diagram.js');
 });
 
