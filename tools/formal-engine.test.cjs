@@ -1397,6 +1397,17 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     vmEnv.fireWindow('keydown', { key: 'Escape', preventDefault() {} });
     assert.equal(pop.hidden, true, 'Escape dismisses the glossary popover');
     assert.equal(kvBtn.getAttribute('aria-expanded'), 'false', 'Escape resets aria-expanded on the anchor');
+
+    // In a browser, handing focus back to the term fires its focusin; the definition must stay closed.
+    kvBtn.focus = () => kvBtn.dispatchEvent({ type: 'focusin' });
+    kvBtn.click();
+    pop.querySelector('.gloss-pop-close').click();
+    assert.equal(pop.hidden, true, 'the close button closes the definition');
+    kvBtn.click();
+    vmEnv.fireWindow('keydown', { key: 'Escape', preventDefault() {} });
+    assert.equal(pop.hidden, true, 'Escape closes it when focus moves back to the term');
+    kvBtn.focus();
+    assert.equal(pop.hidden, false, 'a later focus opens it again');
   });
 });
 

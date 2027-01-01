@@ -1593,7 +1593,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
   let stopEls = [], chapEls = [], cueEls = [];
   let eqByTerm = new Map(), eqPattern = null;
   let glossByKey = new Map(), glossPattern = null;
-  let glossPopEl = null, glossAnchor = null, glossPinned = false, glossCloseTimer = null;
+  let glossPopEl = null, glossAnchor = null, glossPinned = false, glossCloseTimer = null, glossRestoring = false;
   const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   function ensureEqSpecs() {
     const DD = getDD();
@@ -1628,7 +1628,12 @@ HOST=127.0.0.1 npm start</code></pre></li>
     glossAnchor = null;
     glossPinned = false;
     if (glossPopEl) glossPopEl.hidden = true;
-    if (restoreFocus && prev && typeof prev.focus === 'function') prev.focus({ preventScroll: true });
+    if (restoreFocus && prev && typeof prev.focus === 'function') {
+      // focus() fires the term's own focusin, which would open the definition again.
+      glossRestoring = true;
+      prev.focus({ preventScroll: true });
+      glossRestoring = false;
+    }
   }
   function scheduleGlossClose() {
     if (glossPinned) return;
@@ -1715,7 +1720,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
   function wireGlossTerm(btn) {
     btn.addEventListener('pointerenter', e => { if (e && e.pointerType === 'touch') return; openGlossPop(btn, false); });
     btn.addEventListener('pointerleave', () => scheduleGlossClose());
-    btn.addEventListener('focusin', () => openGlossPop(btn, false));
+    btn.addEventListener('focusin', () => { if (!glossRestoring) openGlossPop(btn, false); });
     btn.addEventListener('click', e => {
       if (e && e.stopPropagation) e.stopPropagation();
       if (glossAnchor === btn && glossPinned && glossPopEl && !glossPopEl.hidden) closeGlossPop();
