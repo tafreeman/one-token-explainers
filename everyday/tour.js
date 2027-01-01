@@ -80,13 +80,92 @@
   }
 
   function mount({stops, textOf, currentStop, reduce, onScrub}) {
+    const host = byId('tour-transport');
+    const Transport = window.OneTokenTransport || null;
+    if (!host || !Transport) return null;
+
+    const ccBtn = document.createElement('button');
+    ccBtn.type = 'button';
+    ccBtn.id = 'tour-cc';
+    ccBtn.className = 'ot-dock-btn ot-dock-cc';
+    ccBtn.setAttribute('aria-pressed', 'true');
+    ccBtn.setAttribute('aria-label', 'CC captions');
+    ccBtn.title = 'Captions';
+    ccBtn.textContent = 'CC';
+
+    let rate = Transport.readRate();
+    let state = 'idle', k = 0, elapsed = 0, muted = false, voice = false, captions = true;
+    let done = false, speaking = false, spokenAt = 0, token = 0, raf = 0, last = 0, shownSecond = -1;
+    // eslint-disable-next-line no-unused-vars -- held, never read: a browser can drop an utterance nothing refers to
+    let utterance = null;
+    let glideFrom = 0, glideT = 0, scrubStop = -1, scrubP = 0;
+    let activeClipSrc = '', audioPlaying = false, audioFailed = false;
+
+    const transport = Transport.mount(host, {
+      inline: true,
+      ariaLabel: 'Narrated tour controls',
+      seekAriaLabel: 'Tour position',
+      pauseAriaLabel: 'Pause tour',
+      resumeAriaLabel: 'Play tour',
+      pauseText: 'Pause tour',
+      resumeText: 'Play tour',
+      showPlayLabel: true,
+      skipSeconds: SKIP_SECONDS,
+      initialRate: rate,
+      ids: {
+        play: 'tour-play',
+        back: 'tour-back',
+        ahead: 'tour-ahead',
+        seek: 'tour-seek',
+        clock: 'tour-clock',
+        rate: 'tour-speed',
+        mute: 'tour-mute',
+        status: 'tour-status',
+        retry: 'tour-retry',
+      },
+      trailing: [ccBtn],
+      onTogglePlay: () => (state === 'playing' ? pause() : play()),
+      onSkip: (delta) => seek(cues[k].start + elapsed + delta),
+      onSeek: (targetSec) => seek(targetSec),
+      onRateChange: (nextRate) => {
+        rate = nextRate;
+        if (audioPlaying && player) {
+          player.playbackRate = rate;
+        } else if (state === 'playing' && cues[k].kind === 'say') {
+          hush();
+          enter(k, true, true);
+        }
+        shownSecond = -1;
+        paint();
+      },
+      onToggleMute: () => {
+        muted = !muted;
+        transport.update({ muted });
+        if (muted) hush();
+        else if (state === 'playing' && cues[k].kind === 'say') enter(k, true, true);
+      },
+      onRetryAudio: () => {
+        audioFailed = false;
+        activeClipSrc = '';
+        if (state === 'playing' && cues[k].kind === 'say') enter(k, true, true);
+        paint();
+      }
+    });
+    if (!transport) return null;
+
     const ui = {
-      play: byId('tour-play'), toggle: byId('tour-controls'), panel: byId('tour-panel'),
-      seek: byId('tour-seek'), clock: byId('tour-clock'), back: byId('tour-back'), ahead: byId('tour-ahead'),
-      speed: byId('tour-speed'), cc: byId('tour-cc'), mute: byId('tour-mute'), caption: byId('tour-caption')
+      play: transport.els.play,
+      seek: transport.els.seek,
+      clock: transport.els.clock,
+      back: transport.els.back,
+      ahead: transport.els.ahead,
+      speed: transport.els.rate,
+      cc: ccBtn,
+      mute: transport.els.mute,
+      caption: byId('tour-caption')
     };
-    if (!ui.play) return null;
     const synth = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null;
+    voice = !!synth;
     const player = typeof Audio === 'function' ? new Audio() : null;
     if (player) player.preload = 'auto';
 
@@ -108,13 +187,7 @@
       invalidateLayout();
     }
 
-    let state = 'idle', k = 0, elapsed = 0, rate = 1, muted = false, voice = !!synth, captions = true;
-    let done = false, speaking = false, spokenAt = 0, token = 0, raf = 0, last = 0, shownSecond = -1;
-    // eslint-disable-next-line no-unused-vars -- held, never read: a browser can drop an utterance nothing refers to
-    let utterance = null;
-    let glideFrom = 0, glideT = 0, scrubStop = -1, scrubP = 0;
-    let activeClipSrc = '', audioPlaying = false;
-    const bar = ui.play.closest('.beat-bar');
+    const bar = host.closest('.beat-bar');
     const stopStages = stops.map(s => s.querySelector('.stage'));
     let spanCache = [];
     let spansDirty = true;
@@ -234,15 +307,12 @@
     }
     function enableVoiceButton() {
       voice = true;
-      ui.mute.disabled = false;
-      ui.mute.setAttribute('aria-pressed', String(muted));
-      ui.mute.title = muted ? 'Unmute narration' : 'Mute narration';
+      audioFailed = false;
+      transport.update({ muted, muteDisabled: false, muteTitle: muted ? 'Unmute narration' : 'Mute narration' });
     }
     function noVoice() {
       voice = false;
-      ui.mute.setAttribute('aria-pressed', 'true');
-      ui.mute.disabled = true;
-      ui.mute.title = 'No voice on this device. Captions show the words.';
+      transport.update({ muted: true, muteDisabled: true, muteTitle: 'No voice on this device. Captions show the words.' });
     }
     // A recording that fails to load stays failed: its cues become device-voice cues in place, so
     // the timeline, seek bar and current position don't move, and the tick waits for the speech.
@@ -278,8 +348,9 @@
         speaking = false;
         activeClipSrc = '';
         dropRecording(cue.clip);
-        // Fall back quietly to device voice if the recording cannot be decoded.
+        // Fall back to device voice if available; otherwise surface text-only status.
         if (synth && cues[k].kind === 'say') speakDevice(cues[k]);
+        else { audioFailed = true; paint(); }
       };
       audioPlaying = true;
       speaking = true;
@@ -377,17 +448,25 @@
       if (!ui.caption.hidden || state !== 'idle') placeCaption();
       const t = Math.min(total, cues[k].start + elapsed);
       ui.play.dataset.state = state;
-      ui.play.querySelector('span').textContent = state === 'playing' ? 'Pause tour'
+      const playLabel = state === 'playing' ? 'Pause tour'
         : state === 'paused' ? 'Resume tour' : 'Play tour · ' + clock(total);
-      ui.caption.hidden = state === 'idle' || !captions || !ui.caption.textContent || !ui.panel.hidden;
+      ui.caption.hidden = state === 'idle' || !captions || !ui.caption.textContent;
+      const status = audioFailed
+        ? { kind: 'error', text: 'Text-only · Audio unavailable', retry: true }
+        : (!voice && recordedByStop.size === 0 && state !== 'idle')
+          ? { kind: 'info', text: 'Text-only · Captions only', retry: false }
+          : null;
       const second = Math.round(t);
-      if (second !== shownSecond) {
-        shownSecond = second;
-        ui.seek.value = String(t);
-        // Tour time, like a media player: speed changes how fast it passes, not the total.
-        ui.clock.textContent = clock(t) + ' / ' + clock(total);
-        ui.seek.setAttribute('aria-valuetext', clock(t) + ' of ' + clock(total));
-      }
+      const shouldUpdateClock = second !== shownSecond;
+      if (shouldUpdateClock) shownSecond = second;
+      transport.update({
+        paused: state !== 'playing',
+        playLabel,
+        playAriaLabel: playLabel,
+        rate,
+        status,
+        ...(shouldUpdateClock ? { currentTime: t, duration: total, seekMax: Math.max(total, 0.01), seekValue: t } : {})
+      });
     }
     function tick(now) {
       raf = 0;
@@ -490,44 +569,10 @@
     }
     const atEnd = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
 
-    ui.play.addEventListener('click', () => (state === 'playing' ? pause() : play()));
-    ui.toggle.addEventListener('click', () => setPanel(ui.panel.hidden));
-    ui.seek.addEventListener('input', () => seek(Number(ui.seek.value)));
-    ui.back.addEventListener('click', () => seek(cues[k].start + elapsed - SKIP_SECONDS));
-    ui.ahead.addEventListener('click', () => seek(cues[k].start + elapsed + SKIP_SECONDS));
-    ui.speed.addEventListener('change', () => {
-      rate = Number(ui.speed.value) || 1;
-      if (audioPlaying && player) {
-        player.playbackRate = rate;
-      } else if (state === 'playing' && cues[k].kind === 'say') {
-        hush();
-        enter(k, true, true);
-      }
-      shownSecond = -1;
-      paint();
-    });
     ui.cc.addEventListener('click', () => {
       captions = !captions;
       ui.cc.setAttribute('aria-pressed', String(captions));
       paint();
-    });
-    ui.mute.addEventListener('click', () => {
-      muted = !muted;
-      ui.mute.setAttribute('aria-pressed', String(muted));
-      ui.mute.setAttribute('aria-label', muted ? 'Unmute narration' : 'Mute narration');
-      if (muted) hush();
-      else if (state === 'playing' && cues[k].kind === 'say') enter(k, true, true);
-    });
-    function setPanel(open) {
-      ui.panel.hidden = !open;
-      ui.toggle.setAttribute('aria-expanded', String(open));
-      paint();
-    }
-    document.addEventListener('click', event => {
-      if (!ui.panel.hidden && !ui.panel.contains(event.target) && !ui.toggle.contains(event.target)) setPanel(false);
-    });
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !ui.panel.hidden) { setPanel(false); ui.toggle.focus(); }
     });
     // The reader taking over the scroll pauses the tour, as in the Journey.
     const takeover = event => { if (state === 'playing' && !bar.contains(event.target)) pause(); };

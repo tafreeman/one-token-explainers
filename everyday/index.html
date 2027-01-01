@@ -16,11 +16,13 @@
 <link rel="stylesheet" href="../shared/theme-bootstrap.css">
 <link rel="stylesheet" href="../shared/suite-nav.css">
 <link rel="stylesheet" href="../shared/spine-stage-pool.css">
+<link rel="stylesheet" href="../shared/playback-transport.css">
 <link rel="stylesheet" href="everyday.css">
 <script src="../shared/theme-bootstrap.js"></script>
 <script defer src="../shared/token-spec.js"></script>
 <script defer src="../shared/suite-nav.js"></script>
 <script defer src="../shared/companion-controls.js"></script>
+<script defer src="../shared/playback-transport.js"></script>
 <script defer src="../shared/real-traces.js"></script>
 <script defer src="../shared/narration/manifests/everyday.js"></script>
 <script defer src="tour.js"></script>
@@ -105,18 +107,7 @@
     <span id="beat-pos">Start · ~3 min</span>
     <button type="button" id="beat-next" aria-label="Next beat"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
   </div>
-  <div class="tour" role="group" aria-label="Narrated tour">
-    <button type="button" id="tour-play" data-state="idle"><svg class="solid ti-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5v11l9-5.5z"/></svg><svg class="solid ti-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h3v11H4zM9 2.5h3v11H9z"/></svg><span>Play tour</span></button>
-    <button type="button" id="tour-controls" aria-label="Playback controls" title="Playback controls" aria-controls="tour-panel" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6h8m4 0h4M2 14h3m4 0h9"/><circle cx="12" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></svg></button>
-    <div class="tour-panel" id="tour-panel" role="group" aria-label="Playback controls" hidden>
-      <label class="tour-timeline"><input id="tour-seek" type="range" min="0" max="1" step="any" value="0" aria-label="Tour position"><span class="tour-clock" id="tour-clock" aria-hidden="true"></span></label>
-      <button type="button" id="tour-back" title="Back 10 seconds">−10s</button>
-      <button type="button" id="tour-ahead" title="Forward 10 seconds">+10s</button>
-      <select id="tour-speed" aria-label="Playback speed" title="Playback speed"><option value="0.5">0.5x</option><option value="0.75">0.75x</option><option value="1" selected>1x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option><option value="2">2x</option></select>
-      <button type="button" id="tour-cc" aria-pressed="true" aria-label="CC captions" title="Captions">CC</button>
-      <button type="button" id="tour-mute" aria-pressed="false" aria-label="Mute narration" title="Mute narration"><svg class="ti-sound" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/><path d="M13 7.2a4 4 0 0 1 0 5.6M15.2 5a7 7 0 0 1 0 10"/></svg><svg class="ti-muted" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/><path d="M13.5 7.5l4.5 5M18 7.5l-4.5 5"/></svg></button>
-    </div>
-  </div>
+  <div class="tour" id="tour-transport" role="group" aria-label="Narrated tour"></div>
   <details class="beat-deeper">
     <summary>Go deeper</summary>
     <div class="beat-deeper-menu">

@@ -13,18 +13,18 @@ html[data-theme="studio"] .stage-focus-lab { background: var(--ink); color: var(
 
 #barActions[hidden] + #appearance { margin-left: auto; }
 @media (max-width: 760px) {
-  #bar:has(#barActions:not([hidden])) { gap: 7px; }
-  #bar .bar-path .m, #barActions:not([hidden]) + #appearance #themeButton span { display: none; }
+  #bar:has(#barPath:not([hidden])), #bar:has(#barActions:not([hidden])) { gap: 7px; }
+  #bar .bar-path .m, #bar:has(#barPath:not([hidden])) #themeButton span, #barActions:not([hidden]) + #appearance #themeButton span { display: none; }
   #barActions .ctrl span { display: none; }
   #barActions .ctrl, #themeButton { padding-inline: 11px; }
 }
 @media (max-width: 520px) {
   #bar .mark { white-space: nowrap; }
-  #barActions[hidden] + #appearance #themeButton span { display: inline; }
+  #bar:not(:has(#barPath:not([hidden]))) #barActions[hidden] + #appearance #themeButton span { display: inline; }
   #barActions { gap: 6px; }
 }
 @media (max-width: 414px) {
-  #bar:has(#barActions:not([hidden])) { padding-inline: 10px; gap: 6px; }
+  #bar:has(#barPath:not([hidden])), #bar:has(#barActions:not([hidden])) { padding-inline: 10px; gap: 6px; }
   #bar .bar-path { gap: 4px; padding-right: 2px; font-size: 14px; }
   #bar .bar-path::before { margin-right: 2px; }
   #bar .bar-path .chev { width: 12px; height: 12px; }

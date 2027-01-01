@@ -447,6 +447,7 @@ test('scenes/index.html coalesces scroll and resize bursts into one pool.sync pe
     part: { title: 'Part' }
   };
 
+  let dock = null;
   const sandbox = {
     console,
     Math,
@@ -475,6 +476,13 @@ test('scenes/index.html coalesces scroll and resize bursts into one pool.sync pe
       winListeners.get(type).push({ fn, opts });
     },
     OneTokenNav: { mountNav() {} },
+    OneTokenTransport: {
+      readRate: () => 1,
+      mount(_host, opts) {
+        dock = opts;
+        return { els: { play: makeElement('button') }, update() {}, setVisible() {} };
+      }
+    },
     OneTokenSpec: { PRESETS: { paris: { word: 'Paris', id: 11111 } } },
     SceneCatalog: {
       GROUPS: [{ title: 'Group', note: 'Note', parts: [{ title: 'Part', scenes: [sampleScene] }] }],
@@ -520,8 +528,7 @@ test('scenes/index.html coalesces scroll and resize bursts into one pool.sync pe
   // Scrubbing (which calls draw()) cancels any pending syncRaf so no duplicate sync runs
   scrollReg[0].fn();
   assert.equal(rafQueue.size, 1, 'scroll schedules syncRaf');
-  getEl('scrub').value = '250';
-  getEl('scrub').dispatch('input');
+  dock.onSeek(250);
   assert.equal(syncCalls, 3, 'scrub input calls draw immediately');
   assert.equal(rafQueue.size, 0, 'draw() cancels pending syncRaf');
 
