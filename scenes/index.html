@@ -181,11 +181,15 @@ html[data-theme="schematic"] .index li a[aria-current="true"] { border-radius: v
   });
   pool.mountSlots(document);
 
-  let scene = null, seconds = 0, playing = false, last = 0, raf = 0, inView = true;
+  let scene = null, seconds = 0, playing = false, last = 0, raf = 0, syncRaf = 0, inView = true;
   const position = () => Math.min(1, seconds / SCENE_SECONDS);
   const canRun = () => playing && !document.hidden && inView;
 
   function draw() {
+    if (syncRaf) {
+      cancelAnimationFrame(syncRaf);
+      syncRaf = 0;
+    }
     pool.sync({
       slot, skin: 'light', settings: {}, ...scene.state,
       localT: position(),
@@ -193,6 +197,14 @@ html[data-theme="schematic"] .index li a[aria-current="true"] { border-radius: v
       reducedMotion: reduced.matches
     });
     if (pool.stats().failed) { $('no3d').hidden = false; setPlaying(false); }
+  }
+
+  function scheduleDraw() {
+    if (syncRaf || !scene || document.hidden) return;
+    syncRaf = requestAnimationFrame(() => {
+      syncRaf = 0;
+      if (scene && !document.hidden) draw();
+    });
   }
 
   function tick(now) {
@@ -207,6 +219,10 @@ html[data-theme="schematic"] .index li a[aria-current="true"] { border-radius: v
   }
 
   function syncLoop() {
+    if (document.hidden && syncRaf) {
+      cancelAnimationFrame(syncRaf);
+      syncRaf = 0;
+    }
     if (canRun()) {
       if (!raf) {
         last = performance.now();
@@ -268,8 +284,8 @@ html[data-theme="schematic"] .index li a[aria-current="true"] { border-radius: v
     seconds = Number(scrub.value) / scrub.max * SCENE_SECONDS;
     draw();
   });
-  addEventListener('scroll', draw, { passive: true });
-  addEventListener('resize', draw);
+  addEventListener('scroll', scheduleDraw, { passive: true });
+  addEventListener('resize', scheduleDraw, { passive: true });
   if (typeof reduced.addEventListener === 'function') {
     reduced.addEventListener('change', () => { if (reduced.matches) setPlaying(false); draw(); });
   }
