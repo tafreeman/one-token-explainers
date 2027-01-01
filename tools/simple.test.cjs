@@ -9,6 +9,7 @@ const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
 const TokenSpec = require('../shared/token-spec.js');
+const GlossaryData = require('../shared/glossary-data.js');
 const DeepDetails = require('../shared/engine/deep-details.js');
 const quickMan = require('../shared/narration/manifests/quick.js');
 const storyMan = require('../shared/narration/manifests/story.js');
@@ -210,4 +211,23 @@ test('the Swiss and one-token-end-to-end stubs open #s-N and #step-S.N in Deep, 
 test('the Reader stub still forwards #s-N and #step-S.T with its query (regression for the shared Deep mapping)', () => {
   assert.equal(stubTarget('one-token/index.html', '?rm=1', '#step-4.2'), '../index.html?rm=1#step-4.2');
   assert.equal(stubTarget('one-tokens-journey/index.html', '?rm=1', '#story'), '../index.html?rm=1#story');
+});
+
+test('shared/glossary-data.js exports 26 structured entries with exact DeepDetails.glossary parity and loads before deep-details', () => {
+  assert.ok(Array.isArray(GlossaryData));
+  assert.equal(GlossaryData.length, 26);
+  assert.deepEqual(DeepDetails.glossary, GlossaryData);
+  for (const entry of GlossaryData) {
+    assert.equal(typeof entry.term, 'string');
+    assert.ok(entry.term.length > 0);
+    assert.equal(typeof entry.definition, 'string');
+    assert.ok(entry.definition.length > 0);
+    assert.ok(entry.group === 'Plain language' || entry.group === 'Technical', `unexpected group: ${entry.group}`);
+  }
+  const rootHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(rootHtml.includes('<script src="./shared/glossary-data.js"></script>'), 'index.html loads shared/glossary-data.js');
+  const srcHtml = fs.readFileSync(path.join(ROOT, 'sources/index.html'), 'utf8');
+  const gIdx = srcHtml.indexOf('<script src="../shared/glossary-data.js"></script>');
+  const dIdx = srcHtml.indexOf('<script src="../shared/engine/deep-details.js"></script>');
+  assert.ok(gIdx >= 0 && gIdx < dIdx, 'sources/index.html loads glossary-data.js before deep-details.js');
 });
