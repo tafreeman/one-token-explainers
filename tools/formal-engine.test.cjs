@@ -684,7 +684,9 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
       JourneyRoll: rollStandIn(() => byId.get('text'), rollLog),
       ConceptMap: require('../shared/concept-map.js'),
       OneTokenSpec: TokenSpec,
+      OneTokenGlossary: require('../shared/glossary-data.js'),
       DeepDetails: require('../shared/engine/deep-details.js'),
+      DeepTech: require('../shared/narration/tech-deep.js'),
       OneTokenNarration: { quick: MANIFESTS.quick, story: MANIFESTS.story, deep: MANIFESTS.deep },
       ReaderManifest: StopsManifest, // in the browser the Deep bundle loads stops-manifest.js before the path renders
       SpineStagePool: {
@@ -1338,6 +1340,74 @@ describe('1. Playback & Phase State Machine — Explicit-State Model Checking & 
     });
     assert.ok(Object.keys(STUDIO_STORY_EXPECT).every((id) => clips.some((c) => (c.from || c.id) === id)), 'all nine Studio Story clips exist');
     assert.ok(otherBands >= 0);
+  });
+
+  test('inline glossary wraps first occurrence per stop across quick, story, and deep, preserves span.tw, and dismisses on Escape without changing stop', () => {
+    const vmEnv = bootIndexHtmlVm();
+    const glossary = require('../shared/glossary-data.js');
+    const byTerm = new Map(glossary.map((g) => [g.term, g]));
+
+    for (const pathKey of PATH_ROUTES) {
+      vmEnv.navigate('#' + pathKey);
+      const stops = vmEnv.byId.get('text').querySelectorAll('.stop');
+      assert.ok(stops.length > 0, `${pathKey} renders stops`);
+
+      let totalGloss = 0;
+      let totalTw = 0;
+      for (const sec of stops) {
+        const terms = sec.querySelectorAll('.gloss-term');
+        totalGloss += terms.length;
+        const seen = new Set();
+        for (const btn of terms) {
+          const canonical = btn.dataset.gloss;
+          assert.ok(byTerm.has(canonical), `${pathKey}: unknown glossary term "${canonical}"`);
+          const lower = canonical.toLowerCase();
+          assert.ok(!seen.has(lower), `${pathKey}: duplicate glossary term "${canonical}" wrapped twice in one stop`);
+          seen.add(lower);
+          assert.equal(btn.getAttribute('aria-expanded'), 'false');
+          assert.equal(btn.getAttribute('aria-controls'), 'glossPopover');
+        }
+        totalTw += sec.querySelectorAll('.tw').length;
+      }
+      assert.ok(totalGloss >= 8, `${pathKey} annotates inline glossary terms (got ${totalGloss})`);
+      assert.ok(totalTw > 0, `${pathKey} preserves tracked token span.tw highlights (got ${totalTw})`);
+    }
+
+    // Verify popover interaction on Deep: clicking a glossary term opens the shared dialog with definition + link,
+    // does not navigate away from the current stop, and dismisses cleanly on Escape.
+    vmEnv.navigate('#deep');
+    vmEnv.api.go(0);
+    const allTerms = vmEnv.byId.get('text').querySelectorAll('.gloss-term');
+    const kvBtn = allTerms.find((b) => b.dataset.gloss === 'KV cache');
+    assert.ok(kvBtn, 'Deep annotates multi-word term "KV cache"');
+
+    const stopBefore = vmEnv.api.stopIndex;
+    kvBtn.click();
+    assert.equal(vmEnv.api.stopIndex, stopBefore, 'clicking a glossary term must not change the active stop');
+    assert.equal(kvBtn.getAttribute('aria-expanded'), 'true');
+
+    const pop = vmEnv.document.body.querySelector('.gloss-pop');
+    assert.ok(pop, 'shared #glossPopover is mounted on document.body');
+    assert.equal(pop.hidden, false, 'popover opens on term click');
+    assert.equal(pop.querySelector('.gloss-pop-term').textContent, 'KV cache');
+    assert.equal(pop.querySelector('.gloss-pop-group').textContent, 'Technical');
+    assert.equal(pop.querySelector('.gloss-pop-def').textContent, byTerm.get('KV cache').definition);
+    assert.equal(pop.querySelector('.gloss-pop-link').href, './sources/index.html#h-gloss');
+
+    vmEnv.fireWindow('keydown', { key: 'Escape', preventDefault() {} });
+    assert.equal(pop.hidden, true, 'Escape dismisses the glossary popover');
+    assert.equal(kvBtn.getAttribute('aria-expanded'), 'false', 'Escape resets aria-expanded on the anchor');
+
+    // In a browser, handing focus back to the term fires its focusin; the definition must stay closed.
+    kvBtn.focus = () => kvBtn.dispatchEvent({ type: 'focusin' });
+    kvBtn.click();
+    pop.querySelector('.gloss-pop-close').click();
+    assert.equal(pop.hidden, true, 'the close button closes the definition');
+    kvBtn.click();
+    vmEnv.fireWindow('keydown', { key: 'Escape', preventDefault() {} });
+    assert.equal(pop.hidden, true, 'Escape closes it when focus moves back to the term');
+    kvBtn.focus();
+    assert.equal(pop.hidden, false, 'a later focus opens it again');
   });
 });
 

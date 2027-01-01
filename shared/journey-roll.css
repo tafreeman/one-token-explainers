@@ -214,4 +214,5 @@ html.on-dark .roll-tok { border-color: #FF8A68; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.rm) .is-roll .text.arrive > :nth-child(-n+4) { animation: none; }
   html:not(.rm) .is-roll .text.arrive > :first-child { animation: arrive .5s var(--ease) backwards; }
+  html:not(.rm) .sv :is(.det, .ov) { transition: opacity .25s; }
 }
