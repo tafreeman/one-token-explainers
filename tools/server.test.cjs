@@ -208,6 +208,13 @@ test('static server compresses JS with gzip/br, sets Cache-Control headers, and 
       );
     }
 
+    const scriptRes = await request(port, '/shared/spine-stage-pool.js');
+    assert.match(scriptRes.headers['cache-control'], /max-age=0/, 'a page never runs with an older copy of its scripts');
+    const unchanged = await request(port, '/shared/spine-stage-pool.js', {
+      headers: { 'If-None-Match': scriptRes.headers.etag },
+    });
+    assert.equal(unchanged.status, 304);
+
     const fontRes = await request(port, '/shared/fonts/roboto-flex.woff2', {
       headers: { 'Accept-Encoding': 'gzip, br' },
     });

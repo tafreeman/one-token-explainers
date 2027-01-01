@@ -103,8 +103,11 @@ function redirectBareDir(mountPath) {
   };
 }
 
-const HTML_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
-const ASSET_MAX_AGE = '1d';
+// File names carry no content hash, so a cached script can be older than the page that loads it.
+// Everything is checked against its ETag first, except fonts and vendor files, which don't change in place.
+const REVALIDATE = 'public, max-age=0, must-revalidate';
+const LONG_LIVED = 'public, max-age=86400';
+const LONG_LIVED_DIRS = ['vendor', 'fonts'].map((dir) => path.join(ROOT, 'shared', dir) + path.sep);
 const COMPRESS_MIN_BYTES = 1024;
 const COMPRESSIBLE_CONTENT_TYPE =
   /^(?:text\/|application\/(?:javascript|json|xml|xhtml\+xml|manifest\+json)|image\/svg\+xml)/i;
@@ -222,9 +225,8 @@ function compressionMiddleware(req, res, next) {
 }
 
 function setStaticCacheHeaders(res, filePath) {
-  if (filePath.endsWith('.html')) {
-    res.setHeader('Cache-Control', HTML_CACHE_CONTROL);
-  }
+  const longLived = LONG_LIVED_DIRS.some((dir) => filePath.startsWith(dir));
+  res.setHeader('Cache-Control', longLived ? LONG_LIVED : REVALIDATE);
 }
 
 function mountPublicDirs(app) {
@@ -237,7 +239,6 @@ function mountPublicDirs(app) {
         dotfiles: 'deny',
         index: 'index.html',
         redirect: true,
-        maxAge: ASSET_MAX_AGE,
         setHeaders: setStaticCacheHeaders,
       })
     );
