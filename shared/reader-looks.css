@@ -64,18 +64,18 @@ html:has(#themePanel:not([hidden]), #lessonTools:not([hidden])) { overflow-ancho
 .theme-save { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); }
 .theme-save button { border: 0; border-radius: 24px; cursor: pointer; background: var(--ink); color: var(--plate); font: 600 13px var(--sans); padding: 10px 12px; flex: none; }
 @media (max-width: 760px) {
-  #bar:has(#barActions:not([hidden])) { gap: 7px; }
-  #bar .bar-path .m, #barActions:not([hidden]) + #appearance #themeButton span { display: none; }
+  #bar:has(#barPath:not([hidden])), #bar:has(#barActions:not([hidden])) { gap: 7px; }
+  #bar .bar-path .m, #bar:has(#barPath:not([hidden])) #themeButton span, #barActions:not([hidden]) + #appearance #themeButton span { display: none; }
   #barActions .ctrl span { display: none; }
   #barActions .ctrl, #themeButton { padding-inline: 11px; }
 }
 @media (max-width: 520px) {
   #bar .mark { white-space: nowrap; }
-  #barActions[hidden] + #appearance #themeButton span { display: inline; }
+  #bar:not(:has(#barPath:not([hidden]))) #barActions[hidden] + #appearance #themeButton span { display: inline; }
   #barActions { gap: 6px; }
 }
 @media (max-width: 414px) {
-  #bar:has(#barActions:not([hidden])) { padding-inline: 10px; }
+  #bar:has(#barPath:not([hidden])), #bar:has(#barActions:not([hidden])) { padding-inline: 10px; }
   #bar .bar-path { gap: 6px; }
   /* Deep plays with four controls; keep its path name clear of them down to 375px. */
   #barActions { gap: 5px; }

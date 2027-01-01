@@ -437,7 +437,7 @@
       transport.update({
         paused: state !== 'playing',
         playLabel,
-        playAriaLabel: state === 'playing' ? 'Pause tour' : 'Play tour',
+        playAriaLabel: playLabel,
         rate,
         status,
         ...(shouldUpdateClock ? { currentTime: t, duration: total, seekMax: Math.max(total, 0.01), seekValue: t } : {})

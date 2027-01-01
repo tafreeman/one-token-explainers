@@ -165,6 +165,8 @@ test('mount renders controls, fires callbacks, updates scrubber/status, and hono
 
   assert.equal(ctl.els.play.getAttribute('aria-pressed'), 'true');
   assert.equal(ctl.els.mute.getAttribute('aria-pressed'), 'true');
+  assert.ok(ctl.els.back.getAttribute('aria-label').includes(ctl.els.back.textContent));
+  assert.ok(ctl.els.ahead.getAttribute('aria-label').includes(ctl.els.ahead.textContent));
   assert.equal(ctl.els.clock.textContent, '1:42 / 8:04');
   assert.equal(ctl.els.seek.getAttribute('aria-valuetext'), '1:42 of 8:04');
   assert.equal(ctl.els.status.hidden, false);

@@ -160,7 +160,7 @@
       backBtn.className = 'ot-dock-btn ot-dock-skip';
       if (ids.back) backBtn.id = ids.back;
       backBtn.textContent = '-' + skipSeconds + 's';
-      backBtn.setAttribute('aria-label', 'Back ' + skipSeconds + ' seconds');
+      backBtn.setAttribute('aria-label', '-' + skipSeconds + 's, back ' + skipSeconds + ' seconds');
       backBtn.title = 'Back ' + skipSeconds + ' seconds';
 
       const aheadBtn = doc.createElement('button');
@@ -168,7 +168,7 @@
       aheadBtn.className = 'ot-dock-btn ot-dock-skip';
       if (ids.ahead) aheadBtn.id = ids.ahead;
       aheadBtn.textContent = '+' + skipSeconds + 's';
-      aheadBtn.setAttribute('aria-label', 'Forward ' + skipSeconds + ' seconds');
+      aheadBtn.setAttribute('aria-label', '+' + skipSeconds + 's, forward ' + skipSeconds + ' seconds');
       aheadBtn.title = 'Forward ' + skipSeconds + ' seconds';
 
       skipGroup.appendChild(backBtn);
