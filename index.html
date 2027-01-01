@@ -966,7 +966,8 @@ HOST=127.0.0.1 npm start</code></pre></li>
       './shared/concept-registry.js',
       './shared/engine/deep-details.js',
       './shared/narration/tech-deep.js',
-      './shared/narration/manifests/deep.js'
+      './shared/narration/manifests/deep.js',
+      './shared/engine/stops-manifest.js'
     ]
   };
   const PATH_LABELS = { quick: 'Quick', story: 'Story', deep: 'Deep' };
@@ -1188,8 +1189,8 @@ HOST=127.0.0.1 npm start</code></pre></li>
     if (!nar[key]) return false;
     if (key === 'quick') return Boolean(getD() && window.JourneyRoll);
     if (key === 'story') return Boolean(getD() && window.JourneyRoll && getCM());
-    // Deep's written content is ready on its own; its 3D code only has to have arrived or have failed for good.
-    if (key === 'deep') return Boolean(getCM() && window.DeepDetails && (has3d() || lazy3d.failed));
+    // Deep's written content is ready on its own; its 3D code hydrates in the background.
+    if (key === 'deep') return Boolean(getCM() && window.DeepDetails);
     return false;
   }
 
@@ -1208,10 +1209,9 @@ HOST=127.0.0.1 npm start</code></pre></li>
     const list = ROUTE_BUNDLES[key];
     if (!list) return null;
     const content = Promise.all(list.map(loadScript));
-    // Deep's 3D code is requested alongside its content but never blocks it: ensure3d() always resolves.
-    const rendering = key === 'deep' ? ensure3d(BUNDLE_3D_DEEP) : null;
+    // Deep's 3D code is requested alongside its content and hydrates in the background: ensure3d() always resolves.
+    if (key === 'deep') ensure3d(BUNDLE_3D_DEEP);
     await content;
-    if (rendering) await rendering;
     return buildPathSync(key);
   }
 
@@ -1367,7 +1367,8 @@ HOST=127.0.0.1 npm start</code></pre></li>
     const wants3d = v.mode === '3d' || Boolean(band);
     stageEl.classList.toggle('is-loading-3d', wants3d && !lazy3d.failed && (!has3d() || threeSrc.pending));
     stageEl.classList.toggle('no-3d', v.mode === '3d' && lazy3d.failed);
-    if (band && !has3d()) ensure3d();
+    if (v.mode === '3d' && !has3d()) ensure3d(BUNDLE_3D_DEEP);
+    else if (band && !has3d()) ensure3d();
 
     fig.d2 = rolling() ? rollStage.setLive(state.i) : null;
 
