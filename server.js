@@ -272,7 +272,7 @@ async function ttsPlan(_req, res) {
     const sync = await import('./lib/narration-sync.mjs');
     const tts = await import('./lib/gemini-tts.mjs');
     const providers = tts.getProviderStatus();
-    const data = sync.getPlanWithStatus(ROOT);
+    const data = await sync.getPlanWithStatus(ROOT);
     res.json({
       configured: providers.gemini || providers.elevenlabs,
       providers,
@@ -356,14 +356,13 @@ async function ttsCommit(req, res) {
     }
     const sync = await import('./lib/narration-sync.mjs');
     const tts = await import('./lib/gemini-tts.mjs');
-    const plan = sync.getPlanWithStatus(ROOT);
-    const clipSpec = plan.clips.find((c) => c.track === track && c.id === id);
+    const clipSpec = await sync.getClipSpec(ROOT, track, id);
     if (!clipSpec) {
       return res.status(404).json({ error: `Clip ${track}/${id} not found in plan` });
     }
     const outPath = path.join(ROOT, clipSpec.outFile);
 
-    // getPlanWithStatus sets each clip's profile from its track.
+    // getClipSpec sets each clip's profile from its track.
     const gen = await tts.generateMp3ToFile({
       text: spokenText(sync, clipSpec, spokenOverride, naturalOptions),
       outPath,
@@ -373,11 +372,12 @@ async function ttsCommit(req, res) {
       voiceNameOverride,
       elevenVoiceIdOverride,
     });
-    const synced = sync.syncClipToManifests({
+    const synced = await sync.syncClipToManifests({
       rootDir: ROOT,
       clipSpec: sync.withEditedSpeech(clipSpec, spokenOverride),
       duration: gen.duration,
       mp3Path: outPath,
+      mp3Buffer: gen.mp3Buffer,
       voice: gen.voice,
     });
     res.json({

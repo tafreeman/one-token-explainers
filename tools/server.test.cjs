@@ -4,7 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
+const os = require('node:os');
 const path = require('node:path');
+const { performance } = require('node:perf_hooks');
 const zlib = require('node:zlib');
 const { createApp, isLoopbackAddress, isLoopbackHostname } = require('../server.js');
 
@@ -237,4 +239,90 @@ test('everyday/index.html defers all external scripts and omits unused scene-dia
   const blocking = scriptTags.filter((attrs) => /\bsrc=/i.test(attrs) && !/\b(?:defer|async)\b/i.test(attrs));
   assert.deepEqual(blocking, [], 'everyday/index.html should have zero parser-blocking scripts');
   assert.equal(/scene-diagram\.js/i.test(html), false, 'everyday/index.html should not load unused scene-diagram.js');
+});
+
+test('POST /api/tts/synthesize runs audio normalization asynchronously without blocking concurrent GET / and GET /api/tts/status', async () => {
+  const binDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ot-async-tts-bin-'));
+  const savedPath = process.env.PATH;
+  const savedFetch = global.fetch;
+  const savedKey = process.env.ELEVENLABS_API_KEY;
+  const { server, port } = await listen(createApp({ allowRemoteTts: false }));
+
+  try {
+    const ffmpegBin = path.join(binDir, 'ffmpeg');
+    const ffprobeBin = path.join(binDir, 'ffprobe');
+    fs.writeFileSync(
+      ffmpegBin,
+      [
+        '#!/usr/bin/env node',
+        'const fs = require("node:fs");',
+        'const args = process.argv.slice(2);',
+        'setTimeout(() => {',
+        '  if (args.includes("null")) {',
+        '    process.stderr.write(JSON.stringify({ input_i: "-18.0", input_tp: "-2.0", input_lra: "6.0", input_thresh: "-28.0", target_offset: "0.5" }) + "\\n");',
+        '  } else {',
+        '    fs.writeFileSync(args[args.length - 1], Buffer.from("ID3-stub-mp3"));',
+        '  }',
+        '  process.exit(0);',
+        '}, 150);',
+        '',
+      ].join('\n'),
+      { mode: 0o755 }
+    );
+    fs.writeFileSync(
+      ffprobeBin,
+      '#!/usr/bin/env node\nsetTimeout(() => { process.stdout.write("2.500\\n"); process.exit(0); }, 20);\n',
+      { mode: 0o755 }
+    );
+    fs.writeFileSync(path.join(binDir, 'ffmpeg.cmd'), '@node "%~dp0ffmpeg" %*\r\n');
+    fs.writeFileSync(path.join(binDir, 'ffprobe.cmd'), '@node "%~dp0ffprobe" %*\r\n');
+
+    process.env.PATH = `${binDir}${path.delimiter}${savedPath}`;
+    process.env.ELEVENLABS_API_KEY = 'test-only-not-a-key';
+    global.fetch = async () => ({
+      ok: true,
+      arrayBuffer: async () => Buffer.from('ID3-raw-audio').buffer,
+    });
+
+    // Warm up imports so timing reflects only request handling during audio processing.
+    assert.equal((await request(port, '/api/tts/status')).status, 200);
+    assert.equal((await request(port, '/')).status, 200);
+
+    const synthPromise = postJson(port, '/api/tts/synthesize', {
+      text: 'Hello world.',
+      provider: 'elevenlabs',
+      profile: 'journey',
+    }).then((res) => ({ res, doneAt: performance.now() }));
+
+    // Give the server a tick to enter ffmpeg pass 1, then probe concurrent routes.
+    await new Promise((resolve) => setTimeout(resolve, 40));
+
+    const [rootProbe, statusProbe] = await Promise.all([
+      request(port, '/').then((res) => ({ res, doneAt: performance.now() })),
+      request(port, '/api/tts/status').then((res) => ({ res, doneAt: performance.now() })),
+    ]);
+
+    const synth = await synthPromise;
+    assert.equal(synth.res.status, 200);
+    assert.equal(synth.res.headers['content-type'], 'audio/mpeg');
+    assert.equal(synth.res.headers['x-audio-duration'], '2.5');
+
+    assert.equal(rootProbe.res.status, 200);
+    assert.equal(statusProbe.res.status, 200);
+    assert.ok(
+      rootProbe.doneAt < synth.doneAt,
+      `expected GET / (${rootProbe.doneAt.toFixed(1)}ms) to finish before synthesis (${synth.doneAt.toFixed(1)}ms)`
+    );
+    assert.ok(
+      statusProbe.doneAt < synth.doneAt,
+      `expected GET /api/tts/status (${statusProbe.doneAt.toFixed(1)}ms) to finish before synthesis (${synth.doneAt.toFixed(1)}ms)`
+    );
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    process.env.PATH = savedPath;
+    global.fetch = savedFetch;
+    if (savedKey === undefined) delete process.env.ELEVENLABS_API_KEY;
+    else process.env.ELEVENLABS_API_KEY = savedKey;
+    fs.rmSync(binDir, { recursive: true, force: true });
+  }
 });
