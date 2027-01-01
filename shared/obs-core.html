@@ -1084,11 +1084,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wdth,wght@8..144,75..125,300..700&family=Google+Sans+Code:wght@400..700&display=swap" rel="stylesheet" />
 
-  <!-- Three.js r128 bundled locally with fallback guard -->
-  <script src="vendor/three-r128.min.js"></script>
+  <!-- Three.js r160 bundled locally with fallback guard -->
+  <script src="vendor/three-r160.min.js"></script>
   <script src="three-loader.js"></script>
   <script>
-window.obs={};window.obs.ready=new Promise((resolve,reject)=>{window.__obsResolve=resolve;window.__obsReject=reject});window.obs.ready.catch(()=>{});window.__threeReady=ensureJourneyThree('128');window.__threeReady.catch(e=>window.__obsReject(e));
+window.obs={};window.obs.ready=new Promise((resolve,reject)=>{window.__obsResolve=resolve;window.__obsReject=reject});window.obs.ready.catch(()=>{});window.__threeReady=ensureJourneyThree('160');window.__threeReady.catch(e=>window.__obsReject(e));
   </script>
 <link rel="stylesheet" href="suite-theme.css">
 <link rel="stylesheet" href="micro-labs.css">
@@ -2028,7 +2028,7 @@ let gantryShell=null;
         t.repeat.set(repeatX, repeatY);
         // v4 perf: anisotropy per quality tier (16x aniso on 3 bump taps per pixel is the top WARP fill cost)
         t.anisotropy = perfAniso(isColor ? 'color' : 'bump');
-        if (isColor) t.encoding = THREE.sRGBEncoding;
+        if (isColor) t.colorSpace = THREE.SRGBColorSpace;
         return t;
       };
 
@@ -2403,7 +2403,7 @@ let gantryShell=null;
     // Apply glitch-free smooth fade multiplier (0.08..1.0) to a material list & meshes
     // v4 perf: the material loop and the castShadow traversal only run when the fade value (or the
     // group's mesh list) actually changed, instead of every frame for every component and deck.
-    // `transparent` is not part of three r128's program key, so toggling it no longer forces
+    // `transparent` is not part of Three.js's program key, so toggling it no longer forces
     // needsUpdate (which re-resolved ~1,300 programs in one frame on focus enter/exit).
     function applyFadeToMaterials(materials, fadeVal, rootGroup) {
       if (materials.__perfFade !== fadeVal) {
@@ -2552,7 +2552,7 @@ let gantryShell=null;
         const bladeShape = new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))), { depth: 0.025, bevelEnabled: false });
         const bladeMetal = P.custom(GUNMETAL, 0.55, 0.36);
         const irisBlades = addShadow(new THREE.InstancedMesh(bladeShape, bladeMetal, 8));
-        // r128 culls an InstancedMesh by the single blade's bounds at the group origin.
+        // Keep frustum culling disabled so animated iris blades never clip at oblique angles.
         irisBlades.frustumCulled = false;
         irisBlades.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         iris.add(irisBlades);
@@ -3120,8 +3120,8 @@ let gantryShell=null;
           led.position.set(1.56, y0 + 2.92, 0.15);
           grp.add(led);
 
-          const cGreen = trueColor(new THREE.Color(), 0xc49c54);
-          const cRed = trueColor(new THREE.Color(), 0xb8583e);
+          const cGreen = new THREE.Color(0xc49c54);
+          const cRed = new THREE.Color(0xb8583e);
           animHooks.push((t) => {
             const cyc = (t * 0.24) % 1.0;
             caliper.position.y = y0 + 0.65 + ((Math.sin(t * 2.4) + 1) * 0.5) * 1.35;
@@ -3588,7 +3588,7 @@ let gantryShell=null;
               for (let i = 0; i < MOE_N; i++) {
                 const w = lit.get(i) || 0;
                 tmpSkinColor.setHex(idleHex).lerp(activeColor, w ? .55 + .45 * Math.sqrt(w) : 0);
-                slots.setColorAt(i, tmpSkinColor.convertSRGBToLinear());
+                slots.setColorAt(i, tmpSkinColor);
               }
               slots.instanceColor.needsUpdate = true;
             }
@@ -3662,7 +3662,7 @@ let gantryShell=null;
               for (let i = 0; i < MOE_N; i++) {
                 const w = lit.get(i) || 0;
                 tmpSkinColor.setHex(idleHex).lerp(activeColor, w ? .55 + .45 * Math.sqrt(w) : 0);
-                cells.setColorAt(i, tmpSkinColor.convertSRGBToLinear());
+                cells.setColorAt(i, tmpSkinColor);
               }
               cells.instanceColor.needsUpdate = true;
             }
@@ -3873,8 +3873,8 @@ let gantryShell=null;
           const blockedPacket = createPrintedSlab(0.76, 0.34, 0.56, 'ABUSE', '403 BLOCK', '#5c2024', '#ffe3e3', '#e0584e', P);
           grp.add(okPacket, blockedPacket);
 
-          const cPass = trueColor(new THREE.Color(), 0xc49c54);
-          const cBlock = trueColor(new THREE.Color(), 0xb8583e);
+          const cPass = new THREE.Color(0xc49c54);
+          const cBlock = new THREE.Color(0xb8583e);
 
           animHooks.push((t) => {
             piston.position.y = y0 + 0.52 + ((Math.sin(t * 1.9) + 1) * 0.5) * 0.56;
@@ -4923,16 +4923,16 @@ let gantryShell=null;
       }
 
       const tex = new THREE.CanvasTexture(c);
-      tex.encoding = THREE.sRGBEncoding;
+      tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = perfAniso('board');
       return tex;
     }
 
     function buildStudioEnvironment() {
-      hemiLight = new THREE.HemisphereLight(0xf6f3ec, 0x6b665d, 0.96);
+      hemiLight = new THREE.HemisphereLight(0xf6f3ec, 0x6b665d, 3.02);
       scene.add(hemiLight);
 
-      keyLight = new THREE.DirectionalLight(0xfff5e6, 1.56);
+      keyLight = new THREE.DirectionalLight(0xfff5e6, 4.90);
       keyLight.position.set(24, 52, 34);
       keyLight.castShadow = true;
       // v4 perf: 2048² on the high tier (as v3); the quality governor may drop to 1024² under load
@@ -4948,12 +4948,12 @@ let gantryShell=null;
       keyLight.shadow.normalBias = 0.025;
       scene.add(keyLight);
 
-      rimLight = new THREE.DirectionalLight(0xebe8e1, 0.68);
+      rimLight = new THREE.DirectionalLight(0xebe8e1, 2.14);
       rimLight.position.set(-34, 30, -34);
       scene.add(rimLight);
 
       // Warm subtle industrial accent bounce on the central supercomputer core
-      coreWarmLight = new THREE.PointLight(0xffdca8, 0.55, 34, 1.8);
+      coreWarmLight = new THREE.PointLight(0xffdca8, 70, 34, 1.8);
       coreWarmLight.position.set(6, 12, 8);
       // Software tier skips this accent: one more full light pass per fragment (see pbrLib note).
       if (perf.tier !== 'low') scene.add(coreWarmLight);
@@ -5111,7 +5111,7 @@ let gantryShell=null;
       // Four fixed gantry struts share geometry, material and a single draw.
       const masts = addShadow(new THREE.InstancedMesh(
         new THREE.CylinderGeometry(0.18, 0.24, 20.6, 12), Ps.steelDark(), colPts.length), true, false);
-      // r128 culls an InstancedMesh by one mast's bounds at the shell origin, not by its instances.
+      // Keep frustum culling disabled so instanced gantry masts never clip at oblique angles.
       masts.frustumCulled = false;
       gantryShell.add(masts);
       colPts.forEach(([gx, gz], index) => {
@@ -6048,34 +6048,16 @@ let gantryShell=null;
       document.getElementById('statusReadout').textContent = txt;
     }
 
-    // three r128 reads a material's hex as linear light and encodes it again on output, which bleached every colour here:
-    // copper came out pink and dark steel pale grey. The page writes its palette in sRGB, so convert it once, after the
-    // build. The two floors are painted by paintLights().
-    function trueColor(color, hex) {
-      color.setHex(hex);
-      return color.convertSRGBToLinear();
-    }
-    function linearizeColors() {
-      const done = new Set([studioFloorMesh.material, schematicBoardMesh && schematicBoardMesh.material]);
-      scene.traverse(o => (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
-        if (!m || done.has(m)) return;
-        done.add(m);
-        if (m.color) m.color.convertSRGBToLinear();
-        if (m.emissive) m.emissive.convertSRGBToLinear();
-      }));
-      renderer.toneMappingExposure = STUDIO_EXPOSURE;
-    }
-
     // Studio light for the overview, and for a focused part: the house goes down, one warm spot and a cool rim stay.
     // `lights.house` runs 0 (overview) to 1 (focus); animate() eases it and paintLights() mixes the two rigs.
     const STUDIO_EXPOSURE = 1.45, DAY_FLOOR_ENV = 0.35, STAGE_FLOOR_ENV = 0.1; // how much of the studio the floors mirror
     const lights = {
       house: 0,
-      light: { bg: 0xe8e5dc, floor: 0x9a958a, board: 0x9a958a, hemi: 1.05, key: 1.48, rim: 0.68, warm: 0.55 },
-      dark: { bg: 0x0e131b, floor: 0x3a4553, board: 0xffffff, hemi: 0.56, key: 1.24, rim: 0.48, warm: 0.55 },
+      light: { bg: 0xe8e5dc, floor: 0x9a958a, board: 0x9a958a, hemi: 3.30, key: 4.65, rim: 2.14, warm: 70 },
+      dark: { bg: 0x0e131b, floor: 0x3a4553, board: 0xffffff, hemi: 1.76, key: 3.90, rim: 1.51, warm: 70 },
       stage: {
-        light: { bg: 0x18202b, floor: 0x18202b, board: 0x2c3643, hemi: 0.40, key: 0.70, rim: 1.10, warm: 0.10, spot: 2.2 },
-        dark: { bg: 0x0a0e14, floor: 0x0a0e14, board: 0x39434f, hemi: 0.34, key: 0.66, rim: 1.10, warm: 0.10, spot: 2.2 }
+        light: { bg: 0x18202b, floor: 0x18202b, board: 0x2c3643, hemi: 1.55, key: 2.60, rim: 4.20, warm: 15, spot: 135 },
+        dark: { bg: 0x0a0e14, floor: 0x0a0e14, board: 0x39434f, hemi: 1.32, key: 2.45, rim: 4.20, warm: 15, spot: 135 }
       },
       rimDay: new THREE.Color(0xebe8e1), rimStage: new THREE.Color(0x9fc2ff),
       a: new THREE.Color(), b: new THREE.Color()
@@ -6085,10 +6067,9 @@ let gantryShell=null;
       const u = lights.house, mix = (k) => day[k] + (stage[k] - day[k]) * u;
       const tint = (out, from, to) => out.copy(lights.a.setHex(from)).lerp(lights.b.setHex(to), u);
       tint(scene.background, day.bg, stage.bg);
-      // Fog is output-encoded and the backdrop is not, so the stage's fog is given in linear light to meet it.
-      scene.fog.color.copy(lights.a.setHex(day.bg)).lerp(lights.b.setHex(stage.bg).convertSRGBToLinear(), u);
-      studioFloorMesh.material.color.copy(lights.a.setHex(day.floor).convertSRGBToLinear()).lerp(lights.b.setHex(stage.floor).convertSRGBToLinear(), u);
-      if (schematicBoardMesh) schematicBoardMesh.material.color.copy(lights.a.setHex(day.board).convertSRGBToLinear()).lerp(lights.b.setHex(stage.board).convertSRGBToLinear(), u);
+      scene.fog.color.copy(scene.background);
+      tint(studioFloorMesh.material.color, day.floor, stage.floor);
+      if (schematicBoardMesh) tint(schematicBoardMesh.material.color, day.board, stage.board);
       // The floors also mirror the bright studio environment, which no lamp above controls.
       for (const floor of [studioFloorMesh, schematicBoardMesh]) if (floor) floor.material.envMapIntensity = (isLightMode ? DAY_FLOOR_ENV : 1) * (1 - u) + STAGE_FLOOR_ENV * u;
       hemiLight.intensity = mix('hemi');
@@ -7151,21 +7132,30 @@ let gantryShell=null;
     function drawScene(){
       if(perf.antialias){renderer.render(scene,camera);return}
       if(!fxPass){
-        const target=new THREE.WebGLRenderTarget(1,1,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true});
-        target.texture.encoding=renderer.outputEncoding;
+        const rtType=(renderer.capabilities.isWebGL2&&(renderer.extensions.has('EXT_color_buffer_float')||renderer.extensions.has('EXT_color_buffer_half_float')))?THREE.HalfFloatType:THREE.UnsignedByteType;
+        const target=new THREE.WebGLRenderTarget(1,1,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:true,type:rtType});
         const pass=new THREE.Scene(), ortho=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
-        const material=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{source:{value:target.texture},stepUV:{value:new THREE.Vector2()}},
+        const material=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:true,uniforms:{source:{value:target.texture},stepUV:{value:new THREE.Vector2()},uBg:{value:new THREE.Color()}},
           vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-          fragmentShader:`uniform sampler2D source;uniform vec2 stepUV;varying vec2 v;
+          fragmentShader:`uniform sampler2D source;uniform vec2 stepUV;uniform vec3 uBg;varying vec2 v;
+          vec3 fetch(vec2 uv){
+            vec4 s=texture2D(source,uv);
+            vec3 fg=s.a>0.001?s.rgb/s.a:vec3(0.);
+            #ifdef TONE_MAPPING
+              fg=toneMapping(fg);
+            #endif
+            vec3 lin=mix(uBg,fg,s.a);
+            return LinearTosRGB(vec4(lin,1.)).rgb;
+          }
           float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
-          void main(){vec2 d=stepUV;vec3 m=texture2D(source,v).rgb;
-            float a=luma(texture2D(source,v+vec2(-d.x,d.y)).rgb),b=luma(texture2D(source,v+d).rgb);
-            float c=luma(texture2D(source,v-d).rgb),e=luma(texture2D(source,v+vec2(d.x,-d.y)).rgb);
+          void main(){vec2 d=stepUV;vec3 m=fetch(v);
+            float a=luma(fetch(v+vec2(-d.x,d.y))),b=luma(fetch(v+d));
+            float c=luma(fetch(v-d)),e=luma(fetch(v+vec2(d.x,-d.y)));
             vec2 dir=vec2(-(a+b-c-e),a+c-b-e);
             float reduce=max((a+b+c+e)*.03125,.0078125);
             dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+reduce),vec2(-8.),vec2(8.))*d;
-            vec3 x=.5*(texture2D(source,v-dir/6.).rgb+texture2D(source,v+dir/6.).rgb);
-            vec3 y=.5*x+.25*(texture2D(source,v-dir*.5).rgb+texture2D(source,v+dir*.5).rgb);
+            vec3 x=.5*(fetch(v-dir/6.)+fetch(v+dir/6.));
+            vec3 y=.5*x+.25*(fetch(v-dir*.5)+fetch(v+dir*.5));
             float lo=min(luma(m),min(min(a,b),min(c,e))),hi=max(luma(m),max(max(a,b),max(c,e)));
             gl_FragColor=vec4(luma(y)<lo||luma(y)>hi?x:y,1.);}`});
         pass.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),material));fxPass={target,pass,ortho,material};
@@ -7173,7 +7163,13 @@ let gantryShell=null;
       }
       const f=fxPass,w=renderer.domElement.width,h=renderer.domElement.height;
       if(f.target.width!==w||f.target.height!==h){f.target.setSize(w,h);f.material.uniforms.stepUV.value.set(1/w,1/h)}
-      renderer.info.reset();renderer.setRenderTarget(f.target);renderer.render(scene,camera);renderer.setRenderTarget(null);renderer.render(f.pass,f.ortho);
+      const savedBg=scene.background;
+      if(savedBg&&savedBg.isColor)f.material.uniforms.uBg.value.copy(savedBg);
+      scene.background=null;
+      renderer.setClearColor(0x000000,0);
+      renderer.info.reset();renderer.setRenderTarget(f.target);renderer.render(scene,camera);
+      scene.background=savedBg;
+      renderer.setRenderTarget(null);renderer.render(f.pass,f.ortho);
     }
 
     function perfPrepareShadows() {
@@ -7495,7 +7491,7 @@ let gantryShell=null;
               agentCapsuleMat.map = agentCallTex;
               agentCapsuleMat.needsUpdate = true;
             }
-            trueColor(agentCapsuleMat.color, agentCallTex ? 0xffffff : 0xc9a15a);
+            agentCapsuleMat.color.setHex(agentCallTex ? 0xffffff : 0xc9a15a);
             agentCapsuleMat.opacity = 1.0;
             in7DecodeTickBoost = 0.0;
             waveTargets[COMP_BY_ID['IN-8']] = 0.95;
@@ -7512,7 +7508,7 @@ let gantryShell=null;
               agentCapsuleMat.map = targetTex;
               agentCapsuleMat.needsUpdate = true;
             }
-            trueColor(agentCapsuleMat.color, targetTex ? 0xffffff : (u >= 0.5 ? 0xb69554 : 0xc49c54));
+            agentCapsuleMat.color.setHex(targetTex ? 0xffffff : (u >= 0.5 ? 0xb69554 : 0xc49c54));
             agentCapsuleMat.opacity = 1.0;
             in7DecodeTickBoost = 0.0;
             waveTargets[COMP_BY_ID['IN-11']] = 1.0;
@@ -7526,7 +7522,7 @@ let gantryShell=null;
               agentCapsuleMat.map = agentResTex;
               agentCapsuleMat.needsUpdate = true;
             }
-            trueColor(agentCapsuleMat.color, agentResTex ? 0xffffff : 0xb69554);
+            agentCapsuleMat.color.setHex(agentResTex ? 0xffffff : 0xb69554);
             agentCapsuleMat.opacity = 1.0;
             in7DecodeTickBoost = 0.0;
             waveTargets[COMP_BY_ID['IN-6']] = 0.4 + u * 0.6;
@@ -7552,8 +7548,8 @@ let gantryShell=null;
           const y = 20.5 - p * 19.6;
           br.mesh.position.y = y;
           br.mesh.scale.setScalar(0.88 + Math.sin(p * Math.PI) * 0.28);
-          trueColor(br.mat.color, backpropColorHex);
-          trueColor(br.mat.emissive, backpropColorHex);
+          br.mat.color.setHex(backpropColorHex);
+          br.mat.emissive.setHex(backpropColorHex);
           const targetOp = Math.sin(p * Math.PI) * 0.72;
           br.mat.opacity += (targetOp - br.mat.opacity) * damp;
         });
@@ -7626,7 +7622,7 @@ let gantryShell=null;
         // Update machined brass floor ring (Pop-Out Focus or Showcase Wavefront)
         const targetRingOp = isFocused ? 0.88 : (isHovered ? 0.45 : rec.waveHighlight * 0.72);
         rec.focusRingMat.opacity += (targetRingOp - rec.focusRingMat.opacity) * damp;
-        trueColor(rec.focusRingMat.color, 0xc9a15a);
+        rec.focusRingMat.color.setHex(0xc9a15a);
         rec.focusRing.visible = rec.focusRingMat.opacity > PERF_INVISIBLE_OPACITY;
 
         // Run component's mechanical animation hooks:
@@ -8039,7 +8035,7 @@ let gantryShell=null;
     const SKINS = {
       light: {
         bg: 0xf8f7f2, fogDensity: 0.0022, exposure: 0.96, tone: 'aces', shadows: true, shadowOpacity: 0.14,
-        hemiSky: 0xfbf9f4, hemiGround: 0x9b9589, hemi: 0.72, keyCol: 0xfff5e6, key: 1.38, rimCol: 0xdce8f8, rim: 0.66,
+        hemiSky: 0xfbf9f4, hemiGround: 0x9b9589, hemi: 2.26, keyCol: 0xfff5e6, key: 4.34, rimCol: 0xdce8f8, rim: 2.07,
         floor: 'catcher', floorCol: 0xf8f7f2, gridA: 0xdedbd0, gridB: 0xeae7de, envBg: 0xeae7df,
         deck: 0xe7e3d9, plinth: 0xd8d3c7, slate: 0x5c6470, metal: 0xc2bdb2, dark: 0x6e737c, pale: 0xf1eee6,
         brass: 0xb88b3a, copper: 0xc85a32, copper2: 0xdf9c4e, accent: 0x265ce0, accent2: 0x6d5ce8, green: 0x268c64,
@@ -8051,7 +8047,7 @@ let gantryShell=null;
       },
       keynote: {
         bg: 0x151921, fogDensity: 0.0030, exposure: 1.02, tone: 'aces', shadows: true, shadowOpacity: 0.45,
-        hemiSky: 0xdbe2f4, hemiGround: 0x202530, hemi: 0.66, keyCol: 0xfff3e2, key: 1.34, rimCol: 0x9ab0e8, rim: 0.90,
+        hemiSky: 0xdbe2f4, hemiGround: 0x202530, hemi: 2.95, keyCol: 0xfff3e2, key: 5.30, rimCol: 0x9ab0e8, rim: 3.80,
         floor: 'solid', floorCol: 0x13171f, gridA: 0x2a303c, gridB: 0x1e232d, envBg: 0x1f242e,
         deck: 0x262c37, plinth: 0x313845, slate: 0x454e5e, metal: 0x8690a0, dark: 0x3d4452, pale: 0xcdd2dc,
         brass: 0xc9a15a, copper: 0xd9683c, copper2: 0xe6a85c, accent: 0x6c7dff, accent2: 0x9b7bff, green: 0x45b08a,
@@ -8063,7 +8059,7 @@ let gantryShell=null;
       },
       blueprint: {
         bg: 0x0F3358, fogDensity: 0.0026, exposure: 1.0, tone: 'none', shadows: false, shadowOpacity: 0,
-        hemiSky: 0xffffff, hemiGround: 0x6d87a3, hemi: 0.78, keyCol: 0xffffff, key: 0.42, rimCol: 0xc9d8ea, rim: 0.18,
+        hemiSky: 0xffffff, hemiGround: 0x6d87a3, hemi: 2.45, keyCol: 0xffffff, key: 1.32, rimCol: 0xc9d8ea, rim: 0.57,
         floor: 'basic', floorCol: 0x0F3358, gridA: 0x3a6592, gridB: 0x1d4670, envBg: 0x0F3358,
         deck: 0x123b62, plinth: 0x15406a, slate: 0x194670, metal: 0x1f4f7c, dark: 0x173d64, pale: 0x2a5b88,
         brass: 0x8c754d, copper: 0x82594a, copper2: 0x9c7b52, accent: 0xc4a065, accent2: 0xd9b878, green: 0x245582,
@@ -8108,7 +8104,7 @@ let gantryShell=null;
         default: break;
       }
       if (hex === null || hex === undefined) return tok.metal;
-      tmpSkinColor.setHex(hex).getHSL(tmpHSL);
+      tmpSkinColor.setHex(hex, THREE.NoColorSpace).getHSL(tmpHSL);
       if (tmpHSL.s < 0.2) {
         if (tmpHSL.l < 0.2) return tok.plinth;
         if (tmpHSL.l < 0.42) return tok.slate;
@@ -8126,7 +8122,7 @@ let gantryShell=null;
     function isBrassy(role, hex) {
       if (role === 'brass' || role === 'copper' || role === 'accent' || role === 'ledAmber') return true;
       if (role !== 'custom' || hex === null || hex === undefined) return false;
-      tmpSkinColor.setHex(hex).getHSL(tmpHSL);
+      tmpSkinColor.setHex(hex, THREE.NoColorSpace).getHSL(tmpHSL);
       const h = tmpHSL.h * 360;
       return tmpHSL.s >= 0.2 && (h < 70 || h >= 330);
     }
@@ -8255,7 +8251,7 @@ let gantryShell=null;
         if (o.userData.customEdge) { o.material = o.userData.customEdge === 'B' ? edgeMatB : edgeMatW; edgeList.push(o); return; }
         if(!o.visible || !o.isMesh || o.isInstancedMesh || o.userData.noEdges || !o.geometry || (!o.userData.perfBatch && !o.geometry.type.startsWith('Box'))) return;
         const t = o.geometry.type;
-        if (t === 'TubeGeometry' || t === 'TubeBufferGeometry' || t === 'PlaneGeometry' || t === 'PlaneBufferGeometry' || t === 'RingGeometry' || t === 'RingBufferGeometry' || t === 'SphereGeometry' || t === 'SphereBufferGeometry') return;
+        if (t === 'TubeGeometry' || t === 'PlaneGeometry' || t === 'RingGeometry' || t === 'SphereGeometry') return;
         if (o === studioFloorMesh) return;
         meshes.push(o);
       });
@@ -8276,15 +8272,15 @@ let gantryShell=null;
     function makeGrid(tok) {
       if (skinGrid) { scene.remove(skinGrid); skinGrid.geometry.dispose(); skinGrid.material.dispose(); }
       skinGrid = new THREE.GridHelper(150, 75,
-        new THREE.Color(tok.gridA).convertSRGBToLinear(), new THREE.Color(tok.gridB).convertSRGBToLinear());
+        new THREE.Color(tok.gridA), new THREE.Color(tok.gridB));
       skinGrid.position.y = 0.005;
       skinGrid.material.toneMapped = false;
       scene.add(skinGrid);
     }
 
     function lerpHex(a, b, t, out) {
-      tmpSkinColor.setHex(a).convertSRGBToLinear();
-      tmpSkinColor2.setHex(b).convertSRGBToLinear();
+      tmpSkinColor.setHex(a);
+      tmpSkinColor2.setHex(b);
       return out.copy(tmpSkinColor).lerp(tmpSkinColor2, t);
     }
 
@@ -8298,16 +8294,16 @@ let gantryShell=null;
       document.documentElement.dataset.skin = dName;
       const lerpN = (x, y) => x + (y - x) * t;
 
-      // backdrop: clear color is not output-encoded, fog is (so convert fog to linear)
-      tmpSkinColor.setHex(A.bg); tmpSkinColor2.setHex(B.bg);
-      scene.background.copy(tmpSkinColor).lerp(tmpSkinColor2, t);
-      lerpHex(A.bg, B.bg, t, scene.fog.color);
+      // Both scene.background and scene.fog.color are managed in linear-sRGB and output-encoded in r160.
+      lerpHex(A.bg, B.bg, t, scene.background);
+      scene.fog.color.copy(scene.background);
       scene.fog.density = lerpN(A.fogDensity, B.fogDensity);
       document.documentElement.style.background = '#' + scene.background.getHexString();
 
       const toneWanted = D.tone === 'none' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
       const toneChanged = renderer.toneMapping !== toneWanted;
       renderer.toneMapping = toneWanted;
+      if (fxPass && toneChanged) fxPass.material.needsUpdate = true;
       renderer.toneMappingExposure = lerpN(A.exposure, B.exposure);
 
       hemiLight.color.setHex(A.hemiSky).lerp(tmpSkinColor.setHex(B.hemiSky), t);
@@ -8683,18 +8679,18 @@ let gantryShell=null;
         perf.viewW = canvas.clientWidth || w;
         perf.viewH = canvas.clientHeight || h;
         renderer.shadowMap.enabled = true;
-        // PCFSoft kept: in r128 it is 16 taps vs PCF's 17, so PCF would not be cheaper
+        // PCFSoftShadowMap kept for soft architectural shadows on Three.js r160
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         // v4 perf: the shadow map is re-rendered only when a caster moved (see perfPrepareShadows)
         renderer.shadowMap.autoUpdate = false;
         renderer.shadowMap.needsUpdate = true;
-        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.05;
         try { maxAniso = Math.max(4, renderer.capabilities.getMaxAnisotropy()); } catch (e) { /* keep default */ }
         perfConfigureAniso();
         // v4 perf: one explicit matrix update per frame in animate() instead of a second one inside render()
-        scene.autoUpdate = false;
+        scene.matrixWorldAutoUpdate = false;
         if (perf.tier === 'low' && typeof renderer.setOpaqueSort === 'function') {
           // Front-to-back opaque order maximizes early depth rejection on fill-bound rasterizers
           renderer.setOpaqueSort((a, b) => (a.groupOrder - b.groupOrder) || (a.renderOrder - b.renderOrder) || (a.z - b.z) || (a.id - b.id));
@@ -8723,7 +8719,7 @@ let gantryShell=null;
         buildStudioEnvironment();
         buildAll31Components();
         buildAllConduitsAndShowcases();
-        linearizeColors();
+        renderer.toneMappingExposure = STUDIO_EXPOSURE;
         // v4 perf: merge the unanimated parts of every assembly (guarded per frame, see perfGuardBatches)
         perfBuildStaticBatches();
         perfInitGpuTimer();

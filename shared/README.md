@@ -18,7 +18,7 @@ This folder holds the code, data and media that more than one page uses. The pag
 | `concept-map.js` | The single table mapping lesson steps to Observatory codes (TR-2, MD-2d, IN-9) and to the seven Inspect panels. Labels, lesson-stage tags, and deep links all read it. Load it before `concept-registry.js`. | Home page, Labs, Observatory |
 | `concept-registry.js` | The seven concepts, their aliases and `#concept=` hash parsing, built on `concept-map.js`. | Home page, Labs, Observatory |
 | `suite-nav.js` and `.css`, `theme-tokens.js`, `suite-theme.css` | The header with the **Appendix** link, and the shared colors. | Appendix pages; `theme-tokens.js` also serves the home page |
-| `three-loader.js`, `vendor/`, `fonts/` | Bundled Three.js r160 and r128 with pinned download mirrors, and the bundled fonts. | Every page with 3D scenes. The fonts serve the home page, Labs, `scenes/`, Sources and the Narration studio |
+| `three-loader.js`, `vendor/`, `fonts/` | Bundled Three.js r160 with pinned download mirrors, and the bundled fonts. | Every page with 3D scenes. The fonts serve the home page, Labs, `scenes/`, Sources and the Narration studio |
 
 ## 3D Observatory: `obs-core.html`
 
@@ -29,7 +29,7 @@ The Observatory reads its starting state from the address, so you can link to on
 - **Motion and drawing options:** `rm=1` turns off motion, `perf=1` shows frame times, `quality=high`, `low` or `auto` picks the detail, and `pr` sets the pixel ratio. The rest are listed beside `PERF_QS` in the file.
 - **Concept links:** `obs-core.html#concept=tokenization` pauses the tour, flies to the matching component (TR-2), selects it in the index and opens its description. With `?from=reader` it also starts with the index collapsed and the light skin.
 - **Labels:** components are named by code and name ("TR-2 · Tokenizer"), and the lesson-stage tag ("Lesson 02") comes from `concept-map.js`. TR-4, TR-7 and IN-12 have no tag.
-- **Depends on:** Three.js r128 bundled in `vendor/`, and Google Sans Flex and Google Sans Code from Google Fonts, with system fonts when you are offline.
+- **Depends on:** Three.js r160 bundled in `vendor/`, and Google Sans Flex and Google Sans Code from Google Fonts, with system fonts when you are offline.
 
 ## Component labs
 
