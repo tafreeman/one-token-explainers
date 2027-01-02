@@ -1250,15 +1250,57 @@ HOST=127.0.0.1 npm start</code></pre></li>
 
   const stageEl = $('stage'), stage2d = $('stage2d'), slot3d = $('slot3d');
   let stageRect = { left: 0, top: 0, width: 1, height: 1 };
-  let stageRectDirty = true;
-  let stageRectScrollY = NaN;
+  let stageBox = null;
+  let stageBoxDirty = true;
+  let stageBoxMeasureGen = -1;
   const wideMq = matchMedia('(min-width: 900px)');
   let isWideViewport = wideMq.matches;
   const focusLabCache = new Map();
-  function refreshStageRect() {
-    stageRect = stage2d.getBoundingClientRect();
-    stageRectScrollY = scrollY;
-    stageRectDirty = false;
+
+  function findStickyAncestor(node) {
+    if (typeof getComputedStyle !== 'function') return null;
+    for (let p = node.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+      const pos = getComputedStyle(p).position;
+      if (pos === 'sticky' || pos === 'fixed') return { el: p, pos };
+    }
+    return null;
+  }
+
+  function stageRectAt(y = scrollY, sx = window.scrollX || 0) {
+    if (!stageBox) return { left: 0, top: 0, width: 1, height: 1 };
+    if (stageBox.fixed) return { left: stageBox.left, top: stageBox.top, width: stageBox.width, height: stageBox.height };
+    if (window.JourneyRoll && window.JourneyRoll.viewportBoxAt) {
+      return window.JourneyRoll.viewportBoxAt(stageBox, y, sx) || { left: stageBox.left - sx, top: (stageBox.top || 0) - y, width: stageBox.width, height: stageBox.height };
+    }
+    if (stageBox.sticky) {
+      const wrapDocTop = clamp(y + stageBox.stickyTop, stageBox.minTop, stageBox.maxTop);
+      return { left: stageBox.left - sx, top: wrapDocTop - y + stageBox.offsetY, width: stageBox.width, height: stageBox.height };
+    }
+    return { left: stageBox.left - sx, top: stageBox.top - y, width: stageBox.width, height: stageBox.height };
+  }
+
+  function refreshStageRect(y = scrollY, sx = window.scrollX || 0, measureGen = stageBoxMeasureGen) {
+    const dr = stage2d.getBoundingClientRect();
+    const ancestor = findStickyAncestor(stage2d);
+    if (ancestor && ancestor.pos === 'fixed') {
+      stageBox = { fixed: true, left: dr.left, top: dr.top, width: dr.width, height: dr.height };
+    } else if (ancestor && ancestor.pos === 'sticky' && ancestor.el.parentElement) {
+      const cs = getComputedStyle(ancestor.el);
+      const wr = ancestor.el.getBoundingClientRect();
+      const gr = ancestor.el.parentElement.getBoundingClientRect();
+      const stickyTop = parseFloat(cs.top) || 0;
+      const minTop = gr.top + y;
+      const maxTop = Math.max(minTop, gr.bottom + y - wr.height);
+      stageBox = {
+        sticky: true, left: dr.left + sx, width: dr.width, height: dr.height,
+        minTop, maxTop, stickyTop, offsetY: dr.top - wr.top
+      };
+    } else {
+      stageBox = { sticky: false, left: dr.left + sx, top: dr.top + y, width: dr.width, height: dr.height };
+    }
+    stageBoxMeasureGen = measureGen;
+    stageBoxDirty = false;
+    stageRect = stageRectAt(y, sx);
   }
 
   // Quick and Story: the drawings, their captions and the travelling token (shared/journey-roll.js, loaded with those paths).
@@ -1376,7 +1418,8 @@ HOST=127.0.0.1 npm start</code></pre></li>
     $('mobFlip').setAttribute('aria-pressed', String(fig.mob3d));
     $('mobFlip').textContent = fig.mob3d ? '2D' : '3D';
     stageEl.classList.toggle('mob-3d', canFlip && fig.mob3d);
-    stageRectDirty = true;
+    stageBoxDirty = true;
+    focusObstaclesDirty = true;
     if (rolling()) rollStage.mirror();
     looks?.lesson(fig.three, fig.stop?.id, state.path?.token, fig.mob3d);
   }
@@ -1415,9 +1458,10 @@ HOST=127.0.0.1 npm start</code></pre></li>
     }
     fig.three = three;
     fig.stop = s;
-    stageRectDirty = true;
+    stageBoxDirty = true;
+    focusObstaclesDirty = true;
     const focus = window.OneTokenFocus ? window.OneTokenFocus.entryFor(v) : null;
-    if (focus !== fig.focus) { fig.focus = focus; focusLab.textContent = focus ? focus.label : ''; focusEl.classList.remove('is-in'); }
+    if (focus !== fig.focus) { fig.focus = focus; focusLab.textContent = focus ? focus.label : ''; focusEl.classList.remove('is-in'); focusNameDirty = true; }
     syncMobFlip();
     $('figHead').classList.remove('swap'); void $('figHead').offsetWidth; $('figHead').classList.add('swap');
     kickFrame();
@@ -1453,8 +1497,13 @@ HOST=127.0.0.1 npm start</code></pre></li>
   focusEl.hidden = true;
   focusEl.append(focusLab);
   stage2d.append(focusEl);
-  const focusBox = { x: 0, y: 0, w: 0, h: 0, set: false, of: null, name: null, namedAt: 0 };
-  const NAME_CHECK_MS = 600; // while playing, how often the callout's name checks that the drawing has not moved under it
+  const focusBox = { x: 0, y: 0, w: 0, h: 0, set: false, of: null, name: null };
+  let focusObstaclesCache = null;
+  let focusObstaclesDirty = true;
+  let focusNameDirty = true;
+  let wasRollTravelling = false;
+  let scrollSettleTimer = 0;
+  const SCROLL_SETTLE_MS = 180;
 
   function focusLabKey(label) {
     return `${isWideViewport ? 1 : 0}:${label || ''}`;
@@ -1475,27 +1524,41 @@ HOST=127.0.0.1 npm start</code></pre></li>
     return { w: Math.max(40, (label ? label.length : 0) * (isWideViewport ? 7.8 : 7.2) + 18), h: isWideViewport ? 22 : 21 };
   }
 
-  function placeFocus(dt, preCtm, preLabSize, preObstacles, preNow) {
+  function projectFocusBox(box, svgBox, viewBox, fallbackCtm) {
+    if (!svgBox || !box) return null;
+    const [x, y, w, h] = box;
+    const projected = window.JourneyRoll && window.JourneyRoll.projectAnchor
+      ? window.JourneyRoll.projectAnchor(svgBox, viewBox, { x, y, w, h })
+      : null;
+    if (projected) return projected;
+    if (fallbackCtm) {
+      const left = svgBox.left + fallbackCtm.a * x + fallbackCtm.c * y + fallbackCtm.e;
+      const top = svgBox.top + fallbackCtm.b * x + fallbackCtm.d * y + fallbackCtm.f;
+      const right = svgBox.left + fallbackCtm.a * (x + w) + fallbackCtm.c * (y + h) + fallbackCtm.e;
+      const bottom = svgBox.top + fallbackCtm.b * (x + w) + fallbackCtm.d * (y + h) + fallbackCtm.f;
+      return { left, top, width: right - left, height: bottom - top };
+    }
+    return null;
+  }
+
+  function placeFocus(dt, svgBox, viewBox, fallbackCtm, preLabSize, preObstacles, shouldPlaceName) {
     const f = fig.focus, d = fig.d2;
-    const ctm = preCtm !== undefined
-      ? preCtm
-      : (f && d && !stageEl.classList.contains('only-3d') && !stageEl.classList.contains('mob-3d') ? d.svg.getScreenCTM() : null);
-    if (!ctm) { focusEl.hidden = true; focusEl.classList.remove('is-in'); focusBox.set = false; return; }
-    const [x, y, w, h] = f.box;
-    const a = new DOMPoint(x, y).matrixTransform(ctm), b = new DOMPoint(x + w, y + h).matrixTransform(ctm);
+    const projected = f && d && svgBox ? projectFocusBox(f.box, svgBox, viewBox, fallbackCtm) : null;
+    if (!projected) { focusEl.hidden = true; focusEl.classList.remove('is-in'); focusBox.set = false; return; }
     const W = stageRect.width, H = stageRect.height, pad = 3;
-    const L = clamp(a.x - stageRect.left, pad, W - pad), T = clamp(a.y - stageRect.top, pad, H - pad);
-    const R = clamp(b.x - stageRect.left, pad, W - pad), B = clamp(b.y - stageRect.top, pad, H - pad);
+    const L = clamp(projected.left - stageRect.left, pad, W - pad);
+    const T = clamp(projected.top - stageRect.top, pad, H - pad);
+    const R = clamp(projected.left + projected.width - stageRect.left, pad, W - pad);
+    const B = clamp(projected.top + projected.height - stageRect.top, pad, H - pad);
     if (R - L < 8 || B - T < 8) { focusEl.hidden = true; focusEl.classList.remove('is-in'); focusBox.set = false; return; }
     // Use obstacles sampled in the pre-write read phase so placeFocus() performs only writes.
-    const now = preNow !== undefined ? preNow : performance.now(), same = focusBox.of === f;
-    const shouldPlaceName = preObstacles !== undefined ? preObstacles !== null : (!same || !shouldAnimate() || now - focusBox.namedAt > NAME_CHECK_MS);
-    if (shouldPlaceName) {
-      const labSize = preLabSize || readFocusLabSize(f.label);
+    const same = focusBox.of === f;
+    if (shouldPlaceName && preObstacles) {
+      const labSize = preLabSize || { w: Math.max(40, (f.label ? f.label.length : 0) * (isWideViewport ? 7.8 : 7.2) + 18), h: isWideViewport ? 22 : 21 };
       const box = { x: L, y: T, w: R - L, h: B - T }, kept = same && focusBox.name ? { x: L + focusBox.name.x, y: T + focusBox.name.y } : null;
       const at = rollStage.placeName(box, labSize, stageRect, kept, preObstacles);
       if (at) focusBox.name = { x: at.x - L, y: at.y - T };
-      focusBox.of = f; focusBox.namedAt = now;
+      focusBox.of = f;
     }
     // Glide between beats while playing; snap when paused or reduced, since no further frame will run.
     const k = focusBox.set && shouldAnimate() ? 1 - Math.exp(-(dt || 0.016) * 9) : 1;
@@ -1513,24 +1576,45 @@ HOST=127.0.0.1 npm start</code></pre></li>
   function frame(now) {
     fig.raf = 0;
     if (!state.path || !fig.stop || document.hidden) return;
-    const rm = isReduced();
     const dt = fig.lastNow ? Math.min(0.1, (now - fig.lastNow) / 1000) : 0.016;
     fig.lastNow = now;
     if (fig.next && rollStage.crossed) { const s = fig.next; fig.next = null; applyFigure(s); }
     const prog = clipProgress();
-    syncTransport();
     const v = fig.stop.vis;
-
-    // Read phase: refresh stage geometry, SVG CTM, focus label dimensions, and callout obstacles before any writes.
     const isRolling = rolling();
-    if (stageRectDirty || (isRolling && scrollY !== stageRectScrollY)) refreshStageRect();
-    const f = fig.focus, d = fig.d2;
-    const focusCtm = f && d && !stageEl.classList.contains('only-3d') && !stageEl.classList.contains('mob-3d') ? d.svg.getScreenCTM() : null;
-    const focusLabSize = focusCtm ? readFocusLabSize(f.label) : null;
-    const needName = Boolean(focusCtm && isRolling && (focusBox.of !== f || !shouldAnimate() || now - focusBox.namedAt > NAME_CHECK_MS));
-    const focusObstacles = needName ? rollStage.readNameObstacles(stageRect) : null;
+    const animating = shouldAnimate();
 
-    const settling = isRolling && rollStage.frame(now, dt, { i: state.i, prog }, shouldAnimate());
+    // Read phase: execute all layout and geometry reads strictly before any DOM writes.
+    const y = scrollY, sx = window.scrollX || 0;
+    const rollTravelling = isRolling && rollStage.travelling;
+    if (wasRollTravelling && !rollTravelling) focusObstaclesDirty = true;
+    wasRollTravelling = rollTravelling;
+
+    const rollGeo = isRolling && rollStage.readLiveGeometry ? rollStage.readLiveGeometry(y, sx) : null;
+    if (stageBoxDirty || (rollGeo && rollGeo.measureGen !== stageBoxMeasureGen)) {
+      refreshStageRect(y, sx, rollGeo ? rollGeo.measureGen : stageBoxMeasureGen);
+      focusObstaclesDirty = true;
+    } else {
+      stageRect = stageRectAt(y, sx);
+    }
+
+    const f = fig.focus, d = fig.d2;
+    const showFocus = Boolean(f && d && !stageEl.classList.contains('only-3d') && !stageEl.classList.contains('mob-3d'));
+    const focusSvgBox = showFocus && rollGeo ? rollGeo.svgBox : null;
+    const focusLabSize = focusSvgBox ? readFocusLabSize(f.label) : null;
+    const needObstacles = Boolean(focusSvgBox && (focusObstaclesDirty || !focusObstaclesCache || focusBox.of !== f));
+    if (needObstacles) {
+      focusObstaclesCache = rollStage.readNameObstacles(stageRect);
+      focusObstaclesDirty = false;
+      focusNameDirty = true;
+    }
+    const shouldPlaceName = Boolean(focusSvgBox && (focusNameDirty || focusBox.of !== f));
+    const focusObstacles = shouldPlaceName ? focusObstaclesCache : null;
+
+    // Write phase: transport dock, rolling drawings/token, 3D stage pool, and focus callout.
+    syncTransport();
+
+    const settling = isRolling && rollStage.frame(now, dt, { i: state.i, prog }, animating);
 
     const narrowBandHidden = v.mode === '2d' && v.band && !isWideViewport && !fig.mob3d;
     if (fig.three && pool) {
@@ -1568,7 +1652,11 @@ HOST=127.0.0.1 npm start</code></pre></li>
         pool.sync(st);
       }
     }
-    placeFocus(dt, focusCtm, focusLabSize, focusObstacles, now);
+
+    // Pure attribute read (no layout) picks up any viewBox pan written by rollStage.frame() (e.g. ch4).
+    const focusViewBox = focusSvgBox ? (d.svg.getAttribute('viewBox') || rollGeo.viewBox) : null;
+    placeFocus(dt, focusSvgBox, focusViewBox, rollGeo ? rollGeo.fallbackCtm : null, focusLabSize, focusObstacles, shouldPlaceName);
+    if (shouldPlaceName) focusNameDirty = false;
     // Zero-idle-RAF invariant: reschedule ONLY while actively animating (never when paused, finished, hidden, autoplay-blocked, or
     // reduced-motion), or while a rolling page is still settling after the reader's own scroll.
     if (shouldAnimate() || (settling && !document.hidden)) {
@@ -1580,9 +1668,16 @@ HOST=127.0.0.1 npm start</code></pre></li>
     const h = $('figure').getBoundingClientRect().height;
     if (h > 0) document.documentElement.style.setProperty('--fig-h', Math.round(h + 12) + 'px');
   };
-  const stageRo = new ResizeObserver(() => {
-    stageRectDirty = true;
-    syncFigHeight();
+  const stageRo = new ResizeObserver((entries) => {
+    stageBoxDirty = true;
+    focusObstaclesDirty = true;
+    for (const entry of entries) {
+      if (entry.target === $('figure')) {
+        const box = entry.borderBoxSize?.[0];
+        const h = box ? box.blockSize : entry.contentRect.height;
+        if (h > 0) document.documentElement.style.setProperty('--fig-h', Math.round(h + 12) + 'px');
+      }
+    }
     kickFrame();
   });
   stageRo.observe(stage2d);
@@ -1598,7 +1693,7 @@ HOST=127.0.0.1 npm start</code></pre></li>
       const prev = focusLabCache.get(key);
       focusLabCache.set(key, { w: lw, h: lh });
       if (!prev || Math.abs(prev.w - lw) > 1.5 || Math.abs(prev.h - lh) > 1.5) {
-        focusBox.namedAt = 0;
+        focusNameDirty = true;
         kickFrame();
       }
     }
@@ -1606,32 +1701,44 @@ HOST=127.0.0.1 npm start</code></pre></li>
   focusLabRo.observe(focusLab);
   wideMq.addEventListener('change', (e) => {
     isWideViewport = e.matches;
-    stageRectDirty = true;
+    stageBoxDirty = true;
+    focusObstaclesDirty = true;
     focusLabCache.clear();
-    focusBox.namedAt = 0;
     kickFrame();
   });
   if (typeof MutationObserver === 'function') {
     new MutationObserver(() => {
-      stageRectDirty = true;
+      stageBoxDirty = true;
+      focusObstaclesDirty = true;
       focusLabCache.clear();
-      focusBox.namedAt = 0;
       kickFrame();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
   document.fonts?.ready.then(() => {
-    stageRectDirty = true;
+    stageBoxDirty = true;
+    focusObstaclesDirty = true;
     focusLabCache.clear();
-    focusBox.namedAt = 0;
     kickFrame();
   });
-  addEventListener('scroll', () => { stageRectDirty = true; }, { passive: true });
+  function onScrollSettled() {
+    scrollSettleTimer = 0;
+    if (!state.path || document.hidden) return;
+    focusObstaclesDirty = true;
+    kickFrame();
+  }
+  addEventListener('scroll', () => {
+    if (rolling() && rollStage.travelling) return;
+    if (scrollSettleTimer) clearTimeout(scrollSettleTimer);
+    scrollSettleTimer = setTimeout(onScrollSettled, SCROLL_SETTLE_MS);
+  }, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      if (scrollSettleTimer) { clearTimeout(scrollSettleTimer); scrollSettleTimer = 0; }
       cancelFigRaf();
       if (rolling()) rollStage.settle();
     } else {
-      stageRectDirty = true;
+      stageBoxDirty = true;
+      focusObstaclesDirty = true;
       kickFrame();
     }
   });
