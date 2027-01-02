@@ -115,6 +115,7 @@ html[data-theme="schematic"] .index li a[aria-current="true"] { border-radius: v
 <script src="../shared/engine/spatial-models.js"></script>
 <script src="../shared/engine/spatial-materials.js"></script>
 <script src="../shared/engine/scene-spatial.js"></script>
+<script src="../shared/engine/scene-appearance.js"></script>
 <script src="../shared/stage-finish.js"></script>
 <script src="../shared/spine-stage-pool.js"></script>
 <script>
@@ -248,7 +249,7 @@ html[data-theme="schematic"] .index li a[aria-current="true"] { border-radius: v
       syncRaf = 0;
     }
     pool.sync({
-      slot, skin: 'light', settings: {}, ...scene.state,
+      slot, settings: {}, ...scene.state,
       localT: position(),
       narrated: true, // the scene follows this page's clock, not the scroll position
       reducedMotion: reduced.matches

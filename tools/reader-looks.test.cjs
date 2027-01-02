@@ -48,6 +48,7 @@ test('theme resolution validates every level and permits explicit Original overr
   assert.equal(bootstrap.key, 'one-token.reader.theme');
   assert.deepEqual(bootstrap.themes, ['original', 'studio', 'schematic']);
   assert.equal(bootstrap.name('studio'), 'Studio');
+  assert.equal(bootstrap.getStagePalette(), null);
   assert.equal(bootstrap.resolve, resolve);
   assert.equal(resolve(), 'original');
   assert.equal(resolve('original', 'studio', 'schematic'), 'original');
@@ -55,6 +56,141 @@ test('theme resolution validates every level and permits explicit Original overr
   assert.equal(resolve('unknown', 'schematic', 'studio'), 'schematic');
   assert.equal(resolve('', 'toString', 'studio'), 'studio');
   assert.equal(resolve(null, '__proto__', 'invalid'), 'original');
+});
+
+test('theme-bootstrap getStagePalette reads --stage-* tokens, caches per theme, and returns null for Original', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const src = fs.readFileSync(path.resolve(__dirname, '../shared/theme-bootstrap.js'), 'utf8');
+  const tokens = {
+    studio: {
+      paper: '#080e1a', ink: '#f5f7ff', minor: '#b9c5dc', thread: '#a4c5ff', wire: '#679dff',
+      hot: '#ff612c', case: '#242e3e', deck: '#68788f', lines: '#303e55', floor: '#09101d',
+      key: '#fff1e0', rim: '#94c4ff', cache: '#eac27c', tool: '#76d9b0', fault: '#ff9879',
+      light: '2.35', edge: '1.45', glass: '.11', gain: '1.18', width: '2'
+    },
+    schematic: {
+      paper: '#f6f5ee', ink: '#142239', minor: '#44556e', thread: '#1c2d42', wire: '#1e4ec8',
+      hot: '#d53712', case: '#fffef9', deck: '#b7c9df', lines: '#b2c0d2', floor: '#f6f5ee',
+      key: '#ffffff', rim: '#eff5ff', cache: '#855d14', tool: '#1c6b4c', fault: '#9e3e22',
+      light: '1.5', edge: '.65', glass: '.065', gain: '1', width: '1.7'
+    }
+  };
+  let cssLoaded = true;
+  const html = { dataset: {} };
+  const sandbox = {
+    URLSearchParams,
+    location: { search: '?theme=studio' },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    document: { documentElement: html },
+    getComputedStyle() {
+      const map = cssLoaded ? (tokens[html.dataset.theme] || {}) : {};
+      return {
+        getPropertyValue(prop) {
+          const name = prop.startsWith('--stage-') ? prop.slice(8) : '';
+          return map[name] || '';
+        }
+      };
+    }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(src, sandbox, { filename: 'shared/theme-bootstrap.js' });
+  const api = sandbox.OneTokenThemeBootstrap;
+
+  // Missing stylesheet returns null without caching null
+  cssLoaded = false;
+  assert.equal(api.getStagePalette(), null);
+  cssLoaded = true;
+
+  const studio = api.getStagePalette();
+  assert.equal(studio.theme, 'studio');
+  assert.equal(studio.paper, '#080e1a');
+  assert.equal(studio.light, 2.35);
+  assert.equal(studio.width, 2);
+  assert.ok(Object.isFrozen(studio));
+  assert.equal(api.getStagePalette(), studio, 'repeated reads return cached palette reference');
+
+  api.setTheme('schematic');
+  const schematic = api.getStagePalette();
+  assert.equal(schematic.theme, 'schematic');
+  assert.equal(schematic.paper, '#f6f5ee');
+  assert.equal(schematic.light, 1.5);
+  assert.notEqual(schematic, studio);
+
+  api.setTheme('original');
+  assert.equal(api.getStagePalette(), null);
+});
+
+test('ReaderLooks.configure sets explicit state.palette = null in Original mode', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const src = fs.readFileSync(path.resolve(__dirname, '../shared/reader-looks.js'), 'utf8');
+  const makeEl = () => ({
+    hidden: false,
+    className: '',
+    dataset: {},
+    setAttribute() {},
+    toggleAttribute() {},
+    querySelectorAll: () => [],
+    remove() {},
+    append() {}
+  });
+  const els = {
+    modelHero: makeEl(),
+    heroSlot: makeEl(),
+    lessonTools: makeEl(),
+    slot3d: makeEl()
+  };
+  let onPickerChange = null;
+  let currentPalette = null;
+  const sandbox = {
+    OneTokenThemeBootstrap: {
+      themes: ['original', 'studio', 'schematic'],
+      valid: v => ['original', 'studio', 'schematic'].includes(v) ? v : null,
+      resolve: (q, s, d) => q || s || d || 'original',
+      getStagePalette: () => currentPalette,
+      mountPicker(_target, opts) { onPickerChange = opts.onChange; }
+    },
+    OneTokenModelSpec: { get: () => 61 },
+    document: {
+      getElementById: id => els[id] || makeEl(),
+      createElement: () => makeEl()
+    },
+    matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
+    IntersectionObserver: class { observe() {} disconnect() {} },
+    addEventListener() {}
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(src, sandbox, { filename: 'shared/reader-looks.js' });
+  const looks = sandbox.ReaderLooks.mount({
+    ensure3d: async () => false,
+    ensurePool: () => null,
+    hide3d() {},
+    kickFrame() {},
+    isReduced: () => true,
+    loadModel: async () => {}
+  });
+
+  const state = { engine: 'studio' };
+  looks.configure(state, false, 0, { dur: 1, cues: [] }, false, null);
+  assert.ok(Object.hasOwn(state, 'palette'), 'Original mode explicitly owns state.palette');
+  assert.equal(state.palette, null);
+
+  // Switching to Studio populates state.palette; switching back to Original sets it to null again.
+  currentPalette = Object.freeze({ theme: 'studio', paper: '#080e1a' });
+  onPickerChange('studio');
+  const studioState = { engine: 'studio' };
+  looks.configure(studioState, false, 0, { dur: 1, cues: [] }, false, null);
+  assert.equal(studioState.palette, currentPalette);
+
+  currentPalette = null;
+  onPickerChange('original');
+  const restoredState = { engine: 'studio' };
+  looks.configure(restoredState, false, 0, { dur: 1, cues: [] }, false, null);
+  assert.ok(Object.hasOwn(restoredState, 'palette'));
+  assert.equal(restoredState.palette, null);
 });
 
 test('suite-nav exports mountNav cleanly in Node without a DOM', () => {
