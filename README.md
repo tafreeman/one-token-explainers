@@ -106,7 +106,7 @@ Then open <http://localhost:8000/>. Every lesson page works this way, and only t
 
 ### Offline use
 
-Each page loads a bundled copy of Three.js from `shared/vendor/` (r160 for the main pages, r128 for the Observatory), so the 3D views work offline. If that file is missing, [`shared/three-loader.js`](shared/three-loader.js) tries three content delivery networks in order: cdnjs, unpkg, then jsDelivr. Each download is checked with a subresource integrity hash, a fingerprint of the expected file.
+Each page loads a bundled copy of Three.js r160 from `shared/vendor/`, so the 3D views work offline. If that file is missing, [`shared/three-loader.js`](shared/three-loader.js) tries three content delivery networks in order: cdnjs, unpkg, then jsDelivr. Each download is checked with a subresource integrity hash, a fingerprint of the expected file.
 
 Fonts are bundled in `shared/fonts/`, with system fonts as the fallback. The Plain-Language Guide uses system fonts for its text, and the Observatory loads its two typefaces from Google Fonts, or uses system fonts when you are offline.
 
@@ -202,7 +202,7 @@ The project is active, and the package version is 2.0.0 (`package.json`). Change
 ## Credits
 
 - **Narration:** [ElevenLabs](https://elevenlabs.io/) `eleven_v4`. Quick, Story and Deep use the voice Alice (`Xb7hH8MSUJpSbSDYk0k2`), and the Plain-Language Guide uses voice `HUhzc6T3O7ac6SwrrqL2`. Google Gemini TTS (`gemini-3.8-flash-tts`) is supported for new recordings.
-- **3D:** [Three.js](https://threejs.org/), bundled as r160 (main pages) and r128 (Observatory). The Three.js MIT license is in [`shared/vendor/THREE-LICENSE.txt`](shared/vendor/THREE-LICENSE.txt).
+- **3D:** [Three.js](https://threejs.org/), bundled as r160. The Three.js MIT license is in [`shared/vendor/THREE-LICENSE.txt`](shared/vendor/THREE-LICENSE.txt).
 - **Fonts:** Martian Mono and Roboto Flex, bundled as WOFF2 in `shared/fonts/` under the SIL Open Font License (the license text is in the same folder). The Observatory loads Google Sans Flex and Google Sans Code from Google Fonts.
 
 ## Fact sources

@@ -3,7 +3,6 @@
    Every mirror serves the same bytes as shared/vendor, so one SRI hash per revision
    guards all three against a compromised or altered CDN copy. */
 const JOURNEY_THREE_SRI = {
-  '128': 'sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu',
   '160': 'sha384-qOkzR5Ke/XkQxuGVJ9hpFEpDlcoLtWwVYhnJf06cLIZa2vaIptSqaubivErzmD5O',
 };
 const JOURNEY_THREE_TIMEOUT_MS = 8000;
@@ -13,9 +12,8 @@ async function ensureJourneyThree(revision) {
   const ready = () => window.THREE?.REVISION === revision;
   if (ready()) return window.THREE;
   const version = '0.' + revision + '.0';
-  const cdnVersion = revision === '128' ? 'r128' : version;
   const mirrors = [
-    'https://cdnjs.cloudflare.com/ajax/libs/three.js/' + cdnVersion + '/three.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/' + version + '/three.min.js',
     'https://unpkg.com/three@' + version + '/build/three.min.js',
     'https://cdn.jsdelivr.net/npm/three@' + version + '/build/three.min.js',
   ];
