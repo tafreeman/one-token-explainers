@@ -10,7 +10,7 @@
   const name = value => value[0].toUpperCase() + value.slice(1);
 
   if (!root || typeof document === 'undefined') {
-    const api = Object.freeze({ themes, valid, resolve, name, key });
+    const api = Object.freeze({ themes, valid, resolve, name, key, getStagePalette: () => null });
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     return;
   }
@@ -26,12 +26,34 @@
     blocked = true;
   }
   let theme = resolve(query, saved, site);
+  let cachedPaletteTheme = null;
+  let cachedPalette = null;
 
   function apply() {
+    cachedPaletteTheme = null;
+    cachedPalette = null;
     if (theme === 'original') delete html.dataset.theme;
     else html.dataset.theme = theme;
   }
   apply();
+
+  const STAGE_COLORS = ['paper', 'ink', 'minor', 'thread', 'wire', 'hot', 'case', 'deck', 'lines', 'floor', 'key', 'rim', 'cache', 'tool', 'fault'];
+  const STAGE_NUMS = ['light', 'edge', 'glass', 'gain', 'width'];
+
+  function getStagePalette() {
+    if (theme === 'original') return null;
+    if (cachedPalette && cachedPaletteTheme === theme) return cachedPalette;
+    if (typeof getComputedStyle !== 'function') return null;
+    const css = getComputedStyle(html);
+    const read = prop => css.getPropertyValue('--stage-' + prop).trim();
+    if (!read('paper')) return null; // stylesheet unavailable
+    const colors = { theme };
+    for (const prop of STAGE_COLORS) colors[prop] = read(prop);
+    for (const prop of STAGE_NUMS) colors[prop] = Number(read(prop));
+    cachedPalette = Object.freeze(colors);
+    cachedPaletteTheme = theme;
+    return cachedPalette;
+  }
 
   const listeners = new Set();
   const refreshers = new Set();
@@ -206,6 +228,7 @@
     name,
     key,
     getTheme: () => theme,
+    getStagePalette,
     getSaved: () => saved,
     isBlocked: () => blocked,
     setTheme,

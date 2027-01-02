@@ -69,10 +69,9 @@ main { max-width: 64rem; margin: 0 auto; padding: clamp(32px, 6vh, 64px) var(--g
 
 .lab-body { padding: 4px 0 22px 22px; display: grid; gap: 12px; }
 .lab-host { background: var(--plate); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; overflow-x: auto; }
-.lab-host > details.micro-lab,
-.lab-host > details.learning-plate,
-.lab-host > details.component-math { margin: 0; border: 0; padding: 0; background: transparent; }
-.lab-host > details > summary { font-weight: 600; margin-bottom: 10px; }
+.lab-host > section.micro-lab,
+.lab-host > section.learning-plate,
+.lab-host > section.component-math { margin: 0; border: 0; padding: 0; background: transparent; }
 .lab-links { display: flex; flex-wrap: wrap; gap: 14px; font: 500 13px/1.4 var(--mono); color: var(--muted); }
 .lab-links a { color: var(--ink); }
 
@@ -235,36 +234,33 @@ html.rm .phase-nav a, html.rm .check-opts button, html.rm .lab-item > summary::b
   }
 
   function mountMicro(host, id) {
-    window.MicroLabs.dock(host, [id], {});
-    const inner = host.querySelector('details.micro-lab');
-    if (inner) inner.open = true;
+    window.MicroLabs.dock(host, [id], { inline: true });
   }
 
   function mountNode(host, node) {
     if (!node) return;
     host.appendChild(node);
-    if (node.tagName === 'DETAILS') node.open = true;
   }
 
   const GROUPS = [
     {
       id: 'phase-data', title: 'Data & Tokens', items: [
         { id: 'bpe', slug: 'tokenization', title: 'Tokenization (BPE)', sub: 'Cut your own text with real DeepSeek-V4-Pro merge rules.', obs: 'TR-2', deep: 4, mount: h => mountMicro(h, 'bpe') },
-        { id: 'dedupe', title: 'MinHash LSH Deduplication', sub: 'Adjust the similarity threshold to filter near-duplicate documents.', obs: 'TR-1', deep: 3, mount: h => mountNode(h, window.LearningPanels.dedupeLab('sat')) },
+        { id: 'dedupe', title: 'MinHash LSH Deduplication', sub: 'Adjust the similarity threshold to filter near-duplicate documents.', obs: 'TR-1', deep: 3, mount: h => mountNode(h, window.LearningPanels.dedupeLab('sat', { inline: true })) },
         { id: 'check-tokenization', title: 'Concept Check · Token Boundaries', sub: 'Why leading spaces change token IDs.', mount: h => mountCheck(h, 'check-tokenization') }
       ]
     },
     {
       id: 'phase-pretrain', title: 'Pretraining', items: [
-        { id: 'loss', title: 'Cross-Entropy Loss & Gradients', sub: 'Move the model’s confidence to see −log p and the gradient push.', obs: 'TR-3', deep: 7, mount: h => mountNode(h, window.LearningPanels.lossLab('sat')) },
+        { id: 'loss', title: 'Cross-Entropy Loss & Gradients', sub: 'Move the model’s confidence to see −log p and the gradient push.', obs: 'TR-3', deep: 7, mount: h => mountNode(h, window.LearningPanels.lossLab('sat', { inline: true })) },
         { id: 'optimizer', title: 'Muon vs AdamW', sub: 'Compare 10-step Newton–Schulz matrix orthogonalization against coordinate scaling.', obs: 'TR-3', deep: 8, mount: h => mountNode(h, window.JourneyMath.optimizer()) },
-        { id: 'yarn', title: 'YaRN Context Extension', sub: 'Rescale rotary frequencies from 64K to 1,048,576 positions.', obs: 'TR-4', deep: 10, mount: h => mountNode(h, window.LearningPanels.yarnLab()) },
+        { id: 'yarn', title: 'YaRN Context Extension', sub: 'Rescale rotary frequencies from 64K to 1,048,576 positions.', obs: 'TR-4', deep: 10, mount: h => mountNode(h, window.LearningPanels.yarnLab({ inline: true })) },
         { id: 'check-loss', title: 'Concept Check · What Survives Training', sub: 'How text becomes weights and nothing else.', mount: h => mountCheck(h, 'check-loss') }
       ]
     },
     {
       id: 'phase-posttrain', title: 'Post-training & Release', items: [
-        { id: 'grpo', title: 'GRPO Group Verifier', sub: 'Grade 8 attempts and watch group-relative advantages flip sign.', obs: 'TR-5', deep: 13, mount: h => mountNode(h, window.LearningPanels.grpoLab()) },
+        { id: 'grpo', title: 'GRPO Group Verifier', sub: 'Grade 8 attempts and watch group-relative advantages flip sign.', obs: 'TR-5', deep: 13, mount: h => mountNode(h, window.LearningPanels.grpoLab({ inline: true })) },
         { id: 'kl', title: 'KL Divergence Reference / OPD Tether', sub: 'Measure KL(π ‖ π_ref) in nats as a policy shifts from its anchor.', obs: 'TR-5', deep: 15, mount: h => mountMicro(h, 'kl') },
         { id: 'handover', title: 'Training → Freeze → Fresh Prompt Handover', sub: 'Step through the exact moment weights freeze and inference begins.', obs: 'TR-6', deep: 17, mount: h => {
           const box = document.createElement('div');
@@ -280,14 +276,14 @@ html.rm .phase-nav a, html.rm .check-opts button, html.rm .lab-item > summary::b
         { id: 'kv', slug: 'csa-hca-kv', title: 'KV Cache Sizes & GB200 Residency', sub: 'Compare MHA, GQA, MLA, and V4 hybrid compression across 4K → 1M.', obs: 'MD-2b,MD-2c', deep: 26, mount: h => mountMicro(h, 'kv') },
         { id: 'mix', slug: 'mhc-residual', title: '4-Stream mHC Residual Mixing', sub: 'Follow doubly-stochastic stream mixing through 61 layers.', obs: 'MD-2e,MD-2f', deep: 28, mount: h => mountMicro(h, 'mix') },
         { id: 'moe', slug: 'moe-router', title: '384-Expert MoE Router & Real Granite Traces', sub: 'Turn off load bias to trigger expert collapse, or inspect measured routing.', obs: 'MD-2g,MD-2h', deep: 27, mount: h => mountMicro(h, 'moe') },
-        { id: 'steering', title: 'Inside 7,168-Dim Streams: Logit Lens & Causal Steering', sub: 'Explore superposition, induction heads, measured Granite 3.1 logit lens, and feature clamping.', obs: 'MD-1', deep: 24, mount: h => mountNode(h, window.JourneyMath.vectorDrawer()) }
+        { id: 'steering', title: 'Inside 7,168-Dim Streams: Logit Lens & Causal Steering', sub: 'Explore superposition, induction heads, measured Granite 3.1 logit lens, and feature clamping.', obs: 'MD-1', deep: 24, mount: h => mountNode(h, window.JourneyMath.vectorDrawer({ inline: true })) }
       ]
     },
     {
       id: 'phase-serving', title: 'Serving & Tool Loop', items: [
         { id: 'pd', slug: 'prefill-decode', title: 'Prefill / Decode Disaggregation', sub: 'Turn off separate pools to watch a 16K prefill chunk stall decode latency.', obs: 'IN-5,IN-6', deep: 32, mount: h => mountMicro(h, 'pd') },
         { id: 'roof', title: '3-Bound GB200 NVL72 Roofline & TP × EP Sharding', sub: 'Explore compute, HBM3e, and NVLink 5 EP All-to-All bounds.', obs: 'IN-6,IN-7', deep: 32, mount: h => mountMicro(h, 'roof') },
-        { id: 'sampler', title: 'Temperature & Next-Token Sampling', sub: 'Reshape next-token probabilities and Shannon entropy.', obs: 'IN-8', deep: 38, mount: h => mountNode(h, window.LearningPanels.samplerLab('Paris')) },
+        { id: 'sampler', title: 'Temperature & Next-Token Sampling', sub: 'Reshape next-token probabilities and Shannon entropy.', obs: 'IN-8', deep: 38, mount: h => mountNode(h, window.LearningPanels.samplerLab('Paris', { inline: true })) },
         { id: 'stream', slug: 'utf8-sse', title: 'UTF-8 Buffer & SSE Streaming', sub: 'Disable the byte buffer to watch multi-byte emoji split into U+FFFD.', obs: 'IN-9,IN-10', deep: 39, mount: h => mountMicro(h, 'stream') },
         { id: 'cache', slug: 'mcp-loop', title: 'Prompt Prefix Cache Busting', sub: 'Edit any prefix block to see cache invalidation and TTFT impact.', obs: 'IN-11,IN-12', deep: 43, mount: h => mountMicro(h, 'cache') },
         { id: 'check-tool', title: 'Concept Check · Stateless Tool Loop', sub: 'Who runs the tool and why the full history goes back.', mount: h => mountCheck(h, 'check-tool') },

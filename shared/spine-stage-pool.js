@@ -438,9 +438,19 @@
       }
     }
 
+    function activePalette() {
+      if (Object.hasOwn(externalState, 'palette') && externalState.palette !== undefined) {
+        return externalState.palette;
+      }
+      return typeof window !== 'undefined' && typeof window.OneTokenThemeBootstrap?.getStagePalette === 'function'
+        ? window.OneTokenThemeBootstrap.getStagePalette()
+        : null;
+    }
+
     function applySkin(engine, currentSceneObj, skinName, bgHex) {
       const skin = normalizeSkin(skinName);
-      const spec = externalState.palette ? readerSkin(externalState.palette) : SKINS[skin];
+      const palette = activePalette() || null;
+      const spec = palette ? readerSkin(palette) : SKINS[skin];
       const scene = currentSceneObj?.scene;
 
       if (pinBg !== spec.pinBg) { hostEl.style.setProperty('--pin-bg', spec.pinBg); pinBg = spec.pinBg; }
@@ -452,7 +462,6 @@
       if (engine === 'restaged') return skin;
 
       const ground = bgHex ?? spec.bgHex;
-      const palette = externalState.palette || null;
       const prev = appliedSkins.get(scene);
       if (prev && prev.engine === engine && prev.skin === skin && prev.ground === ground && prev.palette === palette) {
         return skin;
@@ -741,7 +750,7 @@
     }
 
     function tierFor(engine) {
-      if (externalState.palette?.theme === 'schematic') return 'off';
+      if (activePalette()?.theme === 'schematic') return 'off';
       return finish && (engine === 'spatial' || engine === 'studio' || engine === 'restaged')
         ? window.StageFinish.resolveTier({ quality: qualityTier, software, param: finishParam })
         : 'off';
@@ -780,6 +789,7 @@
       const camera = externalState.camera || ds.camera || 'director';
       const studioBeat = externalState.studioBeat || ds.studioBeat || 'embed';
       const activeToken = externalState.token !== undefined ? externalState.token : token;
+      const palette = activePalette();
 
       return {
         engine,
@@ -799,12 +809,12 @@
           studioBeat,
           skin,
           // A slot on the rolling page names its room's colour, so the scene has no edge against the page.
-          bgHex: externalState.palette ? readerSkin(externalState.palette).bgHex : roomHex(ds.room) ?? SKINS[skin].bgHex,
-          palette: externalState.palette,
+          bgHex: palette ? readerSkin(palette).bgHex : roomHex(ds.room) ?? SKINS[skin].bgHex,
+          palette,
           reducedMotion: Boolean(externalState.reducedMotion || externalState.model?.reduced),
           model: externalState.model,
           token: activeToken,
-          look: externalState.palette?.theme || (engine === 'studio' && tierFor(engine) === 'off' ? 'schematic' : 'studio'),
+          look: palette?.theme || (engine === 'studio' && tierFor(engine) === 'off' ? 'schematic' : 'studio'),
           labels,
           settings: { ...settings }
         }
@@ -1064,12 +1074,12 @@
         entrance = null;
         canvas.style.opacity = '';
       }
-      const prevPaletteTheme = externalState.palette?.theme;
+      const prevPaletteTheme = activePalette()?.theme;
       if (scrollState && typeof scrollState === 'object') {
         const nextExt = { ...scrollState };
         delete nextExt.slot;
         externalState = nextExt;
-        if (nextExt.palette?.theme !== prevPaletteTheme) {
+        if (activePalette()?.theme !== prevPaletteTheme) {
           slotRadiusCache = new WeakMap();
           pinSizeCache.clear();
         }
@@ -1209,18 +1219,23 @@
       invalidateSlotRects();
     }
 
+    function onThemeChange() {
+      invalidateSlotGeometry();
+      pinSizeCache.clear();
+      appliedSkins = new WeakMap();
+      if (!suspended && !document.hidden && !lost && !failed && activeSlot) {
+        lastSignature = '';
+        schedule();
+      }
+    }
+
     const themeObserver = typeof MutationObserver === 'function'
-      ? new MutationObserver(() => {
-        invalidateSlotGeometry();
-        pinSizeCache.clear();
-        appliedSkins = new WeakMap();
-        if (!suspended && !document.hidden && !lost && !failed && activeSlot) {
-          lastSignature = '';
-          schedule();
-        }
-      })
+      ? new MutationObserver(onThemeChange)
       : null;
     themeObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    const unsubscribeTheme = typeof window !== 'undefined' && typeof window.OneTokenThemeBootstrap?.subscribe === 'function'
+      ? window.OneTokenThemeBootstrap.subscribe(onThemeChange)
+      : null;
 
     function onReducedChange() {
       if (!suspended && !document.hidden && !lost && !failed && activeSlot) schedule();
@@ -1335,6 +1350,7 @@
         hideOverlay();
         resizeObserver?.disconnect();
         themeObserver?.disconnect();
+        unsubscribeTheme?.();
         canvas.removeEventListener('webglcontextlost', onContextLost);
         canvas.removeEventListener('webglcontextrestored', onContextRestored);
         document.removeEventListener('visibilitychange', onVisibilityChange);

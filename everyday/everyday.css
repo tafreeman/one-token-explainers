@@ -4,7 +4,7 @@ body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 s
 .topbar:not(.ot-nav) { position: relative; z-index: 2; padding: 8px max(clamp(20px,5vw,50px), calc((100vw - 1320px)/2 + clamp(20px,5vw,50px))); display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--rule); font-size: 14px; }
 .topbar:not(.ot-nav) > span { border-left: 1px solid var(--rule); padding-left: 14px; }
 main { max-width: 1320px; padding: 0 clamp(20px,5vw,50px) 5vh; margin: auto; }
-.opening { padding-block: clamp(32px,6vw,78px) clamp(32px,5vw,60px); }
+.opening { padding-block: clamp(32px,6vw,78px) clamp(32px,5vw,60px); scroll-margin-top: var(--ot-nav-h, 52px); }
 .time { color: var(--green); font: 650 13px/1.4 var(--mono); margin: 0 0 12px; }
 h1,h2,blockquote,.question { font-family: Georgia, serif; font-weight: 500; }
 h1 { margin: 0; font-size: clamp(54px,8.7vw,115px); letter-spacing: -.04em; line-height: .96; text-wrap: balance; }
@@ -12,7 +12,7 @@ h1 em,blockquote em { color: var(--green); }
 .opening > p:last-child { max-width: 52ch; margin: 20px 0 0; font-size: clamp(17px,2vw,22px); }
 /* Each beat reads like a Journey chapter: a sticky 3D stage on the left, the story and its demo
    scrolling past on the right. Scrolling through the beat plays the stage's scene. */
-section { border-top: 1px solid var(--rule); padding: clamp(28px,4vw,54px) 0 18svh; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-areas: "stage story" "stage bench" "stage bridge"; gap: 14px clamp(28px,5vw,72px); align-items: start; }
+section { border-top: 1px solid var(--rule); padding: clamp(28px,4vw,54px) 0 18svh; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-areas: "stage story" "stage bench" "stage bridge"; gap: 14px clamp(28px,5vw,72px); align-items: start; scroll-margin-top: var(--ot-nav-h, 52px); }
 .stage { grid-area: stage; position: sticky; top: max(56px, 9svh); height: min(78svh, 720px); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: #f3f2ea; }
 .story { grid-area: story; min-height: 46svh; display: flex; flex-direction: column; justify-content: center; }
 .workbench { grid-area: bench; }
@@ -66,17 +66,19 @@ html.rm .workbench button:active, html.rm .beat-bar button:active:not(:disabled)
 .stage-bar { display: none; }
 @media(max-width:720px) {
   section { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "story" "bench" "bridge"; padding-bottom: 10svh; }
-  .stage { top: 0; z-index: 1; display: flex; flex-direction: column; height: 42svh; min-height: 250px; margin-inline: calc(-1 * clamp(20px, 5vw, 50px)); border-radius: 0; border-inline: 0; }
+  .stage { top: var(--ot-nav-h, 52px); z-index: 1; display: flex; flex-direction: column; height: 42svh; min-height: 250px; margin-inline: calc(-1 * clamp(20px, 5vw, 50px)); border-radius: 0; border-inline: 0; }
   .stage .spine-stage-slot { flex: 1; min-height: 0; height: auto; }
   .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: 0 0 auto; padding: 4px clamp(20px, 5vw, 50px); background: var(--paper); border-top: 1px solid var(--rule); }
   .stage-bar-label { font: 650 12.5px/1.2 var(--mono); color: var(--green); }
   .stage-toggle { min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #73877a; border-radius: 6px; background: var(--paper); color: var(--green); font: 600 14px/1.2 system-ui, sans-serif; }
   .stage-toggle[aria-expanded="false"] { background: var(--green); border-color: var(--green); color: var(--paper); }
-  body.stage-collapsed .stage { height: auto; min-height: 0; }
+  body.stage-collapsed .stage { top: var(--ot-nav-h, 52px); height: auto; min-height: 0; }
   body.stage-collapsed .stage .spine-stage-slot { display: none; }
   body.stage-collapsed .stage-bar { border-top: 0; }
   .story { min-height: 0; }
   .workbench { min-width: 0; }
+  .story, .workbench { scroll-margin-top: calc(var(--ot-nav-h, 52px) + max(42svh, 250px) + 12px); }
+  body.stage-collapsed .story, body.stage-collapsed .workbench { scroll-margin-top: calc(var(--ot-nav-h, 52px) + 54px + 12px); }
 }
 
 /* Beat bar: stepper, shared narrated tour transport and Go deeper stay in reach while the beats scroll past. */
@@ -92,7 +94,7 @@ body.has-beat-bar { padding-bottom: calc(var(--ot-dock-height, 86px) + 20px + en
 .stepper svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #beat-pos { font: 650 12.5px/1.2 var(--mono); color: var(--green); min-width: 11ch; text-align: center; white-space: nowrap; padding-inline: 4px; }
 .beat-deeper summary { white-space: nowrap; }
-.tour { display: flex; align-items: center; min-width: 0; --ot-dock-bg: var(--plate, #ffffff); --ot-dock-inset: var(--inset, #eeeee3); --ot-dock-line: var(--rule); --ot-dock-ink: var(--ink); --ot-dock-muted: var(--muted, #425358); --ot-dock-accent: var(--green); --ot-dock-accent-edge: var(--green); --ot-dock-ground: var(--paper); }
+.tour { display: flex; align-items: center; min-width: 0; --ot-dock-line: var(--rule); --ot-dock-ink: var(--ink); --ot-dock-accent: var(--green); --ot-dock-accent-edge: var(--green); --ot-dock-ground: var(--paper); }
 .tour .ot-dock { max-width: 100%; }
 #tour-play[data-state="playing"] { background: var(--green); border-color: var(--green); color: var(--paper); }
 #tour-cc[aria-pressed="true"] { background: #e6e9df; border-color: var(--green); color: var(--green); }
@@ -145,11 +147,10 @@ html[data-theme="studio"] .beat-bar button:hover:not(:disabled):not([data-state=
 html[data-theme="studio"] .beat-deeper summary:hover { background: #29364d; border-color: var(--green); }
 html[data-theme="studio"] #tour-play[data-state="playing"] { background: var(--green); border-color: var(--green); color: var(--ground); }
 html[data-theme="studio"] #tour-mute[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
-html[data-theme="studio"] #tour-controls[aria-expanded="true"],
 html[data-theme="studio"] #tour-cc[aria-pressed="true"] { background: var(--tool-tint); border-color: var(--green); color: var(--ink); }
-html[data-theme="studio"] .tour-panel,
 html[data-theme="studio"] .beat-deeper-menu { background: var(--plate); border-color: var(--line); box-shadow: 0 14px 36px rgba(4, 8, 16, .6); }
-html[data-theme="studio"] .beat-deeper-menu a:hover { background: var(--inset); }
+html[data-theme="studio"] .beat-deeper-menu a:hover,
+html[data-theme="studio"] .beat-deeper-menu a:focus-visible { background: var(--inset); color: var(--green); }
 html[data-theme="studio"] .tour-caption { background: rgba(13, 18, 28, .94); border: 1px solid var(--line); color: var(--ink); }
 
 /* Schematic ivory theme */
@@ -163,9 +164,8 @@ html[data-theme="schematic"] .workbench { background: var(--plate); border-radiu
 html[data-theme="schematic"] .workbench button,
 html[data-theme="schematic"] .beat-bar button,
 html[data-theme="schematic"] .beat-deeper summary,
-html[data-theme="schematic"] .tour-panel,
 html[data-theme="schematic"] .beat-deeper-menu { border-radius: var(--stage-radius, 4px); }
-.beat-deeper-menu a:hover, .beat-deeper-menu a:focus-visible { background: #eeeee3; color: var(--green); }
+.beat-deeper-menu a:hover, .beat-deeper-menu a:focus-visible { background: var(--inset, #eeeee3); color: var(--green); }
 @media (max-width: 900px) {
   body.has-beat-bar { padding-bottom: calc(var(--ot-dock-height, 132px) + 20px + env(safe-area-inset-bottom, 0px)); }
   .stepper { margin-right: 0; }

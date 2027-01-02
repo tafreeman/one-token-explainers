@@ -150,11 +150,12 @@
     };
   }
 
-  function vectorDrawer() {
-    const drawer = document.createElement('details');
+  function vectorDrawer(options = {}) {
+    const inline = Boolean(options?.inline);
+    const drawer = document.createElement(inline ? 'section' : 'details');
     drawer.className = 'component-math vector-drawer';
     drawer.innerHTML = `
-      <summary>Inside the 7,168-Dim Streams</summary>
+      ${inline ? '' : '<summary>Inside the 7,168-Dim Streams</summary>'}
       <p>Generic interpretability schematics. No DeepSeek-V4-Pro activations or circuits are measured here.</p>
       <div class="vector-sections">
         <section>

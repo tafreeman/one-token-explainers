@@ -159,7 +159,7 @@
     const movers = [stage, ...tools].map((n) => ({ n, home: n.parentElement, next: n.nextSibling }));
     const slot = stage.querySelector('.spine-stage-slot');
     const D = root.JourneyDrawings, html = document.documentElement;
-    let route = null, regions = [], stops = [], act = null, live = null, measured = false;
+    let route = null, regions = [], stops = [], act = null, live = null, measured = false, measureGen = 0;
     let roll = null, rollRaf = 0, snap = true, room = -1, vh = innerHeight, mobile = false, stageH = 0, hud = 0;
     const phone = matchMedia('(max-width: 899px)');
 
@@ -309,17 +309,28 @@
       if (!live || live.kind !== 'act') return;
       for (const c of ['has-band', 'band-side', 'mob-3d']) live.wrap.classList.toggle(c, stage.classList.contains(c));
       size(live, true);
+      measureGen += 1;
     }
 
     function measureBox(r, y = scrollY, sx = scrollX) {
       if (r.kind === 'flat') {
         const dr = r.dock.getBoundingClientRect();
         r.box = { sticky: false, left: dr.left + sx, top: dr.top + y, width: dr.width, height: dr.height };
+        r.fallbackCtm = null;
         return;
       }
       const target = (r.built && r.built.svg) || r.draw;
       if (!target) return;
       const dr = target.getBoundingClientRect();
+      const vb = (r.built && r.built.svg && r.built.svg.getAttribute('viewBox')) || r.viewBox;
+      if (r.built && r.built.svg && !parseViewBox(vb)) {
+        const ctm = r.built.svg.getScreenCTM();
+        r.fallbackCtm = ctm
+          ? { a: ctm.a, b: ctm.b, c: ctm.c, d: ctm.d, e: ctm.e - dr.left, f: ctm.f - dr.top }
+          : null;
+      } else {
+        r.fallbackCtm = null;
+      }
       if (r.kind === 'act') {
         const cs = getComputedStyle(r.wrap);
         if (cs.position === 'sticky') {
@@ -404,6 +415,23 @@
       });
       regions.forEach((r) => size(r, false));
       measured = true;
+      measureGen += 1;
+    }
+
+    // Read-phase helper: ensures layout measurement happens before writes and returns pure-math viewport geometry for the live act.
+    function readLiveGeometry(y = scrollY, sx = scrollX) {
+      if (!route || !stops.length) return null;
+      if (!measured) measure();
+      if (!live || live.kind !== 'act' || !live.built) {
+        return { svgBox: null, viewBox: null, fallbackCtm: null, measureGen };
+      }
+      if (!live.box) measureBox(live, y, sx);
+      return {
+        svgBox: viewportBoxAt(live.box, y, sx),
+        viewBox: live.built.svg.getAttribute('viewBox') || live.viewBox,
+        fallbackCtm: live.fallbackCtm || null,
+        measureGen
+      };
     }
 
     const rests = () => stops.map((s) => s.rest);
@@ -667,7 +695,7 @@
 
     return Object.freeze({
       begin, head, host, interlude: () => addFlat('is-shift'), outro: () => addFlat('is-end'), ready, setLive, mirror,
-      frame, readNameObstacles, placeName, goTo, cancel, settle, end,
+      frame, readLiveGeometry, readNameObstacles, placeName, goTo, cancel, settle, end,
       stopAt: () => reading().nearest,
       restOf: (i) => { if (!measured) measure(); return stops[i] ? stops[i].rest : 0; },
       readLimit: () => { if (!measured && route) measure(); return vh - hud - 24; },

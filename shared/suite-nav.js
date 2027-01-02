@@ -12,6 +12,31 @@
     }
   }
 
+  const navObservers = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+  function syncNavHeight(target, onHeightChange) {
+    if (!target || typeof document === 'undefined' || !document.documentElement || !document.documentElement.style) return;
+    if (navObservers) {
+      const prev = navObservers.get(target);
+      if (prev) prev.disconnect();
+    }
+    let lastHeight = 0;
+    const measure = (notify) => {
+      if (typeof target.getBoundingClientRect !== 'function') return;
+      const measured = Math.ceil(target.getBoundingClientRect().height);
+      if (!measured || measured === lastHeight) return;
+      lastHeight = measured;
+      document.documentElement.style.setProperty('--ot-nav-h', measured + 'px');
+      if (notify && typeof onHeightChange === 'function') onHeightChange(measured);
+    };
+    measure(false);
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(() => measure(true));
+      observer.observe(target);
+      if (navObservers) navObservers.set(target, observer);
+    }
+  }
+
   function mountNav(target, options) {
     if (!target || typeof document === 'undefined') return null;
     const opts = options || {};
@@ -80,6 +105,7 @@
     }
 
     target.appendChild(actions);
+    syncNavHeight(target, opts.onHeightChange);
     return target;
   }
 
