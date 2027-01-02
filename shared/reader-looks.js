@@ -326,8 +326,8 @@
       fallback,
       get directed() { return !!colors && ready; },
       configure(state, playing, progress, clip, continuation, next) {
-        if (!colors) return;
         state.palette = colors;
+        if (!colors) return;
         // Use the continuous clip clock for tracking shots. Keep the existing
         // stepped clock for Original and for the reduced-motion stills.
         state.reducedMotion = isReduced();

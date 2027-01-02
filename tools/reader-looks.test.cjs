@@ -122,6 +122,77 @@ test('theme-bootstrap getStagePalette reads --stage-* tokens, caches per theme, 
   assert.equal(api.getStagePalette(), null);
 });
 
+test('ReaderLooks.configure sets explicit state.palette = null in Original mode', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const vm = require('node:vm');
+  const src = fs.readFileSync(path.resolve(__dirname, '../shared/reader-looks.js'), 'utf8');
+  const makeEl = () => ({
+    hidden: false,
+    className: '',
+    dataset: {},
+    setAttribute() {},
+    toggleAttribute() {},
+    querySelectorAll: () => [],
+    remove() {},
+    append() {}
+  });
+  const els = {
+    modelHero: makeEl(),
+    heroSlot: makeEl(),
+    lessonTools: makeEl(),
+    slot3d: makeEl()
+  };
+  let onPickerChange = null;
+  let currentPalette = null;
+  const sandbox = {
+    OneTokenThemeBootstrap: {
+      themes: ['original', 'studio', 'schematic'],
+      valid: v => ['original', 'studio', 'schematic'].includes(v) ? v : null,
+      resolve: (q, s, d) => q || s || d || 'original',
+      getStagePalette: () => currentPalette,
+      mountPicker(_target, opts) { onPickerChange = opts.onChange; }
+    },
+    OneTokenModelSpec: { get: () => 61 },
+    document: {
+      getElementById: id => els[id] || makeEl(),
+      createElement: () => makeEl()
+    },
+    matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
+    IntersectionObserver: class { observe() {} disconnect() {} },
+    addEventListener() {}
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(src, sandbox, { filename: 'shared/reader-looks.js' });
+  const looks = sandbox.ReaderLooks.mount({
+    ensure3d: async () => false,
+    ensurePool: () => null,
+    hide3d() {},
+    kickFrame() {},
+    isReduced: () => true,
+    loadModel: async () => {}
+  });
+
+  const state = { engine: 'studio' };
+  looks.configure(state, false, 0, { dur: 1, cues: [] }, false, null);
+  assert.ok(Object.hasOwn(state, 'palette'), 'Original mode explicitly owns state.palette');
+  assert.equal(state.palette, null);
+
+  // Switching to Studio populates state.palette; switching back to Original sets it to null again.
+  currentPalette = Object.freeze({ theme: 'studio', paper: '#080e1a' });
+  onPickerChange('studio');
+  const studioState = { engine: 'studio' };
+  looks.configure(studioState, false, 0, { dur: 1, cues: [] }, false, null);
+  assert.equal(studioState.palette, currentPalette);
+
+  currentPalette = null;
+  onPickerChange('original');
+  const restoredState = { engine: 'studio' };
+  looks.configure(restoredState, false, 0, { dur: 1, cues: [] }, false, null);
+  assert.ok(Object.hasOwn(restoredState, 'palette'));
+  assert.equal(restoredState.palette, null);
+});
+
 test('suite-nav exports mountNav cleanly in Node without a DOM', () => {
   const nav = require('../shared/suite-nav.js');
   assert.equal(typeof nav.mountNav, 'function');
