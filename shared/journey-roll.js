@@ -248,6 +248,8 @@
       pathEl.append(trail, token);
       grow.observe(text);
       grow.observe(home);
+      const dockHost = document.querySelector('.ot-dock-host');
+      if (dockHost) grow.observe(dockHost);
       looks.observe(html, { attributes: true, attributeFilter: ['data-theme'] });
     }
 
@@ -371,7 +373,15 @@
     function measure() {
       vh = innerHeight;
       mobile = phone.matches;
-      hud = home.closest('.figure').getBoundingClientRect().height;
+      const figH = home.closest('.figure').getBoundingClientRect().height;
+      const dockCssH = parseFloat(getComputedStyle(html).getPropertyValue('--ot-dock-height')) || 0;
+      const dockEl = document.querySelector('.ot-dock-host');
+      let dockClear = dockCssH > 0 ? figH + dockCssH + 10 : figH;
+      if (dockEl && !dockEl.hidden) {
+        const dr = dockEl.getBoundingClientRect();
+        if (dr.height > 0 && dr.top < vh) dockClear = Math.max(dockClear, vh - dr.top);
+      }
+      hud = Math.max(figH, dockClear);
       const y = scrollY, sx = scrollX, box = (n) => { const r = n.getBoundingClientRect(); return { top: r.top + y, h: r.height }; };
       regions.forEach((r) => {
         const b = box(r.el);
@@ -660,7 +670,7 @@
       frame, readNameObstacles, placeName, goTo, cancel, settle, end,
       stopAt: () => reading().nearest,
       restOf: (i) => { if (!measured) measure(); return stops[i] ? stops[i].rest : 0; },
-      readLimit: () => vh - hud - 24,
+      readLimit: () => { if (!measured && route) measure(); return vh - hud - 24; },
       get on() { return Boolean(route); },
       rides: (i) => Boolean(rideTo(i)),
       get travelling() { return Boolean(roll); },

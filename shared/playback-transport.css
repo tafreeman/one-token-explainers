@@ -3,7 +3,8 @@
    everyday/everyday.css, and scenes/index.html with safe fallbacks. */
 
 :root {
-  --ot-dock-h: 54px;
+  --ot-dock-h: 58px;
+  --ot-safe-bottom: env(safe-area-inset-bottom, 0px);
   --ot-dock-bg: var(--plate, var(--paper, #ffffff));
   --ot-dock-inset: var(--inset, #eceae3);
   --ot-dock-line: var(--line, var(--rule, #d6d3cb));
@@ -17,7 +18,7 @@
 }
 
 body.has-ot-dock {
-  padding-bottom: calc(var(--ot-dock-h) + 38px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(max(var(--ot-dock-h), var(--ot-dock-height, 0px)) + 38px + env(safe-area-inset-bottom, 0px));
 }
 
 .ot-dock-host {
@@ -42,19 +43,22 @@ html.is-rolling .ot-dock-host {
 }
 
 html.is-rolling body.has-ot-dock {
-  padding-bottom: calc(var(--ot-dock-h) + 104px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(max(var(--ot-dock-h), var(--ot-dock-height, 0px)) + 104px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (max-width: 899px) {
   html.is-rolling .ot-dock-host {
     bottom: calc(88px + env(safe-area-inset-bottom, 0px));
   }
+  html.is-rolling body.has-ot-dock {
+    padding-bottom: calc(max(var(--ot-dock-h), var(--ot-dock-height, 0px)) + 112px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* On non-rolling desktop paths (Deep), keep the sticky figure plate above the bottom dock. */
 @media (min-width: 900px) {
   html:not(.is-rolling) body.has-ot-dock .figure {
-    height: calc(100svh - var(--bar) - var(--ot-dock-h) - 44px);
+    height: calc(100svh - var(--bar) - max(var(--ot-dock-h), var(--ot-dock-height, 0px)) - 44px);
   }
 }
 
@@ -78,8 +82,16 @@ html.is-rolling body.has-ot-dock {
 .ot-dock.ot-dock-inline {
   box-shadow: none;
   border-radius: 999px;
-  min-height: 46px;
+  min-height: 54px;
   padding: 4px 8px;
+}
+
+.ot-dock-primary {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
 }
 
 .ot-dock-group {
@@ -94,8 +106,8 @@ html.is-rolling body.has-ot-dock {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 36px;
-  min-width: 36px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: 999px;
@@ -104,6 +116,7 @@ html.is-rolling body.has-ot-dock {
   font: 550 12px/1 var(--ot-dock-mono);
   cursor: pointer;
   white-space: nowrap;
+  box-sizing: border-box;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
 }
 
@@ -141,8 +154,8 @@ html.is-rolling body.has-ot-dock {
 }
 
 .ot-dock-play {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border-color: var(--ot-dock-line);
   background: var(--ot-dock-inset);
@@ -172,20 +185,43 @@ html.is-rolling body.has-ot-dock {
 
 .ot-dock-play.ot-has-label {
   width: auto;
+  min-width: 44px;
   padding: 0 13px 0 10px;
   font: 600 13.5px/1 var(--ot-dock-sans);
 }
 
 .ot-dock-skip {
   padding: 0 8px;
-  min-width: 38px;
+  min-width: 44px;
+  min-height: 44px;
   letter-spacing: 0.01em;
+}
+
+.ot-dock-more {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  flex: none;
+}
+
+.ot-dock-more[aria-expanded="true"] {
+  background: var(--ot-dock-inset);
+  border-color: var(--ot-dock-line);
+  color: var(--ot-dock-ink);
+}
+
+.ot-dock-more svg {
+  transition: transform 0.16s ease;
+}
+
+.ot-dock-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 
 .ot-dock-timeline {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -194,7 +230,8 @@ html.is-rolling body.has-ot-dock {
   -webkit-appearance: none;
   appearance: none;
   width: clamp(96px, 16vw, 196px);
-  height: 36px;
+  min-width: 44px;
+  height: 44px;
   margin: 0;
   padding: 0;
   background: transparent;
@@ -261,14 +298,16 @@ html.is-rolling body.has-ot-dock {
 }
 
 .ot-dock-rate {
-  height: 32px;
-  padding: 0 22px 0 10px;
+  height: 44px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 24px 0 12px;
   border: 1px solid var(--ot-dock-line);
   border-radius: 999px;
   background-color: var(--ot-dock-inset);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%2352575d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 7px center;
+  background-position: right 8px center;
   background-size: 10px 10px;
   -webkit-appearance: none;
   appearance: none;
@@ -277,6 +316,7 @@ html.is-rolling body.has-ot-dock {
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   flex: none;
+  box-sizing: border-box;
 }
 
 .ot-dock-rate:hover {
@@ -284,8 +324,8 @@ html.is-rolling body.has-ot-dock {
 }
 
 .ot-dock-mute {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   padding: 0;
 }
 
@@ -299,7 +339,8 @@ html.is-rolling body.has-ot-dock {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 11px;
+  min-height: 44px;
+  padding: 0 11px;
   border-radius: 999px;
   border: 1px solid var(--ot-dock-line);
   background: var(--ot-dock-inset);
@@ -307,6 +348,7 @@ html.is-rolling body.has-ot-dock {
   font: 500 11.5px/1.2 var(--ot-dock-mono);
   white-space: nowrap;
   flex: none;
+  box-sizing: border-box;
 }
 
 .ot-dock-status[hidden] {
@@ -324,14 +366,20 @@ html.is-rolling body.has-ot-dock {
 }
 
 .ot-dock-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
   border: 0;
-  padding: 0;
+  padding: 0 8px;
   background: none;
   color: var(--ot-dock-accent-edge);
   font: 600 11.5px/1.2 var(--ot-dock-mono);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
+  box-sizing: border-box;
 }
 
 .ot-dock-retry:hover {
@@ -352,6 +400,26 @@ html.is-rolling body.has-ot-dock {
   padding: 0 !important;
   border: 0 !important;
   white-space: nowrap !important;
+}
+
+/* Desktop (> 860px): keep all controls inline on one row in their canonical order, without the mobile toggle. */
+@media (min-width: 861px) {
+  .ot-dock-primary,
+  .ot-dock-drawer,
+  .ot-dock-drawer-inner {
+    display: contents;
+  }
+  .ot-dock-more {
+    display: none;
+  }
+  .ot-dock-leading { order: 1; }
+  .ot-dock-play { order: 2; }
+  .ot-dock-skips { order: 3; }
+  .ot-dock-timeline { order: 4; }
+  .ot-dock-rate { order: 5; }
+  .ot-dock-mute { order: 6; }
+  .ot-dock-status { order: 7; }
+  .ot-dock-trailing { order: 8; }
 }
 
 /* Theme integration with shared/reader-looks.css */
@@ -381,54 +449,97 @@ html[data-theme="schematic"] .ot-dock-status {
 
 @media (max-width: 860px) {
   .ot-dock-host {
+    width: min(440px, calc(100vw - 16px));
     max-width: calc(100vw - 16px);
   }
   .ot-dock {
-    flex-wrap: wrap;
-    justify-content: center;
-    row-gap: 6px;
+    flex-direction: column;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 0;
+    border-radius: 22px;
+    padding: 6px 8px;
+    width: 100%;
+    max-width: 100%;
+  }
+  .ot-dock.ot-dock-inline {
     border-radius: 20px;
-    padding: 7px 10px;
+    padding: 4px 6px;
+  }
+  .ot-dock-primary {
+    width: 100%;
+    gap: 6px;
+  }
+  .ot-dock-timeline {
+    gap: 6px;
   }
   .ot-dock-seek {
-    width: clamp(92px, 28vw, 170px);
+    width: auto;
+    flex: 1 1 56px;
+    min-width: 44px;
+  }
+  .ot-dock-drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition: grid-template-rows 0.18s ease, opacity 0.16s ease, margin-top 0.18s ease, padding-top 0.18s ease, visibility 0s linear 0.18s;
+  }
+  .ot-dock-drawer-inner {
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .ot-dock.is-expanded .ot-dock-drawer {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--ot-dock-line);
+    transition: grid-template-rows 0.18s ease, opacity 0.16s ease, margin-top 0.18s ease, padding-top 0.18s ease, visibility 0s linear 0s;
   }
   .ot-dock-status {
+    margin-top: 6px;
+    justify-content: center;
     max-width: 100%;
     white-space: normal;
   }
 }
 
 @media (max-width: 480px) {
-  body.has-ot-dock {
-    padding-bottom: calc(var(--ot-dock-h) + 64px + env(safe-area-inset-bottom, 0px));
-  }
-  .ot-dock {
-    gap: 5px;
-    padding: 6px 8px;
-  }
-  .ot-dock-skip {
-    padding: 0 6px;
-    min-width: 34px;
-    font-size: 11px;
+  .ot-dock-primary {
+    gap: 4px;
   }
   .ot-dock-clock {
     font-size: 11px;
   }
   .ot-dock-rate {
-    padding: 0 18px 0 8px;
+    padding: 0 22px 0 10px;
     font-size: 11px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ot-dock-btn,
+  .ot-dock-more svg,
+  .ot-dock-drawer,
+  .ot-dock.is-expanded .ot-dock-drawer,
   .ot-dock-seek::-webkit-slider-thumb {
     transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }
 
 html.rm .ot-dock-btn,
+html.rm .ot-dock-more svg,
+html.rm .ot-dock-drawer,
+html.rm .ot-dock.is-expanded .ot-dock-drawer,
 html.rm .ot-dock-seek::-webkit-slider-thumb {
   transition-duration: 0s !important;
+  transition-delay: 0s !important;
 }

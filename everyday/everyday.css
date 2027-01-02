@@ -80,11 +80,11 @@ html.rm .workbench button:active, html.rm .beat-bar button:active:not(:disabled)
 }
 
 /* Beat bar: stepper, shared narrated tour transport and Go deeper stay in reach while the beats scroll past. */
-body.has-beat-bar { padding-bottom: 86px; }
+body.has-beat-bar { padding-bottom: calc(var(--ot-dock-height, 86px) + 20px + env(safe-area-inset-bottom, 0px)); }
 .beat-bar { position: fixed; z-index: 20; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; padding: 7px max(12px, calc((100vw - 1320px) / 2 + clamp(20px, 5vw, 50px))) calc(7px + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--rule); box-shadow: 0 -6px 18px rgba(32,47,52,.06); }
 .beat-bar[hidden] { display: none; }
 .stepper { display: flex; align-items: center; gap: 4px; margin-right: auto; }
-.stepper button, .beat-deeper summary { min-height: 40px; min-width: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; border: 1px solid #73877a; border-radius: 999px; background: var(--paper); color: var(--green); font: 600 13.5px/1.2 system-ui, sans-serif; padding: 0 13px; cursor: pointer; }
+.stepper button, .beat-deeper summary { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; border: 1px solid #73877a; border-radius: 999px; background: var(--paper); color: var(--green); font: 600 13.5px/1.2 system-ui, sans-serif; padding: 0 13px; cursor: pointer; }
 .stepper button { padding: 0; }
 .stepper button:disabled { opacity: .4; cursor: default; }
 .stepper button:hover:not(:disabled), .beat-deeper summary:hover { background: #e6e9df; border-color: var(--green); }
@@ -92,11 +92,11 @@ body.has-beat-bar { padding-bottom: 86px; }
 .stepper svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #beat-pos { font: 650 12.5px/1.2 var(--mono); color: var(--green); min-width: 11ch; text-align: center; white-space: nowrap; padding-inline: 4px; }
 .beat-deeper summary { white-space: nowrap; }
-.tour { display: flex; align-items: center; min-width: 0; --ot-dock-bg: #ffffff; --ot-dock-inset: #eeeee3; --ot-dock-line: var(--rule); --ot-dock-ink: var(--ink); --ot-dock-muted: #425358; --ot-dock-accent: var(--green); --ot-dock-accent-edge: var(--green); --ot-dock-ground: var(--paper); }
+.tour { display: flex; align-items: center; min-width: 0; --ot-dock-bg: var(--plate, #ffffff); --ot-dock-inset: var(--inset, #eeeee3); --ot-dock-line: var(--rule); --ot-dock-ink: var(--ink); --ot-dock-muted: var(--muted, #425358); --ot-dock-accent: var(--green); --ot-dock-accent-edge: var(--green); --ot-dock-ground: var(--paper); }
 .tour .ot-dock { max-width: 100%; }
 #tour-play[data-state="playing"] { background: var(--green); border-color: var(--green); color: var(--paper); }
 #tour-cc[aria-pressed="true"] { background: #e6e9df; border-color: var(--green); color: var(--green); }
-.tour-caption { position: fixed; z-index: 4; left: 50%; bottom: calc(74px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: min(680px, calc(100vw - 24px)); box-sizing: border-box; margin: 0; padding: 8px 14px; border-radius: 8px; background: rgba(25,40,44,.92); color: #fbfaf5; font: 500 15px/1.45 system-ui, sans-serif; text-align: center; pointer-events: none; }
+.tour-caption { position: fixed; z-index: 4; left: 50%; bottom: calc(var(--ot-dock-height, 74px) + 12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: max-content; max-width: min(680px, calc(100vw - 24px)); box-sizing: border-box; margin: 0; padding: 8px 14px; border-radius: 8px; background: rgba(25,40,44,.92); color: #fbfaf5; font: 500 15px/1.45 system-ui, sans-serif; text-align: center; pointer-events: none; }
 .tour-caption.on-stage { max-width: none; transform: none; }
 .tour-caption[hidden] { display: none; }
 @media (max-width: 720px) { .tour-caption.on-stage { padding: 6px 10px; font-size: 14px; line-height: 1.35; } }
@@ -129,12 +129,22 @@ html[data-theme="studio"] .team-grid span { background: var(--inset); border-col
 html[data-theme="studio"] .team-grid .awake::after { background: var(--ground); }
 html[data-theme="studio"] .stage-toggle { border-color: var(--line); background: var(--plate); color: var(--ink); }
 html[data-theme="studio"] .beat-bar { background: var(--plate); border-top-color: var(--line); box-shadow: 0 -8px 24px rgba(4, 8, 16, .45); }
+html[data-theme="studio"] .tour {
+  --ot-dock-bg: var(--plate);
+  --ot-dock-inset: var(--inset);
+  --ot-dock-line: var(--line);
+  --ot-dock-ink: var(--ink);
+  --ot-dock-muted: var(--muted);
+  --ot-dock-accent: var(--green);
+  --ot-dock-accent-edge: var(--green);
+  --ot-dock-ground: var(--ground);
+}
 html[data-theme="studio"] .beat-bar button,
-html[data-theme="studio"] .beat-deeper summary,
-html[data-theme="studio"] .tour-panel select { background: var(--inset); border-color: var(--line); color: var(--ink); }
+html[data-theme="studio"] .beat-deeper summary { background: var(--inset); border-color: var(--line); color: var(--ink); }
 html[data-theme="studio"] .beat-bar button:hover:not(:disabled):not([data-state=playing]):not([aria-pressed=true]),
 html[data-theme="studio"] .beat-deeper summary:hover { background: #29364d; border-color: var(--green); }
 html[data-theme="studio"] #tour-play[data-state="playing"] { background: var(--green); border-color: var(--green); color: var(--ground); }
+html[data-theme="studio"] #tour-mute[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
 html[data-theme="studio"] #tour-controls[aria-expanded="true"],
 html[data-theme="studio"] #tour-cc[aria-pressed="true"] { background: var(--tool-tint); border-color: var(--green); color: var(--ink); }
 html[data-theme="studio"] .tour-panel,
@@ -157,14 +167,14 @@ html[data-theme="schematic"] .tour-panel,
 html[data-theme="schematic"] .beat-deeper-menu { border-radius: var(--stage-radius, 4px); }
 .beat-deeper-menu a:hover, .beat-deeper-menu a:focus-visible { background: #eeeee3; color: var(--green); }
 @media (max-width: 900px) {
-  body.has-beat-bar { padding-bottom: 132px; }
+  body.has-beat-bar { padding-bottom: calc(var(--ot-dock-height, 132px) + 20px + env(safe-area-inset-bottom, 0px)); }
   .stepper { margin-right: 0; }
   .beat-deeper { margin-left: 0; }
   .tour { order: 3; width: 100%; justify-content: center; }
 }
 @media (max-width: 479px) {
   #tour-play span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  #tour-play { width: 38px; padding: 0; }
+  #tour-play { width: 44px; min-width: 44px; padding: 0; }
   .beat-bar { gap: 5px; padding-inline: 8px; }
   #beat-pos { min-width: 0; padding-inline: 2px; font-size: 11px; }
   .beat-deeper summary { padding: 0 9px; gap: 5px; font-size: 12.5px; }

@@ -59,20 +59,56 @@ function makeNode(tag, doc) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
     },
+    removeEventListener(type, fn) {
+      const list = listeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
     dispatchEvent(ev) {
-      for (const fn of listeners.get(ev.type) || []) fn(ev);
+      for (const fn of (listeners.get(ev.type) || []).slice()) fn(ev);
+    },
+    contains(target) {
+      if (target === this) return true;
+      for (const child of this.children) {
+        if (child === target || (typeof child.contains === 'function' && child.contains(target))) return true;
+      }
+      return false;
+    },
+    focus() {
+      doc.activeElement = this;
+      this.focused = true;
+    },
+    getBoundingClientRect() {
+      return { width: this._rectW || 320, height: this._rectH || 58, top: 0, left: 0 };
     },
     click() { this.dispatchEvent({ type: 'click', target: this }); },
   };
   return node;
 }
 
-function makeFakeDoc() {
+function makeFakeDoc(defaultView) {
+  const docListeners = new Map();
   const doc = {
     activeElement: null,
+    defaultView: defaultView || null,
     createElement(tag) { return makeNode(tag, doc); },
     createElementNS(_ns, tag) { return makeNode(tag, doc); },
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = docListeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+    dispatchEvent(ev) {
+      for (const fn of (docListeners.get(ev.type) || []).slice()) fn(ev);
+    },
   };
+  doc.documentElement = makeNode('html', doc);
   doc.body = makeNode('body', doc);
   return doc;
 }
@@ -209,4 +245,104 @@ test('mount renders controls, fires callbacks, updates scrubber/status, and hono
   assert.ok(silentCtl.els.play);
   assert.ok(silentCtl.els.seek);
   assert.ok(silentCtl.els.rate);
+});
+
+test('mobile drawer manages aria-expanded, aria-controls, Escape dismissal, and focus restoration', () => {
+  const doc = makeFakeDoc();
+  const host = doc.createElement('div');
+  const ccBtn = doc.createElement('button');
+  const ctl = Transport.mount(host, { trailing: [ccBtn] });
+
+  assert.ok(ctl.els.primary, 'renders primary row container');
+  assert.ok(ctl.els.drawer, 'renders secondary drawer container');
+  assert.ok(ctl.els.more, 'renders More toggle button');
+  assert.equal(ctl.els.more.getAttribute('aria-expanded'), 'false');
+  assert.equal(ctl.els.more.getAttribute('aria-controls'), ctl.els.drawer.id);
+  assert.ok(ctl.els.primary.contains(ctl.els.play));
+  assert.ok(ctl.els.primary.contains(ctl.els.seek));
+  assert.ok(ctl.els.primary.contains(ctl.els.clock));
+  assert.ok(ctl.els.primary.contains(ctl.els.more));
+  assert.ok(ctl.els.drawer.contains(ctl.els.back));
+  assert.ok(ctl.els.drawer.contains(ctl.els.ahead));
+  assert.ok(ctl.els.drawer.contains(ctl.els.rate));
+  assert.ok(ctl.els.drawer.contains(ctl.els.mute));
+  assert.ok(ctl.els.drawer.contains(ccBtn));
+
+  ctl.els.more.click();
+  assert.equal(ctl.els.more.getAttribute('aria-expanded'), 'true');
+  assert.equal(ctl.root.classList.contains('is-expanded'), true);
+
+  // Escape dismisses drawer and restores focus to More button when focus was inside the dock
+  ctl.els.rate.focus();
+  doc.dispatchEvent({ type: 'keydown', key: 'Escape' });
+  assert.equal(ctl.els.more.getAttribute('aria-expanded'), 'false');
+  assert.equal(ctl.root.classList.contains('is-expanded'), false);
+  assert.equal(doc.activeElement, ctl.els.more);
+
+  ctl.destroy();
+});
+
+test('publishes live --ot-dock-height via ResizeObserver, falls back without it, and resets to 0px on hide/destroy', () => {
+  const observers = [];
+  class FakeResizeObserver {
+    constructor(cb) {
+      this.cb = cb;
+      this.targets = [];
+      this.disconnected = false;
+      observers.push(this);
+    }
+    observe(target) { this.targets.push(target); }
+    disconnect() { this.disconnected = true; }
+    trigger() { if (!this.disconnected) this.cb(); }
+  }
+
+  const winWithRO = { ResizeObserver: FakeResizeObserver };
+  const doc1 = makeFakeDoc(winWithRO);
+  const host1 = doc1.createElement('div');
+  host1._rectH = 60;
+  const ctl1 = Transport.mount(host1, {});
+  assert.equal(doc1.documentElement.style.getPropertyValue('--ot-dock-height'), '60px');
+  assert.equal(observers.length, 1);
+
+  host1._rectH = 118;
+  observers[0].trigger();
+  assert.equal(doc1.documentElement.style.getPropertyValue('--ot-dock-height'), '118px');
+
+  ctl1.setVisible(false);
+  assert.equal(doc1.documentElement.style.getPropertyValue('--ot-dock-height'), '0px');
+
+  ctl1.setVisible(true);
+  assert.equal(doc1.documentElement.style.getPropertyValue('--ot-dock-height'), '118px');
+
+  ctl1.destroy();
+  assert.equal(observers[0].disconnected, true);
+  assert.equal(doc1.documentElement.style.getPropertyValue('--ot-dock-height'), '0px');
+
+  // Fallback when ResizeObserver is unavailable
+  const resizeListeners = [];
+  const winNoRO = {
+    addEventListener(type, fn) { if (type === 'resize') resizeListeners.push(fn); },
+    removeEventListener(type, fn) {
+      const idx = resizeListeners.indexOf(fn);
+      if (idx >= 0) resizeListeners.splice(idx, 1);
+    },
+  };
+  const doc2 = makeFakeDoc(winNoRO);
+  const host2 = doc2.createElement('div');
+  host2._rectH = 58;
+  const ctl2 = Transport.mount(host2, {});
+  assert.equal(doc2.documentElement.style.getPropertyValue('--ot-dock-height'), '58px');
+  assert.equal(resizeListeners.length, 1);
+
+  host2._rectH = 112;
+  ctl2.els.more.click();
+  assert.equal(doc2.documentElement.style.getPropertyValue('--ot-dock-height'), '112px');
+
+  host2._rectH = 62;
+  resizeListeners[0]();
+  assert.equal(doc2.documentElement.style.getPropertyValue('--ot-dock-height'), '62px');
+
+  ctl2.destroy();
+  assert.equal(resizeListeners.length, 0);
+  assert.equal(doc2.documentElement.style.getPropertyValue('--ot-dock-height'), '0px');
 });

@@ -1725,6 +1725,25 @@ HOST=127.0.0.1 npm start</code></pre></li>
     glossPopEl = pop;
     return pop;
   }
+  function glossBottomClearance(vh, margin) {
+    const docEl = document.documentElement;
+    const rootStyle = docEl && typeof getComputedStyle === 'function' ? getComputedStyle(docEl) : null;
+    const dockCssH = rootStyle ? (parseFloat(rootStyle.getPropertyValue('--ot-dock-height')) || 0) : 0;
+    const safeBottom = rootStyle ? (parseFloat(rootStyle.getPropertyValue('--ot-safe-bottom')) || 0) : 0;
+    let chromeBottom = safeBottom;
+    if (dockCssH > 0) {
+      const rollingOffset = docEl && docEl.classList && docEl.classList.contains('is-rolling') ? 88 : 14;
+      chromeBottom = Math.max(chromeBottom, dockCssH + rollingOffset + safeBottom);
+    }
+    const dockEl = $('transportDock');
+    if (dockEl && !dockEl.hidden && typeof dockEl.getBoundingClientRect === 'function') {
+      const dr = dockEl.getBoundingClientRect();
+      if (dr && dr.height > 0 && dr.top < vh) {
+        chromeBottom = Math.max(chromeBottom, vh - dr.top);
+      }
+    }
+    return margin + chromeBottom;
+  }
   function positionGlossPop(anchor) {
     if (!glossPopEl || !anchor || typeof anchor.getBoundingClientRect !== 'function') return;
     const r = anchor.getBoundingClientRect();
@@ -1735,11 +1754,12 @@ HOST=127.0.0.1 npm start</code></pre></li>
     const barH = 56;
     const pw = glossPopEl.offsetWidth || Math.min(316, vw - margin * 2);
     const ph = glossPopEl.offsetHeight || 156;
-    const spaceBelow = vh - r.bottom - margin;
+    const bottomClearance = glossBottomClearance(vh, margin);
+    const spaceBelow = vh - r.bottom - bottomClearance;
     const spaceAbove = r.top - barH - margin;
     const place = (spaceBelow >= ph + gap || spaceBelow >= spaceAbove) ? 'below' : 'above';
     const top = place === 'below'
-      ? Math.min(vh - ph - margin, r.bottom + gap)
+      ? Math.min(vh - ph - bottomClearance, r.bottom + gap)
       : Math.max(barH + margin, r.top - ph - gap);
     const anchorMid = r.left + r.width / 2;
     const left = Math.max(margin, Math.min(vw - pw - margin, anchorMid - pw / 2));

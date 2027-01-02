@@ -258,7 +258,10 @@ async function matrix(browser, base, width, height) {
     assert.equal(await page.evaluate(() => window.__oneToken.stopCount), 48);
     if (await page.isVisible('#begin')) await page.click('#begin');
     await page.waitForFunction(() => window.__oneToken.playbackTime > .1);
+    const openedDrawer = !(await page.isVisible('#mute')) && (await page.isVisible('.ot-dock-more'));
+    if (openedDrawer) await page.click('.ot-dock-more');
     await page.click('#mute');
+    if (openedDrawer) await page.click('.ot-dock-more');
     const time = await page.evaluate(() => window.__oneToken.playbackTime);
     await theme(page, 'studio');
     await ready(page, 'attend', 'studio');

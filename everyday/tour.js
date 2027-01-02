@@ -101,8 +101,10 @@
     let glideFrom = 0, glideT = 0, scrubStop = -1, scrubP = 0;
     let activeClipSrc = '', audioPlaying = false, audioFailed = false;
 
+    const bar = host.closest('.beat-bar');
     const transport = Transport.mount(host, {
       inline: true,
+      measureEl: bar || host,
       ariaLabel: 'Narrated tour controls',
       seekAriaLabel: 'Tour position',
       pauseAriaLabel: 'Pause tour',
@@ -187,7 +189,6 @@
       invalidateLayout();
     }
 
-    const bar = host.closest('.beat-bar');
     const stopStages = stops.map(s => s.querySelector('.stage'));
     let spanCache = [];
     let spansDirty = true;
@@ -200,6 +201,7 @@
       spansDirty = true;
       barDirty = true;
       stageGeomDirty = true;
+      transport.measureHeight?.();
     }
 
     function measureStageGeoms() {
