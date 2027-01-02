@@ -523,7 +523,7 @@ function loadHandoverDom() {
     setAttribute(key, value) { this.attrs[key] = String(value); }
     addEventListener() {}
     get classList() { return {add: c => { if (!this.className.split(' ').includes(c)) this.className = (this.className + ' ' + c).trim(); }}; }
-    append(...kids) { kids.forEach(kid => { kid.parentNode = this; this.children.push(kid); }); }
+    append(...kids) { kids.forEach(kid => { if (typeof kid === 'string') return; kid.parentNode = this; this.children.push(kid); }); }
     after(node) { node.parentNode = this.parentNode; this.parentNode.children.splice(this.parentNode.children.indexOf(this) + 1, 0, node); }
     replaceWith(node) { node.parentNode = this.parentNode; this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1, node); this.parentNode = null; }
     matches(selectors) {
@@ -569,4 +569,96 @@ test('handover mounts into the passed container when it has no anchor, and keeps
   panels.handover(checked, args);
   assert.deepEqual(tags(checked), ['H2', 'DIV.learning-handover', 'P'], 'the checkpoint is replaced in place');
   assert.equal(checked.querySelector('.learning-checkpoint'), null);
+});
+
+test('LearningPanels math labs support inline <section> mount mode and keep <details> by default', () => {
+  const {panels} = loadHandoverDom();
+  const cases = [
+    ['lossLab', () => panels.lossLab('sat'), () => panels.lossLab('sat', {inline: true})],
+    ['dedupeLab', () => panels.dedupeLab('sat'), () => panels.dedupeLab('sat', {inline: true})],
+    ['yarnLab', () => panels.yarnLab(), () => panels.yarnLab({inline: true})],
+    ['grpoLab', () => panels.grpoLab(), () => panels.grpoLab({inline: true})],
+    ['samplerLab', () => panels.samplerLab('Paris'), () => panels.samplerLab('Paris', {inline: true})]
+  ];
+  for (const [name, makeDefault, makeInline] of cases) {
+    const def = makeDefault();
+    assert.equal(def.tagName, 'DETAILS', `${name} defaults to <details>`);
+    assert.equal(def.open, true, `${name} default <details> is open`);
+    assert.ok(def.children.some(c => c.tagName === 'SUMMARY'), `${name} default includes <summary>`);
+    assert.ok(def.children.some(c => c.className === 'ml-body'), `${name} default includes .ml-body`);
+
+    const inl = makeInline();
+    assert.equal(inl.tagName, 'SECTION', `${name} inline returns <section>`);
+    assert.ok(inl.className.split(' ').includes('micro-lab'), `${name} inline keeps .micro-lab`);
+    assert.ok(inl.className.split(' ').includes('micro-lab-inline'), `${name} inline adds .micro-lab-inline`);
+    assert.equal(inl.children.some(c => c.tagName === 'SUMMARY'), false, `${name} inline omits <summary>`);
+    assert.ok(inl.children.some(c => c.className === 'ml-body'), `${name} inline includes .ml-body`);
+  }
+});
+
+test('MicroLabs.dock mounts inline <section> immediately when inline: true and keeps <details> by default', () => {
+  class El {
+    constructor(tag) {
+      Object.assign(this, {tagName: tag.toUpperCase(), children: [], parentNode: null, attrs: {}, dataset: {}, className: '', textContent: '', value: '', style: {}});
+    }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    getAttribute(k) { return this.attrs[k]; }
+    addEventListener() {}
+    get classList() {
+      return {
+        add: c => { if (!this.className.split(' ').includes(c)) this.className = (this.className + ' ' + c).trim(); },
+        remove: c => { this.className = this.className.split(' ').filter(x => x && x !== c).join(' '); },
+        toggle: (c, f) => { if (f) this.classList.add(c); else this.classList.remove(c); },
+        contains: c => this.className.split(' ').includes(c)
+      };
+    }
+    append(...kids) { kids.forEach(k => { if (typeof k === 'string') return; k.parentNode = this; this.children.push(k); }); }
+    prepend(...kids) { kids.reverse().forEach(k => { if (typeof k === 'string') return; k.parentNode = this; this.children.unshift(k); }); }
+    querySelectorAll(sel) {
+      const out = [];
+      const cls = sel.startsWith('.') ? sel.slice(1) : null;
+      const walk = n => n.children.forEach(c => {
+        if (cls ? c.className.split(' ').includes(cls) : c.tagName === sel.toUpperCase()) out.push(c);
+        walk(c);
+      });
+      walk(this);
+      return out;
+    }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+  }
+  const window = {};
+  const document = {
+    documentElement: new El('html'),
+    addEventListener() {},
+    createElement: tag => new El(tag),
+    createElementNS: (_ns, tag) => new El(tag)
+  };
+  const context = vm.createContext({
+    window, document,
+    matchMedia: () => ({matches: true}),
+    setTimeout, clearTimeout,
+    requestAnimationFrame: () => 0, cancelAnimationFrame() {},
+    performance: {now: () => 0}, TextEncoder, TextDecoder,
+    Node: El, MutationObserver: class { observe() {} }, console
+  });
+  vm.runInContext(readFileSync(path.join(root, 'shared/micro-labs.js'), 'utf8'), context);
+
+  const defHost = new El('div');
+  window.MicroLabs.dock(defHost, ['kl']);
+  assert.equal(defHost.children.length, 1);
+  assert.equal(defHost.children[0].tagName, 'DETAILS');
+  assert.equal(defHost.children[0].children[0].tagName, 'SUMMARY');
+  assert.equal(defHost.children[0].querySelector('.ml-body'), null, 'default dock stays lazy until toggled');
+
+  const inlineHost = new El('div');
+  window.MicroLabs.dock(inlineHost, ['kl'], {inline: true});
+  assert.equal(inlineHost.children.length, 1);
+  const sec = inlineHost.children[0];
+  assert.equal(sec.tagName, 'SECTION');
+  assert.ok(sec.className.split(' ').includes('micro-lab'));
+  assert.ok(sec.className.split(' ').includes('micro-lab-inline'));
+  assert.equal(sec.dataset.lab, 'kl');
+  assert.equal(sec.querySelector('summary'), null, 'inline dock has no <summary>');
+  const body = sec.querySelector('.ml-body');
+  assert.ok(body && body.children.length > 0, 'inline dock renders .ml-body immediately');
 });

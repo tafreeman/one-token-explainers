@@ -33,11 +33,19 @@
 
   /* ---------- Interactive Math Labs ---------- */
 
-  function lossLab(token) {
-    const lab = el('details', null, 'micro-lab learning-loss');
-    lab.dataset.lab = 'training-loss';
-    lab.open = true;
-    lab.append(el('summary', 'Try it · make the correct token less surprising'));
+  function labShell(cls, labId, summaryText, options) {
+    const inline = Boolean(options?.inline);
+    const lab = el(inline ? 'section' : 'details', null, inline ? `micro-lab micro-lab-inline ${cls}` : `micro-lab ${cls}`);
+    lab.dataset.lab = labId;
+    if (!inline) {
+      lab.open = true;
+      lab.append(el('summary', summaryText));
+    }
+    return lab;
+  }
+
+  function lossLab(token, options = {}) {
+    const lab = labShell('learning-loss', 'training-loss', 'Try it · make the correct token less surprising', options);
     const body = el('div', null, 'ml-body');
     const presets = el('div', null, 'learning-presets');
     for (const [lbl, val] of [['Early · 5%', '5'], ['Mid · 25%', '25'], ['Half · 50%', '50'], ['Trained · 90%', '90']]) {
@@ -137,11 +145,8 @@
     return lab;
   }
 
-  function dedupeLab(token) {
-    const lab = el('details', null, 'micro-lab learning-dedupe');
-    lab.dataset.lab = 'dedupe-math';
-    lab.open = true;
-    lab.append(el('summary', 'Try it · tune the MinHash near-duplicate sieve'));
+  function dedupeLab(token, options = {}) {
+    const lab = labShell('learning-dedupe', 'dedupe-math', 'Try it · tune the MinHash near-duplicate sieve', options);
     const body = el('div', null, 'ml-body');
     const ctl = el('label', 'Jaccard shingle threshold τ ', 'learning-slider');
     const input = Object.assign(el('input'), {type: 'range', min: '50', max: '95', value: '80', step: '5'});
@@ -209,11 +214,8 @@
     return lab;
   }
 
-  function yarnLab() {
-    const lab = el('details', null, 'micro-lab learning-yarn');
-    lab.dataset.lab = 'yarn-context';
-    lab.open = true;
-    lab.append(el('summary', 'Try it · stretch rotary context with YaRN'));
+  function yarnLab(options = {}) {
+    const lab = labShell('learning-yarn', 'yarn-context', 'Try it · stretch rotary context with YaRN', options);
     const body = el('div', null, 'ml-body');
     const scales = [1, 2, 4, 8, 16];
     const ctl = el('label', 'Extension factor s ', 'learning-slider');
@@ -264,11 +266,8 @@
     return lab;
   }
 
-  function grpoLab() {
-    const lab = el('details', null, 'micro-lab learning-grpo');
-    lab.dataset.lab = 'grpo-math';
-    lab.open = true;
-    lab.append(el('summary', 'Try it · grade a group of 8 attempts (GRPO)'));
+  function grpoLab(options = {}) {
+    const lab = labShell('learning-grpo', 'grpo-math', 'Try it · grade a group of 8 attempts (GRPO)', options);
     const body = el('div', null, 'ml-body');
     const scores = [0, 1, 0, 1, 0, 0, 1, 0];
     const toggles = el('div', null, 'learning-presets');
@@ -330,11 +329,8 @@
     return lab;
   }
 
-  function samplerLab(token) {
-    const lab = el('details', null, 'micro-lab learning-sampler');
-    lab.dataset.lab = 'sampler-math';
-    lab.open = true;
-    lab.append(el('summary', 'Try it · reshape next-token probabilities before sampling'));
+  function samplerLab(token, options = {}) {
+    const lab = labShell('learning-sampler', 'sampler-math', 'Try it · reshape next-token probabilities before sampling', options);
     const body = el('div', null, 'ml-body');
     const ctl = el('label', 'Distribution spread scale ', 'learning-slider');
     const input = Object.assign(el('input'), {type: 'range', min: '4', max: '16', value: '10', step: '1'});

@@ -893,7 +893,16 @@
     kl: ['Inspect the KL penalty', b => couplingLab(b, 'kl'), 'Slide the current policy away from the 0.50 reference and watch the penalty grow.', 'RLHF uses KL as a leash to a reference model; V4 states it only in distillation, pulling the student toward its teachers.']
   };
   function dock(parent, names = [], options = {}) {
+    const inline = Boolean(options?.inline);
     for (const name of names) {
+      if (inline) {
+        const host = el('section', undefined, 'micro-lab micro-lab-inline'); host.dataset.lab = name;
+        const body = el('div', undefined, 'ml-body'); host.append(body);
+        labs[name][1](body, options);
+        intro(body, labs[name][2], labs[name][3]); live(body);
+        parent.append(host);
+        continue;
+      }
       const details = el('details', undefined, 'micro-lab'); details.dataset.lab = name;
       details.append(el('summary', labs[name][0]));
       details.addEventListener('toggle', () => {
@@ -932,14 +941,14 @@
   }
   document.addEventListener('labroute', () => {
     document.querySelectorAll('[data-router-drawing]').forEach(g => g.refreshRouting());
-    document.querySelectorAll('.micro-lab[open] .ml-body').forEach(b => b._refreshRoute?.());
+    document.querySelectorAll('.micro-lab[open] .ml-body, .micro-lab-inline .ml-body').forEach(b => b._refreshRoute?.());
   });
   function reveal(root, name) {
     if (!Object.hasOwn(labs, name)) return;
     const lab = root.querySelector('[data-lab="' + name + '"]');
     if (!lab) return;
     for (let n = lab; n; n = n.parentElement) if (n.tagName === 'DETAILS') n.open = true;
-    requestAnimationFrame(() => lab.querySelector('summary').scrollIntoView({block: 'center', behavior: 'instant'}));
+    requestAnimationFrame(() => (lab.querySelector('summary') || lab).scrollIntoView({block: 'center', behavior: 'instant'}));
   }
   window.MicroLabs = Object.freeze({...core, dock, routing, routerDrawing, routerCenter, reveal,
     flash, flashAll, setValue, settleTweens, live, intro, reducedMotion});
