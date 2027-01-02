@@ -1,4 +1,7 @@
 /* Calm unified header for Appendix surfaces (Labs, Sources, Scenes, Everyday, Observatory, Audio Studio). */
+:root {
+  --ot-nav-h: 52px;
+}
 .ot-nav {
   position: sticky;
   top: 0;

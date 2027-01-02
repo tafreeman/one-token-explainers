@@ -385,6 +385,85 @@ async function verifyEverydayTour(browser, base) {
   } finally {
     await page.close();
   }
+
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  try {
+    const mobileErrors = [];
+    mobile.on('console', (msg) => { if (failsGate(msg)) mobileErrors.push(msg.text()); });
+    mobile.on('pageerror', (err) => mobileErrors.push(err.message));
+    await mobile.goto(base + 'everyday/index.html', { waitUntil: 'load' });
+    await mobile.waitForFunction(() => document.querySelector('.ot-nav') && window.__everyday);
+
+    // Beat jump from Start to Beat 1 (#pieces) lands below .ot-nav.
+    await mobile.locator('#beat-next').click();
+    const afterJump = await mobile.evaluate(() => {
+      const nav = document.querySelector('.ot-nav').getBoundingClientRect();
+      const pieces = document.getElementById('pieces').getBoundingClientRect();
+      const stage = document.querySelector('#pieces .stage').getBoundingClientRect();
+      return { navBottom: nav.bottom, piecesTop: pieces.top, stageTop: stage.top };
+    });
+    assert.ok(afterJump.piecesTop >= afterJump.navBottom - 1,
+      `mobile #beat-next lands #pieces (${afterJump.piecesTop.toFixed(1)}) at or below .ot-nav (${afterJump.navBottom.toFixed(1)})`);
+    assert.ok(afterJump.stageTop >= afterJump.navBottom - 1,
+      `mobile #beat-next keeps #pieces .stage (${afterJump.stageTop.toFixed(1)}) below .ot-nav (${afterJump.navBottom.toFixed(1)})`);
+
+    // Scrolling into Beat 2 pins the expanded .stage at or below .ot-nav.
+    await mobile.evaluate(() => {
+      const section = document.getElementById('practice');
+      const y = section.getBoundingClientRect().top + window.scrollY + 180;
+      window.scrollTo(0, y);
+    });
+    await mobile.waitForTimeout(100);
+    const expanded = await mobile.evaluate(() => {
+      const nav = document.querySelector('.ot-nav').getBoundingClientRect();
+      const stage = document.querySelector('#practice .stage').getBoundingClientRect();
+      return { navBottom: nav.bottom, stageTop: stage.top, stageHeight: stage.height };
+    });
+    assert.ok(expanded.stageTop >= expanded.navBottom - 1,
+      `mobile sticky expanded .stage top (${expanded.stageTop.toFixed(1)}) clears .ot-nav bottom (${expanded.navBottom.toFixed(1)})`);
+
+    // Collapsing the stage keeps .stage-toggle ("Show 3D") visible and hit-testable below .ot-nav while sticky.
+    const toggle = mobile.locator('#practice .stage-toggle');
+    await toggle.click();
+    await mobile.evaluate(() => {
+      const section = document.getElementById('practice');
+      const y = section.getBoundingClientRect().top + window.scrollY + 220;
+      window.scrollTo(0, y);
+    });
+    await mobile.waitForTimeout(100);
+    const collapsed = await mobile.evaluate(() => {
+      const nav = document.querySelector('.ot-nav').getBoundingClientRect();
+      const stage = document.querySelector('#practice .stage').getBoundingClientRect();
+      const btn = document.querySelector('#practice .stage-toggle');
+      const rect = btn.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const hit = document.elementFromPoint(cx, cy);
+      return {
+        isCollapsed: document.body.classList.contains('stage-collapsed'),
+        label: btn.textContent.trim(),
+        navBottom: nav.bottom,
+        stageTop: stage.top,
+        btnTop: rect.top,
+        hitSelf: Boolean(hit && (hit === btn || btn.contains(hit))),
+        hitTag: hit ? hit.tagName + (hit.className ? '.' + String(hit.className).trim().replace(/\s+/g, '.') : '') : 'null',
+      };
+    });
+    assert.equal(collapsed.isCollapsed, true, 'mobile Hide 3D collapses stage');
+    assert.equal(collapsed.label, 'Show 3D', 'collapsed toggle reads Show 3D');
+    assert.ok(collapsed.stageTop >= collapsed.navBottom - 1 && collapsed.stageTop <= collapsed.navBottom + 2,
+      `mobile sticky collapsed .stage top (${collapsed.stageTop.toFixed(1)}) sits directly below .ot-nav bottom (${collapsed.navBottom.toFixed(1)})`);
+    assert.equal(collapsed.hitSelf, true,
+      `mobile Show 3D is hit-testable via elementFromPoint (got ${collapsed.hitTag})`);
+
+    // Clicking Show 3D re-expands the stage cleanly.
+    await toggle.click();
+    assert.equal(await mobile.evaluate(() => document.body.classList.contains('stage-collapsed')), false, 'mobile Show 3D re-expands stage');
+    assert.deepEqual(mobileErrors, [], `Everyday mobile errors: ${mobileErrors.join('; ')}`);
+    console.log('Everyday mobile stage offset and beat jump check passed');
+  } finally {
+    await mobile.close();
+  }
 }
 
 async function verifyDeepTextBefore3d(browser, base) {
