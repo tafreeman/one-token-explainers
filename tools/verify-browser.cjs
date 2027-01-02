@@ -455,6 +455,26 @@ async function verifyLabsHub(browser, base) {
     await page.evaluate(() => new Promise((done) => setTimeout(done, 500)));
     const blank = await page.evaluate(() => [...document.querySelectorAll('.lab-item')].filter((d) => !d.querySelector('.lab-host').textContent.trim()).map((d) => d.id));
     assert.deepEqual(blank, [], 'no lab opens blank');
+    const nestedDetails = await page.evaluate(() => [...document.querySelectorAll('.lab-item')].filter((d) => d.querySelector('.lab-host > details')).map((d) => d.id));
+    assert.deepEqual(nestedDetails, [], 'no mounted lab wraps its root in a nested <details>');
+    const subDisclosure = await page.evaluate(() => Boolean(document.querySelector('#lab-bpe .lab-host details.ml-trace > summary')));
+    assert.equal(subDisclosure, true, 'sub-disclosures inside a lab body (e.g. Show merge order) stay intact');
+    const defaultsKeepDetails = await page.evaluate(() => {
+      const scratch = document.createElement('div');
+      window.MicroLabs.dock(scratch, ['bpe'], {});
+      const docked = scratch.firstElementChild;
+      const lp = [
+        window.LearningPanels.lossLab('sat'),
+        window.LearningPanels.dedupeLab('sat'),
+        window.LearningPanels.yarnLab(),
+        window.LearningPanels.grpoLab(),
+        window.LearningPanels.samplerLab('Paris'),
+      ];
+      const vd = window.JourneyMath.vectorDrawer();
+      const all = [docked, ...lp, vd];
+      return all.every((n) => n && n.tagName === 'DETAILS' && Boolean(n.querySelector(':scope > summary')));
+    });
+    assert.equal(defaultsKeepDetails, true, 'default mount calls without { inline: true } keep <details> + <summary>');
     assert.deepEqual(errors, [], `Labs errors: ${errors.join('; ')}`);
   } finally {
     await page.close();
