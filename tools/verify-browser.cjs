@@ -532,6 +532,220 @@ async function verifyLabFeedback(browser, base) {
   console.log('Labs mark chosen and changed values in orange, without animation under reduced motion');
 }
 
+function parseRgba(cssColor) {
+  const s = String(cssColor || '');
+  const rgb = s.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)/i);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), rgb[4] === undefined ? 1 : Number(rgb[4])];
+  const srgb = s.match(/color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)(?:\s*\/\s*([\d.]+))?\s*\)/i);
+  if (srgb) return [Number(srgb[1]) * 255, Number(srgb[2]) * 255, Number(srgb[3]) * 255, srgb[4] === undefined ? 1 : Number(srgb[4])];
+  return null;
+}
+
+function blendOver(fg, bg, extraAlpha = 1) {
+  const a = Math.max(0, Math.min(1, fg[3] * extraAlpha));
+  return [
+    fg[0] * a + bg[0] * (1 - a),
+    fg[1] * a + bg[1] * (1 - a),
+    fg[2] * a + bg[2] * (1 - a),
+    1,
+  ];
+}
+
+function contrastRgba(fg, bg, extraAlpha = 1) {
+  const top = blendOver(fg, bg, extraAlpha);
+  const lum = (rgb) => {
+    const [r, g, b] = rgb.slice(0, 3).map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const l1 = lum(top);
+  const l2 = lum(bg);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+// Verify --learn-* tokens, SVG stroke/fill resolution, and WCAG AA contrast across Original, Schematic, and Studio.
+async function verifyLearningPanelsThemes(browser, base) {
+  const labIds = ['dedupe', 'loss', 'yarn', 'grpo', 'handover', 'sampler'];
+  for (const theme of ['original', 'schematic', 'studio']) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    try {
+      const errors = [];
+      page.on('console', (msg) => { if (failsGate(msg)) errors.push(msg.text()); });
+      page.on('pageerror', (err) => errors.push(err.message));
+      await page.goto(`${base}labs/index.html?theme=${theme}`, { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__ready);
+
+      for (const id of labIds) {
+        await page.evaluate((lab) => { document.getElementById('lab-' + lab).open = true; }, id);
+        await page.waitForSelector(`#lab-${id} .lab-host svg`);
+      }
+
+      const report = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        const resolveVar = (name) => {
+          probe.style.color = '';
+          probe.style.color = `var(${name})`;
+          return getComputedStyle(probe).color;
+        };
+        const tokens = {
+          token: resolveVar('--learn-token'),
+          value: resolveVar('--learn-value'),
+          result: resolveVar('--learn-result'),
+        };
+        probe.remove();
+
+        const semanticSelectors = [
+          ['.learning-curve', 'stroke'],
+          ['.learning-guide', 'stroke'],
+          ['.learning-flow', 'stroke'],
+          ['.learning-meter-val', 'fill'],
+          ['.learning-meter-tok', 'fill'],
+          ['.learning-meter-res', 'fill'],
+          ['.learning-svg-tok', 'fill'],
+          ['.learning-svg-val', 'fill'],
+          ['.learning-svg-res', 'fill'],
+          ['.lh-plate-train', 'stroke'],
+          ['.lh-plate-train', 'fill'],
+          ['.lh-plate-infer', 'stroke'],
+          ['.lh-plate-infer', 'fill'],
+          ['.lh-seal', 'stroke'],
+          ['.lh-seal', 'fill'],
+          ['.lh-kv', 'stroke'],
+          ['.lh-kv', 'fill'],
+        ];
+        const semantics = semanticSelectors.map(([sel, prop]) => {
+          const el = document.querySelector(sel);
+          return { sel, prop, found: Boolean(el), value: el ? getComputedStyle(el)[prop] : '' };
+        });
+
+        // Graphical SVG strokes and borders across the six labs against their container surface.
+        const strokeChecks = [];
+        for (const id of ['dedupe', 'loss', 'yarn', 'grpo', 'handover', 'sampler']) {
+          const host = document.querySelector(`#lab-${id} .lab-host`);
+          const containerBg = id === 'handover'
+            ? getComputedStyle(host.querySelector('.learning-handover')).backgroundColor
+            : getComputedStyle(host).backgroundColor;
+          const strokeSelectors = [
+            '.learning-axis',
+            '.learning-curve',
+            '.learning-guide',
+            '.learning-flow',
+            '.learning-sieve',
+            '.learning-chute',
+            '.learning-doc.is-kept',
+            '.learning-doc.is-dup',
+            '.learning-ray-keep',
+            '.learning-ray-drop',
+            '.lh-zone',
+            '.lh-plate-train',
+            '.lh-plate-infer',
+            '.lh-seal',
+            '.lh-kv',
+            '.lh-bridge',
+          ];
+          for (const sel of strokeSelectors) {
+            for (const el of host.querySelectorAll(sel)) {
+              const cs = getComputedStyle(el);
+              let bg = containerBg;
+              if (el.matches('.lh-plate-train, .lh-plate-infer, .lh-seal, .lh-kv') || (id === 'handover' && el.matches('.learning-curve, .learning-flow'))) {
+                const zone = el.closest('[data-zone]')?.querySelector('.lh-zone');
+                if (zone) bg = getComputedStyle(zone).fill;
+              }
+              strokeChecks.push({
+                lab: id,
+                sel,
+                stroke: cs.stroke,
+                strokeOpacity: parseFloat(cs.strokeOpacity) || 1,
+                bg,
+              });
+            }
+          }
+        }
+
+        return { tokens, semantics, strokeChecks };
+      });
+
+      for (const [name, color] of Object.entries(report.tokens)) {
+        const rgba = parseRgba(color);
+        assert.ok(rgba, `${theme}: --learn-${name} resolved to valid color (${color})`);
+        assert.notEqual(color, 'rgb(0, 0, 0)', `${theme}: --learn-${name} must not fall back to black`);
+      }
+
+      for (const item of report.semantics) {
+        assert.ok(item.found, `${theme}: expected element matching ${item.sel}`);
+        assert.ok(item.value && item.value !== 'none', `${theme}: ${item.sel} ${item.prop} is empty or none (${item.value})`);
+        assert.notEqual(item.value, 'rgb(0, 0, 0)', `${theme}: ${item.sel} ${item.prop} fell back to black`);
+      }
+
+      for (const s of report.strokeChecks) {
+        const fg = parseRgba(s.stroke);
+        const bg = parseRgba(s.bg);
+        assert.ok(fg && bg, `${theme}: ${s.lab} ${s.sel} stroke/bg parse (${s.stroke} on ${s.bg})`);
+        const ratio = contrastRgba(fg, bg, s.strokeOpacity);
+        assert.ok(ratio >= 3.0, `${theme}: ${s.lab} ${s.sel} stroke contrast ${ratio.toFixed(2)} < 3.0 (${s.stroke} op ${s.strokeOpacity} on ${s.bg})`);
+      }
+
+      // Check all 14 SVG text elements and HTML copy in .learning-handover across all 3 phases.
+      for (const phase of ['train', 'freeze', 'infer']) {
+        await page.locator(`#lab-handover .learning-handover-tabs button[data-phase="${phase}"]`).click();
+        await page.waitForFunction(() => !document.querySelector('#lab-handover .is-changed'));
+        const handoverTexts = await page.evaluate(() => {
+          const box = document.querySelector('#lab-handover .learning-handover');
+          const boxBg = getComputedStyle(box).backgroundColor;
+          const svgTexts = [...box.querySelectorAll('.learning-handover-svg text')].map((t) => {
+            const zone = t.closest('[data-zone]');
+            const zoneFill = getComputedStyle(zone.querySelector('.lh-zone')).fill;
+            const y = parseFloat(t.getAttribute('y') || '0');
+            const x = parseFloat(t.getAttribute('x') || '0');
+            let bg = zoneFill;
+            if (zone.dataset.zone === 'freeze' && y >= 48 && y <= 96) {
+              bg = getComputedStyle(zone.querySelector('.lh-seal')).fill;
+            } else if (zone.dataset.zone === 'infer' && x >= 548 && y >= 50 && y <= 96) {
+              bg = getComputedStyle(zone.querySelector('.lh-kv')).fill;
+            }
+            const cs = getComputedStyle(t);
+            return {
+              label: t.textContent.trim(),
+              color: cs.fill,
+              opacity: parseFloat(cs.fillOpacity) || 1,
+              bg,
+            };
+          });
+          const htmlTexts = [];
+          for (const cell of box.querySelectorAll('.learning-handover-readout > div')) {
+            const cellBg = getComputedStyle(cell).backgroundColor;
+            const sp = cell.querySelector('span');
+            const st = cell.querySelector('strong');
+            htmlTexts.push({ label: `readout span (${sp.textContent})`, color: getComputedStyle(sp).color, opacity: 1, bg: cellBg });
+            htmlTexts.push({ label: `readout strong (${st.textContent})`, color: getComputedStyle(st).color, opacity: 1, bg: getComputedStyle(st).backgroundColor });
+          }
+          for (const sel of ['.learning-handover-note', '.learning-handover > .ml-try', '.learning-handover > .ml-why']) {
+            const node = box.querySelector(sel);
+            if (node) htmlTexts.push({ label: sel, color: getComputedStyle(node).color, opacity: 1, bg: boxBg });
+          }
+          return { svgTexts, htmlTexts };
+        });
+
+        assert.equal(handoverTexts.svgTexts.length, 14, `${theme}/${phase}: expected 14 handover SVG text labels`);
+        for (const item of [...handoverTexts.svgTexts, ...handoverTexts.htmlTexts]) {
+          const fg = parseRgba(item.color);
+          const bg = parseRgba(item.bg);
+          assert.ok(fg && bg, `${theme}/${phase}: ${item.label} color/bg parse (${item.color} on ${item.bg})`);
+          const ratio = contrastRgba(fg, bg, item.opacity);
+          assert.ok(ratio >= 4.5, `${theme}/${phase}: "${item.label}" contrast ${ratio.toFixed(2)} < 4.5 (${item.color} op ${item.opacity} on ${item.bg})`);
+        }
+      }
+
+      assert.deepEqual(errors, [], `LearningPanels theme errors (${theme}): ${errors.join('; ')}`);
+    } finally {
+      await page.close();
+    }
+  }
+  console.log('LearningPanels tokens, SVG visuals, and handover contrast pass across Original, Schematic, and Studio');
+}
+
 // Each check runs when --only names one of its sections, or when --only is absent.
 const BROWSER_CHECKS = [
   [['layout', 'simple'], verifyLayoutAndAxe],
@@ -551,6 +765,7 @@ const BROWSER_CHECKS = [
   [['everyday', 'simple'], verifyEverydayTour],
   [['labs', 'simple'], verifyLabsHub],
   [['labs', 'simple'], verifyLabFeedback],
+  [['labs', 'simple'], verifyLearningPanelsThemes],
 ];
 
 async function main() {
@@ -568,7 +783,11 @@ async function main() {
     ? ['--use-gl=angle', '--use-angle=d3d11-warp', '--enable-unsafe-swiftshader']
     : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 
-  const browser = await chromium.launch({ headless: true, args: launchArgs });
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+    args: launchArgs,
+  });
   try {
     if (warp) {
       await verifySimpleWarp(browser, base, WARP_P95_BUDGET_MS, WARP_TRIALS);
