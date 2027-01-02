@@ -6,7 +6,11 @@
       title: 'Plain language',
       rootHref: '../index.html',
       backHref: '../index.html#appendix',
-      backLabel: '← Appendix'
+      backLabel: '← Appendix',
+      onHeightChange: () => {
+        invalidateLayout();
+        tourScrub.kick?.();
+      }
     });
   }
 
