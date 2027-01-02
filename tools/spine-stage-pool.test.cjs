@@ -95,7 +95,7 @@ function makeColor(hex) {
   };
 }
 
-function createPoolHarness() {
+function createPoolHarness(extraGlobals = {}) {
   const pinWrites = [];
   const winListeners = new Map();
   const docListeners = new Map();
@@ -269,7 +269,8 @@ function createPoolHarness() {
           dispose() {}
         };
       }
-    }
+    },
+    ...extraGlobals
   };
   sandbox.window = sandbox;
   vm.runInNewContext(POOL_SRC, sandbox, { filename: 'shared/spine-stage-pool.js' });
@@ -373,6 +374,65 @@ test('applySkin skips redundant scene.traverse and --pin-* writes on unchanged f
   } finally {
     h.pool.destroy();
   }
+});
+
+test('SpineStagePool defaults to OneTokenThemeBootstrap palette when omitted, preserves explicit overrides, and redraws on theme changes', () => {
+  const studioPalette = Object.freeze({
+    theme: 'studio', paper: '#080e1a', ink: '#f5f7ff', wire: '#679dff',
+    thread: '#a4c5ff', case: '#242e3e', deck: '#68788f', lines: '#303e55',
+    hot: '#ff612c', floor: '#09101d', key: '#fff1e0', rim: '#94c4ff', light: 2.35
+  });
+  const schematicPalette = Object.freeze({
+    theme: 'schematic', paper: '#f6f5ee', ink: '#142239', wire: '#1e4ec8',
+    thread: '#1c2d42', case: '#fffef9', deck: '#b7c9df', lines: '#b2c0d2',
+    hot: '#d53712', floor: '#f6f5ee', key: '#ffffff', rim: '#eff5ff', light: 1.5
+  });
+  let currentPalette = studioPalette;
+  const listeners = new Set();
+  const bootstrap = {
+    getStagePalette: () => currentPalette,
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    }
+  };
+  const h = createPoolHarness({ OneTokenThemeBootstrap: bootstrap });
+  try {
+    assert.equal(listeners.size, 1, 'pool subscribes to OneTokenThemeBootstrap');
+
+    // Omitting palette inherits the active Studio palette
+    h.pool.sync({ slot: h.slot, engine: 'spatial', localT: 0.25 });
+    h.flushRaf();
+    assert.equal(h.appearanceCalls.at(-1).palette, studioPalette);
+    assert.deepEqual(h.pinWrites.slice(-3), [
+      ['--pin-bg', '#080e1a'],
+      ['--pin-ink', '#f5f7ff'],
+      ['--pin-border', '#679dff']
+    ]);
+
+    // Switching theme via bootstrap notifies pool and triggers a single redraw
+    currentPalette = schematicPalette;
+    for (const fn of listeners) fn('schematic');
+    h.flushRaf();
+    assert.equal(h.appearanceCalls.at(-1).palette, schematicPalette);
+    assert.equal(h.pool.stats().frames, 2);
+
+    // Switching back to Original (null) restores original skin
+    currentPalette = null;
+    for (const fn of listeners) fn('original');
+    h.flushRaf();
+    assert.equal(h.appearanceCalls.at(-1).palette, null);
+    assert.equal(h.pool.stats().frames, 3);
+
+    // Explicit palette: null overrides an active Studio theme
+    currentPalette = studioPalette;
+    h.pool.sync({ slot: h.slot, engine: 'spatial', palette: null, localT: 0.5 });
+    h.flushRaf();
+    assert.equal(h.appearanceCalls.at(-1).palette, null);
+  } finally {
+    h.pool.destroy();
+  }
+  assert.equal(listeners.size, 0, 'destroy unsubscribes from OneTokenThemeBootstrap');
 });
 
 function extractInlineScripts(html) {

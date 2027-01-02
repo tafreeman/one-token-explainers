@@ -92,7 +92,7 @@ body.has-beat-bar { padding-bottom: 86px; }
 .stepper svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #beat-pos { font: 650 12.5px/1.2 var(--mono); color: var(--green); min-width: 11ch; text-align: center; white-space: nowrap; padding-inline: 4px; }
 .beat-deeper summary { white-space: nowrap; }
-.tour { display: flex; align-items: center; min-width: 0; --ot-dock-bg: #ffffff; --ot-dock-inset: #eeeee3; --ot-dock-line: var(--rule); --ot-dock-ink: var(--ink); --ot-dock-muted: #425358; --ot-dock-accent: var(--green); --ot-dock-accent-edge: var(--green); --ot-dock-ground: var(--paper); }
+.tour { display: flex; align-items: center; min-width: 0; --ot-dock-line: var(--rule); --ot-dock-ink: var(--ink); --ot-dock-accent: var(--green); --ot-dock-accent-edge: var(--green); --ot-dock-ground: var(--paper); }
 .tour .ot-dock { max-width: 100%; }
 #tour-play[data-state="playing"] { background: var(--green); border-color: var(--green); color: var(--paper); }
 #tour-cc[aria-pressed="true"] { background: #e6e9df; border-color: var(--green); color: var(--green); }
@@ -130,16 +130,14 @@ html[data-theme="studio"] .team-grid .awake::after { background: var(--ground); 
 html[data-theme="studio"] .stage-toggle { border-color: var(--line); background: var(--plate); color: var(--ink); }
 html[data-theme="studio"] .beat-bar { background: var(--plate); border-top-color: var(--line); box-shadow: 0 -8px 24px rgba(4, 8, 16, .45); }
 html[data-theme="studio"] .beat-bar button,
-html[data-theme="studio"] .beat-deeper summary,
-html[data-theme="studio"] .tour-panel select { background: var(--inset); border-color: var(--line); color: var(--ink); }
+html[data-theme="studio"] .beat-deeper summary { background: var(--inset); border-color: var(--line); color: var(--ink); }
 html[data-theme="studio"] .beat-bar button:hover:not(:disabled):not([data-state=playing]):not([aria-pressed=true]),
 html[data-theme="studio"] .beat-deeper summary:hover { background: #29364d; border-color: var(--green); }
 html[data-theme="studio"] #tour-play[data-state="playing"] { background: var(--green); border-color: var(--green); color: var(--ground); }
-html[data-theme="studio"] #tour-controls[aria-expanded="true"],
 html[data-theme="studio"] #tour-cc[aria-pressed="true"] { background: var(--tool-tint); border-color: var(--green); color: var(--ink); }
-html[data-theme="studio"] .tour-panel,
 html[data-theme="studio"] .beat-deeper-menu { background: var(--plate); border-color: var(--line); box-shadow: 0 14px 36px rgba(4, 8, 16, .6); }
-html[data-theme="studio"] .beat-deeper-menu a:hover { background: var(--inset); }
+html[data-theme="studio"] .beat-deeper-menu a:hover,
+html[data-theme="studio"] .beat-deeper-menu a:focus-visible { background: var(--inset); color: var(--green); }
 html[data-theme="studio"] .tour-caption { background: rgba(13, 18, 28, .94); border: 1px solid var(--line); color: var(--ink); }
 
 /* Schematic ivory theme */
@@ -153,9 +151,8 @@ html[data-theme="schematic"] .workbench { background: var(--plate); border-radiu
 html[data-theme="schematic"] .workbench button,
 html[data-theme="schematic"] .beat-bar button,
 html[data-theme="schematic"] .beat-deeper summary,
-html[data-theme="schematic"] .tour-panel,
 html[data-theme="schematic"] .beat-deeper-menu { border-radius: var(--stage-radius, 4px); }
-.beat-deeper-menu a:hover, .beat-deeper-menu a:focus-visible { background: #eeeee3; color: var(--green); }
+.beat-deeper-menu a:hover, .beat-deeper-menu a:focus-visible { background: var(--inset, #eeeee3); color: var(--green); }
 @media (max-width: 900px) {
   body.has-beat-bar { padding-bottom: 132px; }
   .stepper { margin-right: 0; }

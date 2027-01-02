@@ -18,21 +18,10 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = { resolve, shotFor };
   if (!root) return;
 
-  const html = document.documentElement;
-  const getTheme = () => bootstrap ? bootstrap.getTheme() : (valid(html.dataset.theme) || 'original');
-
   function palette() {
-    const theme = getTheme();
-    if (theme === 'original') return null;
-    const css = getComputedStyle(html);
-    const read = prop => css.getPropertyValue('--stage-' + prop).trim();
-    if (!read('paper')) return null; // stylesheet unavailable
-    const colors = { theme };
-    for (const prop of ['paper', 'ink', 'minor', 'thread', 'wire', 'hot', 'case', 'deck', 'lines', 'floor', 'key', 'rim', 'cache', 'tool', 'fault']) {
-      colors[prop] = read(prop);
-    }
-    for (const prop of ['light', 'edge', 'glass', 'gain', 'width']) colors[prop] = Number(read(prop));
-    return Object.freeze(colors);
+    return bootstrap && typeof bootstrap.getStagePalette === 'function'
+      ? bootstrap.getStagePalette()
+      : null;
   }
 
   function picker(change) {
