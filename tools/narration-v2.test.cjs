@@ -445,3 +445,25 @@ test('wavToNormalizedMp3 cleans up its temp directory when ffmpeg exits with an 
     fs.rmSync(binDir, { recursive: true, force: true });
   }
 });
+
+test('audio-studio/index.html loads offline UMD manifests, includes Preview Mode banner, and has no internal jargon in public copy', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'audio-studio/index.html'), 'utf8');
+  for (const manifest of [
+    '../shared/narration/manifests/index.js',
+    '../shared/narration/manifests/quick.js',
+    '../shared/narration/manifests/story.js',
+    '../shared/narration/manifests/deep.js',
+    '../shared/narration/manifests/everyday.js',
+  ]) {
+    assert.ok(html.includes(`<script src="${manifest}"></script>`), `missing offline manifest script ${manifest}`);
+  }
+  assert.ok(html.includes('id="preview-banner"'), 'missing Preview Mode notice banner');
+  assert.ok(html.includes('href="../index.html#apBackend"'), 'Preview Mode banner must link to ../index.html#apBackend');
+  assert.ok(html.includes('Preview Mode (Read-Only)'), 'missing Preview Mode (Read-Only) status chip label');
+
+  const mainHtml = html.slice(html.indexOf('<main>'), html.indexOf('</main>'));
+  for (const jargon of [/PR\s*#10/i, /narration-lock\.json/i, /SHA-256/i, /\bFable\b/i, /\bLUFS\b/i]) {
+    assert.equal(jargon.test(mainHtml), false, `public Audio Studio markup must not contain ${jargon}`);
+  }
+});
+

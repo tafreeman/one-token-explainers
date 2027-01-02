@@ -108,6 +108,11 @@
       border-color: #e4cc97;
       color: var(--amber);
     }
+    .status-chip.preview {
+      background: var(--surface-muted);
+      border-color: var(--border-strong);
+      color: var(--ink-muted);
+    }
     .dot {
       width: 7px;
       height: 7px;
@@ -131,14 +136,23 @@
       border-radius: 6px;
       padding: 14px 18px;
       display: none;
-      gap: 12px;
-      align-items: flex-start;
+      gap: 14px;
+      align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
     }
     .notice-banner.visible { display: flex; }
-    .notice-banner > div > strong { color: #5d3a04; display: block; margin-bottom: 2px; font-size: 14px; }
-    .notice-banner p { margin: 0; font-size: 13px; color: #5b451f; max-width: 820px; }
+    .notice-banner p { margin: 0; font-size: 13.5px; color: #5b451f; max-width: 820px; }
+    .notice-banner p strong { color: #5d3a04; font-weight: 700; }
+    .notice-banner-link {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #7c4a03;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      white-space: nowrap;
+    }
+    .notice-banner-link:hover { color: #5d3a04; }
     .notice-banner code {
       font-family: var(--mono);
       font-size: 12px;
@@ -346,9 +360,26 @@
       border-radius: 5px;
       padding: 10px;
     }
+    .voice-card.preview-card {
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .voice-desc {
+      margin: 6px 0 0;
+      font-size: 13.5px;
+      color: var(--ink-muted);
+      line-height: 1.5;
+    }
+    .audio-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
     .audio-slot audio {
       width: 100%;
-      height: 34px;
+      height: 36px;
       margin-top: 4px;
     }
     .audio-slot-empty {
@@ -535,13 +566,46 @@
       flex-wrap: wrap;
     }
     .clip-audio {
-      height: 32px;
+      height: 36px;
       max-width: 280px;
+    }
+    .clip-card.preview-card {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .clip-preview-body {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .clip-preview-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+    .clip-preview-caption {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ink);
+      line-height: 1.55;
+      max-width: 78ch;
+    }
+    .clip-card.preview-card .clip-audio {
+      flex: 0 0 280px;
+      width: 280px;
+      max-width: 100%;
     }
 
     @media (max-width: 900px) {
       .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .voice-grid, .diff-grid, .audio-pair { grid-template-columns: 1fr; }
+      .clip-card.preview-card { flex-direction: column; align-items: stretch; }
+      .clip-card.preview-card .clip-audio { flex: 0 0 auto; width: 100%; }
     }
     @media (max-width: 560px) {
       .summary-strip { grid-template-columns: 1fr; }
@@ -568,8 +632,9 @@
     html[data-theme="studio"] .status-chip.ready { border-color: var(--tool-rule); }
     html[data-theme="studio"] .status-chip.needs-key { border-color: var(--cache-rule); }
     html[data-theme="studio"] .notice-banner { border-color: var(--cache-rule); }
-    html[data-theme="studio"] .notice-banner > div > strong { color: var(--cache-on-tint); }
+    html[data-theme="studio"] .notice-banner p strong { color: var(--cache-on-tint); }
     html[data-theme="studio"] .notice-banner p { color: var(--ink); }
+    html[data-theme="studio"] .notice-banner-link { color: var(--cache-on-tint); }
     html[data-theme="studio"] .notice-banner code { background: rgba(13, 18, 28, 0.72); color: var(--ink); }
     html[data-theme="studio"] button.primary,
     html[data-theme="studio"] .tab-btn.active { color: var(--ground); }
@@ -604,37 +669,46 @@
 
   <main>
     <div class="page-head">
-      <span class="page-eyebrow">One Token Explainers · Audio Pipeline</span>
+      <span class="page-eyebrow">One Token Explainers</span>
       <h1>Narration &amp; Voice Studio</h1>
     </div>
-    <section class="summary-strip" aria-label="Narration parity summary">
+
+    <section id="preview-banner" class="notice-banner" aria-label="Preview Mode Notice">
+      <p>
+        <strong>Preview Mode:</strong>
+        You can audition all four narrator voices and play all 107 narration clips here. To edit scripts or record new audio, run the local server.
+      </p>
+      <a class="notice-banner-link" href="../index.html#apBackend">Local server guide</a>
+    </section>
+
+    <section class="summary-strip" aria-label="Narration library summary">
       <div class="metric-card">
-        <div class="metric-label">Unified Clips</div>
+        <div class="metric-label" id="m-total-label">Recorded Clips</div>
         <div class="metric-value" id="m-total">107</div>
-        <div class="metric-sub">20 Quick · 33 Story · 48 Deep · 6 Everyday</div>
+        <div class="metric-sub" id="m-total-sub">20 Quick · 33 Story · 48 Deep · 6 Everyday</div>
       </div>
       <div class="metric-card">
-        <div class="metric-label">Pending PR #10 Re-records</div>
-        <div class="metric-value" id="m-pending">—</div>
-        <div class="metric-sub">Tracked in tools/narration-lock.json</div>
+        <div class="metric-label" id="m-tracks-label">Tracks</div>
+        <div class="metric-value" id="m-tracks">4</div>
+        <div class="metric-sub" id="m-tracks-sub">Quick, Story, Deep, and Everyday</div>
       </div>
       <div class="metric-card">
-        <div class="metric-label">Synced to v2 Scripts</div>
-        <div class="metric-value" id="m-synced">—</div>
-        <div class="metric-sub">Auto-updates manifests &amp; SHA-256 lock</div>
+        <div class="metric-label" id="m-voices-label">Narrator Voices</div>
+        <div class="metric-value" id="m-voices">4</div>
+        <div class="metric-sub" id="m-voices-sub">Story, Deep, Quick, and Everyday samples</div>
       </div>
       <div class="metric-card">
-        <div class="metric-label">Fable Namedrops</div>
-        <div class="metric-value" id="m-fable">0</div>
-        <div class="metric-sub">Replaced with modern frontier model wording</div>
+        <div class="metric-label" id="m-mode-label">Listening Mode</div>
+        <div class="metric-value" id="m-mode">Preview</div>
+        <div class="metric-sub" id="m-mode-sub">Read-only playback of recorded clips</div>
       </div>
     </section>
 
-    <section aria-labelledby="delivery-heading">
+    <section id="delivery-section" aria-labelledby="delivery-heading" hidden>
       <div class="section-head">
         <div>
           <h2 id="delivery-heading">Natural Delivery Controls</h2>
-          <p>Shape spoken expressiveness for Gemini 3.8 Flash TTS while keeping written captions and SHA-256 lock text clean and verbatim.</p>
+          <p>Shape spoken pacing and expressiveness for new recordings while keeping written captions clean and verbatim.</p>
         </div>
       </div>
       <div class="delivery-panel">
@@ -661,8 +735,8 @@
     <section aria-labelledby="voices-heading">
       <div class="section-head">
         <div>
-          <h2 id="voices-heading">1. Curated Voice Audition Lab</h2>
-          <p>Compare the existing ElevenLabs reference clips against curated Gemini 3.8 Flash TTS voices (French-English female, British RP female, warm British-French female, and warm British male). All output is normalized to -16 LUFS 44.1 kHz mono MP3.</p>
+          <h2 id="voices-heading">1. Narrator Voice Previews</h2>
+          <p id="voices-desc">Compare the four narrator voices across the explainer tracks.</p>
         </div>
       </div>
       <div id="voice-grid" class="voice-grid"></div>
@@ -671,17 +745,17 @@
     <section aria-labelledby="clips-heading">
       <div class="section-head">
         <div>
-          <h2 id="clips-heading">2. Audited Scripts &amp; Batch Generator</h2>
-          <p>Review every PR #10 correction, zero-Fable replacement, Reader supplement, and Everyday beat. Generating a clip writes the -16 LUFS MP3 and syncs all manifest mirrors automatically.</p>
+          <h2 id="clips-heading">2. Narration Scripts &amp; Clips</h2>
+          <p id="clips-desc">Browse captions and play recorded clips from every track.</p>
         </div>
       </div>
 
       <span id="tts-key-reason" hidden>No TTS key configured. Set GEMINI_API_KEY or ELEVENLABS_API_KEY in .env and reload to enable generating and auditioning.</span>
       <div class="toolbar">
-        <div class="tabs" id="track-tabs" role="tablist"></div>
+        <div class="tabs" id="track-tabs" role="tablist" aria-label="Track Filters"></div>
         <div class="toolbar-right">
-          <input type="search" id="clip-search" placeholder="Filter by ID, step, or text…" aria-label="Filter clips">
-          <button type="button" class="primary" id="batch-btn">Generate Filtered Track</button>
+          <input type="search" id="clip-search" placeholder="Filter by track, step, or caption…" aria-label="Filter clips">
+          <button type="button" class="primary" id="batch-btn" hidden>Generate Filtered Track</button>
           <button type="button" id="batch-stop-btn" hidden>Stop Batch</button>
         </div>
       </div>
@@ -700,6 +774,11 @@
   </main>
 
   <script src="../shared/suite-nav.js"></script>
+  <script src="../shared/narration/manifests/index.js"></script>
+  <script src="../shared/narration/manifests/quick.js"></script>
+  <script src="../shared/narration/manifests/story.js"></script>
+  <script src="../shared/narration/manifests/deep.js"></script>
+  <script src="../shared/narration/manifests/everyday.js"></script>
   <script>
     (function () {
       'use strict';
@@ -738,17 +817,46 @@
       };
       const TRACK_LABELS = [
         { id: 'all', label: 'All' },
-        { id: 'quick', label: 'Quick (sat)' },
-        { id: 'story', label: 'Story (sat)' },
-        { id: 'deep', label: 'Deep (Paris)' },
-        { id: 'everyday', label: 'Everyday (Paris)' },
+        { id: 'quick', label: 'Quick' },
+        { id: 'story', label: 'Story' },
+        { id: 'deep', label: 'Deep' },
+        { id: 'everyday', label: 'Everyday' },
       ];
+      const TRACK_ORDER = ['quick', 'story', 'deep', 'everyday'];
+      const PROFILE_FOR_TRACK = { deep: 'beamline', everyday: 'everyday' };
+      const STATIC_VOICES = {
+        journey: {
+          name: 'Story — Warm British-French Female',
+          description: 'Warm, calm, reflective British female narrator with a gentle French inflection and smooth natural pacing.',
+          originalLabel: 'Current Recording',
+          originalReference: 'shared/narration/audio/story/00-intro.mp3',
+        },
+        beamline: {
+          name: 'Deep — French-English Female',
+          description: 'Poised, intelligent female documentary narrator with a refined subtle French-English accent and crisp articulation.',
+          originalLabel: 'Current Recording',
+          originalReference: 'shared/narration/audio/deep/hero.mp3',
+        },
+        swiss: {
+          name: 'Quick & Simple — British RP Female',
+          description: 'Crisp, articulate Southern British female documentary narrator with bright diction and unhurried cadence.',
+          originalLabel: 'Current Recording',
+          originalReference: '',
+        },
+        everyday: {
+          name: 'Everyday — Warm British Male',
+          description: 'Warm, approachable British male science explainer with a conversational, jargon-free rhythm.',
+          originalLabel: 'Current Recording',
+          originalReference: 'shared/narration/audio/everyday/00-intro.mp3',
+        },
+      };
 
       let planData = null;
+      let isStaticPreview = false;
       let activeTrack = 'all';
       let searchQuery = '';
       let batchAbort = false;
-      let ttsReady = true;
+      let ttsReady = false;
       const NO_KEY_REASON = 'No TTS key configured';
       const TTS_ACTION_SELECTOR = '#batch-btn, [data-audition-voice], [data-clip-audition], [data-clip-commit]';
       const voiceOverrides = {};
@@ -756,6 +864,8 @@
       const clipAudioUrls = {};
 
       const elStatus = document.getElementById('server-status');
+      const elPreviewBanner = document.getElementById('preview-banner');
+      const elDeliverySection = document.getElementById('delivery-section');
       const elVoiceGrid = document.getElementById('voice-grid');
       const elTrackTabs = document.getElementById('track-tabs');
       const elClipList = document.getElementById('clip-list');
@@ -810,27 +920,120 @@
           .replace(/"/g, '&quot;');
       }
 
+      function buildStaticPlan() {
+        const manifests = window.OneTokenNarration || {};
+        const clips = [];
+        const byTrack = {};
+
+        for (const track of TRACK_ORDER) {
+          const manifest = manifests[track];
+          const trackClips = [];
+          if (manifest && Array.isArray(manifest.clips)) {
+            for (const c of manifest.clips) {
+              const cueStrings = (c.cues || [])
+                .map((x) => String(typeof x === 'string' ? x : (x.d || x.s || '')).trim())
+                .filter(Boolean);
+              trackClips.push({
+                track,
+                id: c.id,
+                title: c.title || c.id,
+                stepId: c.stepId || (c.stop != null ? `Stop ${c.stop + 1}` : ''),
+                outFile: c.src || '',
+                dur: c.dur,
+                cues: cueStrings,
+                oldText: cueStrings.join(' '),
+                naturalSpoken: cueStrings.join(' '),
+                reason: '',
+                profile: PROFILE_FOR_TRACK[track] || 'journey',
+                existsOnDisk: Boolean(c.src),
+                syncedToV2: true,
+                pendingInLock: false,
+              });
+            }
+          }
+          clips.push(...trackClips);
+          byTrack[track] = { total: trackClips.length, synced: trackClips.length };
+        }
+
+        const voices = {};
+        for (const [id, info] of Object.entries(STATIC_VOICES)) {
+          voices[id] = {
+            ...info,
+            auditionFile: AUDITION_FILES[id] || '',
+            referenceFile: REF_FALLBACKS[id] || (info.originalReference ? `../${info.originalReference}` : ''),
+          };
+        }
+
+        return {
+          mode: 'preview',
+          configured: false,
+          providers: { gemini: false, elevenlabs: false },
+          voices,
+          summary: {
+            totalClips: clips.length,
+            pendingLockCount: 0,
+            syncedCount: clips.length,
+            byTrack,
+          },
+          clips,
+        };
+      }
+
       function renderSummary() {
-        const { summary, clips } = planData;
+        const { summary } = planData;
+        const voiceCount = Object.keys(planData.voices || {}).length;
+        const trackCount = Object.keys(summary.byTrack || {}).length || TRACK_ORDER.length;
         document.getElementById('m-total').textContent = String(summary.totalClips);
-        document.getElementById('m-pending').textContent = String(summary.pendingLockCount);
-        document.getElementById('m-synced').textContent = `${summary.syncedCount} / ${summary.totalClips}`;
-        const fableHits = clips.filter((c) => /\bfable\b/i.test(c.cues.join(' ') + ' ' + (c.naturalSpoken || ''))).length;
-        document.getElementById('m-fable').textContent = String(fableHits);
+        document.getElementById('m-voices').textContent = String(voiceCount);
+
+        if (isStaticPreview) {
+          ttsReady = false;
+          elPreviewBanner.classList.add('visible');
+          elDeliverySection.hidden = true;
+          elBatchBtn.hidden = true;
+          elBatchBox.classList.remove('visible');
+
+          document.getElementById('m-tracks-label').textContent = 'Tracks';
+          document.getElementById('m-tracks').textContent = String(trackCount);
+          document.getElementById('m-tracks-sub').textContent = 'Quick, Story, Deep, and Everyday';
+          document.getElementById('m-mode-label').textContent = 'Listening Mode';
+          document.getElementById('m-mode').textContent = 'Preview';
+          document.getElementById('m-mode-sub').textContent = 'Read-only playback of recorded clips';
+
+          elStatus.className = 'status-chip preview';
+          elStatus.innerHTML = '<span class="dot"></span>Preview Mode (Read-Only)';
+          return;
+        }
+
+        elPreviewBanner.classList.remove('visible');
+        elDeliverySection.hidden = false;
+        elBatchBtn.hidden = false;
+
+        document.getElementById('m-tracks-label').textContent = 'Synced Clips';
+        document.getElementById('m-tracks').textContent = `${summary.syncedCount} / ${summary.totalClips}`;
+        document.getElementById('m-tracks-sub').textContent = summary.pendingLockCount
+          ? `${summary.pendingLockCount} pending re-record`
+          : 'All recordings synced with scripts';
+        document.getElementById('m-mode-label').textContent = 'Studio Mode';
+        document.getElementById('m-mode').textContent = 'Local Server';
 
         const p = planData.providers || { gemini: Boolean(planData.configured), elevenlabs: false };
         ttsReady = Boolean(p.gemini || p.elevenlabs);
         if (p.gemini && p.elevenlabs) {
+          document.getElementById('m-mode-sub').textContent = 'Recording enabled (Gemini & ElevenLabs)';
           elStatus.className = 'status-chip ready';
           elStatus.innerHTML = '<span class="dot"></span>Gemini &amp; ElevenLabs Ready';
         } else if (p.gemini) {
+          document.getElementById('m-mode-sub').textContent = 'Recording enabled (Gemini TTS)';
           elStatus.className = 'status-chip ready';
           elStatus.innerHTML = '<span class="dot"></span>Gemini 3.8 Flash TTS Ready';
         } else if (p.elevenlabs) {
+          document.getElementById('m-mode-sub').textContent = 'Recording enabled (ElevenLabs)';
           elStatus.className = 'status-chip ready';
           elStatus.innerHTML = '<span class="dot"></span>ElevenLabs TTS Ready';
           optProvider.value = 'elevenlabs';
         } else {
+          document.getElementById('m-mode-sub').textContent = 'Add a TTS key in .env to record new clips';
           elStatus.className = 'status-chip needs-key';
           elStatus.innerHTML = '<span class="dot"></span>No TTS key: set GEMINI_API_KEY or ELEVENLABS_API_KEY in .env';
         }
@@ -855,19 +1058,50 @@
 
       function renderVoices() {
         elVoiceGrid.innerHTML = '';
+        if (!planData || !planData.voices) return;
         for (const [id, v] of Object.entries(planData.voices)) {
+          const card = document.createElement('article');
+          card.className = isStaticPreview ? 'voice-card preview-card' : 'voice-card';
+          card.dataset.voiceId = id;
+
+          const refSrc = REF_FALLBACKS[id] || (v.originalReference ? `../${v.originalReference}` : '');
+          const preAudition = AUDITION_FILES[id] || '';
+
+          if (isStaticPreview) {
+            const currentSlot = refSrc
+              ? `<div class="audio-slot">
+                   <span class="field-label">Current Recording</span>
+                   <audio controls preload="none" src="${escapeHtml(refSrc)}"></audio>
+                 </div>`
+              : '';
+            const auditionSlot = preAudition
+              ? `<div class="audio-slot">
+                   <span class="field-label">Audition Sample</span>
+                   <audio controls preload="none" data-voice-audio="${id}" src="${escapeHtml(preAudition)}"></audio>
+                 </div>`
+              : '';
+            card.innerHTML = `
+              <div>
+                <h3>${escapeHtml(v.name)}</h3>
+                <p class="voice-desc">${escapeHtml(v.description || '')}</p>
+              </div>
+              <div class="audio-stack">
+                ${currentSlot}
+                ${auditionSlot}
+              </div>
+            `;
+            elVoiceGrid.appendChild(card);
+            continue;
+          }
+
           if (!voiceOverrides[id]) {
             voiceOverrides[id] = { voiceName: v.voiceName, style: v.style, sample: AUDITION_SAMPLES[id] || '' };
           }
-          const card = document.createElement('article');
-          card.className = 'voice-card';
-          card.dataset.voiceId = id;
 
           const optionsHtml = VOICE_CHOICES.map(
             (name) => `<option value="${name}"${voiceOverrides[id].voiceName === name ? ' selected' : ''}>${name}</option>`
           ).join('');
 
-          const refSrc = REF_FALLBACKS[id] || (v.originalReference ? `../${v.originalReference}` : '');
           const refHtml = refSrc
             ? `<div class="audio-slot">
                  <span class="field-label">${escapeHtml(v.originalLabel || 'Current Recording')}</span>
@@ -875,15 +1109,14 @@
                </div>`
             : `<div class="audio-slot">
                  <span class="field-label">${escapeHtml(v.originalLabel || 'Original Reference')}</span>
-                 <div class="audio-slot-empty">New recorded track</div>
+                 <div class="audio-slot-empty">Audition-only voice</div>
                </div>`;
-          const preAudition = AUDITION_FILES[id] || '';
 
           card.innerHTML = `
             <div class="voice-card-head">
               <div>
                 <h3>${escapeHtml(v.name)}</h3>
-                <div class="voice-meta">${escapeHtml(v.model)} · ${escapeHtml(v.bitrate)} mono · ${v.targetLufs} LUFS</div>
+                <div class="voice-meta">${escapeHtml(v.model)} · ${escapeHtml(v.bitrate)} mono</div>
               </div>
               <div>
                 <label class="field-label" for="voice-select-${id}">Base Persona</label>
@@ -901,7 +1134,7 @@
             <div class="audio-pair">
               ${refHtml}
               <div class="audio-slot">
-                <span class="field-label">Gemini 3.8 Flash TTS Sample</span>
+                <span class="field-label">Audition Sample</span>
                 <audio controls preload="none" data-voice-audio="${id}"${preAudition ? ` src="${escapeHtml(preAudition)}"` : ' hidden'}></audio>
                 <div class="audio-slot-empty" data-voice-empty="${id}"${preAudition ? ' hidden' : ''}>Click "Audition Voice" to preview</div>
               </div>
@@ -913,6 +1146,8 @@
           `;
           elVoiceGrid.appendChild(card);
         }
+
+        if (isStaticPreview) return;
 
         elVoiceGrid.querySelectorAll('[data-voice-select]').forEach((el) => {
           el.addEventListener('change', () => { voiceOverrides[el.dataset.voiceSelect].voiceName = el.value; });
@@ -936,7 +1171,7 @@
 
         btn.disabled = true;
         msg.className = 'inline-msg';
-        msg.textContent = 'Synthesizing & normalizing (-16 LUFS)…';
+        msg.textContent = 'Synthesizing audio preview…';
         try {
           const res = await fetch('/api/tts/synthesize', {
             method: 'POST',
@@ -962,7 +1197,7 @@
           empty.hidden = true;
           audio.play().catch(() => {});
           msg.className = 'inline-msg ok';
-          msg.textContent = `Ready · ${dur}s (-16 LUFS)`;
+          msg.textContent = `Ready · ${dur}s`;
         } catch (err) {
           msg.className = 'inline-msg error';
           msg.textContent = err.message;
@@ -972,23 +1207,27 @@
       }
 
       function getFilteredClips() {
+        if (!planData || !Array.isArray(planData.clips)) return [];
         const q = searchQuery.trim().toLowerCase();
         return planData.clips.filter((c) => {
           if (activeTrack !== 'all' && c.track !== activeTrack) return false;
           if (!q) return true;
-          const hay = `${c.track} ${c.id} ${c.stepId} ${c.reason} ${c.cues.join(' ')} ${c.oldText || ''}`.toLowerCase();
+          const hay = `${c.track} ${c.id} ${c.title || ''} ${c.stepId || ''} ${c.reason || ''} ${(c.cues || []).join(' ')} ${c.oldText || ''}`.toLowerCase();
           return hay.includes(q);
         });
       }
 
       function renderTabs() {
         elTrackTabs.innerHTML = '';
+        if (!planData || !Array.isArray(planData.clips)) return;
         for (const t of TRACK_LABELS) {
           const count = t.id === 'all'
             ? planData.clips.length
             : (planData.summary.byTrack[t.id]?.total || 0);
           const btn = document.createElement('button');
           btn.type = 'button';
+          btn.setAttribute('role', 'tab');
+          btn.setAttribute('aria-selected', String(activeTrack === t.id));
           btn.className = 'tab-btn' + (activeTrack === t.id ? ' active' : '');
           btn.textContent = `${t.label} (${count})`;
           btn.addEventListener('click', () => {
@@ -1010,16 +1249,37 @@
 
         for (const clip of list) {
           const key = `${clip.track}/${clip.id}`;
+          const existingAudioUrl = clipAudioUrls[key] || (clip.existsOnDisk && clip.outFile ? `../${clip.outFile}` : '');
+
+          if (isStaticPreview) {
+            const card = document.createElement('article');
+            card.className = 'clip-card preview-card';
+            card.dataset.clipKey = key;
+
+            const stepPart = clip.stepId
+              ? (clip.stepId.startsWith('Stop ') ? clip.stepId : `Step ${clip.stepId}`)
+              : (clip.title && clip.title !== clip.id ? clip.title : '');
+            const metaLine = [clip.track, clip.id, stepPart].filter(Boolean).join(' · ');
+
+            card.innerHTML = `
+              <div class="clip-preview-body">
+                <div class="clip-preview-meta">${escapeHtml(metaLine)}</div>
+                <p class="clip-preview-caption">${escapeHtml((clip.cues || []).join(' '))}</p>
+              </div>
+              <audio class="clip-audio" controls preload="none" data-clip-audio="${escapeHtml(key)}"${existingAudioUrl ? ` src="${escapeHtml(existingAudioUrl)}"` : ' hidden'}></audio>
+            `;
+            elClipList.appendChild(card);
+            continue;
+          }
+
           if (!(key in clipTextEdits)) clipTextEdits[key] = clip.naturalSpoken || clip.cues.join(' ');
 
           const statusClass = clip.syncedToV2 ? 'synced' : (clip.pendingInLock ? 'pending' : 'new-clip');
-          const statusLabel = clip.syncedToV2 ? 'Synced v2' : (clip.pendingInLock ? 'Pending PR #10 Re-record' : 'New / Updated Clip');
+          const statusLabel = clip.syncedToV2 ? 'Synced' : (clip.pendingInLock ? 'Pending Re-record' : 'New / Updated Clip');
 
           const card = document.createElement('article');
           card.className = 'clip-card';
           card.dataset.clipKey = key;
-
-          const existingAudioUrl = clipAudioUrls[key] || (clip.existsOnDisk ? `../${clip.outFile}` : '');
 
           const stepMeta = clip.stepId
             ? `Step ${clip.stepId} · ${clip.outFile}`
@@ -1034,14 +1294,14 @@
               </div>
               <span class="clip-status ${statusClass}">${statusLabel}</span>
             </div>
-            <div class="clip-reason"><strong>Audit Note:</strong> ${escapeHtml(clip.reason)}</div>
+            <div class="clip-reason"><strong>Track Note:</strong> ${escapeHtml(clip.reason)}</div>
             <div class="diff-grid">
               <div class="diff-box old">
                 <span class="field-label">Previous Recording</span>
                 <p>${clip.oldText ? escapeHtml(clip.oldText) : '<em>No prior recorded MP3 (new clip)</em>'}</p>
               </div>
               <div class="diff-box">
-                <span class="field-label">Audited Verbatim Captions (${clip.cues.length} cues)</span>
+                <span class="field-label">Verbatim Captions (${clip.cues.length} cues)</span>
                 <p>${escapeHtml(clip.cues.join(' '))}</p>
               </div>
             </div>
@@ -1061,6 +1321,11 @@
           elClipList.appendChild(card);
         }
 
+        if (isStaticPreview) {
+          applyTtsAvailability();
+          return;
+        }
+
         elClipList.querySelectorAll('[data-clip-spoken]').forEach((ta) => {
           ta.addEventListener('input', () => { clipTextEdits[ta.dataset.clipSpoken] = ta.value; });
         });
@@ -1074,12 +1339,14 @@
       }
 
       function findClip(key) {
+        if (!planData || !Array.isArray(planData.clips)) return null;
         const [track, id] = key.split('/');
-        return planData.clips.find((c) => c.track === track && c.id === id);
+        return planData.clips.find((c) => c.track === track && c.id === id) || null;
       }
 
       async function handleClipAudition(key, btn) {
         const clip = findClip(key);
+        if (!clip || isStaticPreview) return;
         const card = elClipList.querySelector(`[data-clip-key="${CSS.escape(key)}"]`);
         const msg = card.querySelector(`[data-clip-msg="${CSS.escape(key)}"]`);
         const audio = card.querySelector(`[data-clip-audio="${CSS.escape(key)}"]`);
@@ -1145,13 +1412,14 @@
 
       async function handleClipCommit(key, btn) {
         const clip = findClip(key);
+        if (!clip || isStaticPreview) return;
         const card = elClipList.querySelector(`[data-clip-key="${CSS.escape(key)}"]`);
         const msg = card.querySelector(`[data-clip-msg="${CSS.escape(key)}"]`);
         const audio = card.querySelector(`[data-clip-audio="${CSS.escape(key)}"]`);
 
         btn.disabled = true;
         msg.className = 'inline-msg';
-        msg.textContent = 'Generating -16 LUFS MP3 & syncing manifests…';
+        msg.textContent = 'Generating MP3 & syncing manifests…';
         try {
           const data = await commitClip(clip);
           const bustUrl = `../${data.outFile}?t=${Date.now()}`;
@@ -1214,12 +1482,28 @@
         renderClips();
       });
 
+      function enterStaticPreviewMode(rerenderVoices = true) {
+        isStaticPreview = true;
+        ttsReady = false;
+        planData = buildStaticPlan();
+        renderSummary();
+        if (rerenderVoices) renderVoices();
+        renderTabs();
+        renderClips();
+        applyTtsAvailability();
+      }
+
       async function loadPlan(rerenderVoices = true) {
+        if (window.location.protocol === 'file:') {
+          enterStaticPreviewMode(rerenderVoices);
+          return;
+        }
         const res = await fetch('/api/tts/plan');
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
           throw new Error(err.error || 'Failed to load narration plan');
         }
+        isStaticPreview = false;
         planData = await res.json();
         renderSummary();
         if (rerenderVoices) renderVoices();
@@ -1228,9 +1512,8 @@
         applyTtsAvailability();
       }
 
-      loadPlan(true).catch((err) => {
-        elStatus.className = 'status-chip needs-key';
-        elStatus.textContent = err.message;
+      loadPlan(true).catch(() => {
+        enterStaticPreviewMode(true);
       });
     })();
   </script>
