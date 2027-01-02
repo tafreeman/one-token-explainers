@@ -159,3 +159,37 @@ test('projectAnchor matches preserveAspectRatio="xMidYMid meet" for wider, talle
   assert.equal(Roll.projectAnchor({ left: 0, top: 0, width: 0, height: 100 }, '0 0 480 400', { x: 0, y: 0, w: 10, h: 10 }), null);
   assert.equal(Roll.projectAnchor({ left: 0, top: 0, width: 480, height: 400 }, '0 0 0 400', { x: 0, y: 0, w: 10, h: 10 }), null);
 });
+
+test('index.html enforces read-before-write RAF phases, pure-math SVG focus projection, and event-driven obstacle reads', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+  const frameStart = html.indexOf('function frame(now) {');
+  const placeFocusStart = html.indexOf('function placeFocus(');
+  assert.ok(placeFocusStart > 0 && frameStart > placeFocusStart, 'placeFocus() and frame(now) exist');
+  const placeFocusSrc = html.slice(placeFocusStart, frameStart);
+  const frameEnd = html.indexOf('const syncFigHeight =', frameStart);
+  assert.ok(frameEnd > frameStart, 'frame(now) end marker found');
+  const frameSrc = html.slice(frameStart, frameEnd);
+
+  // Neither placeFocus() nor frame(now) may call getScreenCTM() on active frames.
+  assert.ok(!placeFocusSrc.includes('getScreenCTM'), 'placeFocus() uses pure-math projection instead of getScreenCTM()');
+  assert.ok(!frameSrc.includes('getScreenCTM'), 'frame(now) does not call getScreenCTM()');
+
+  // 600ms RAF obstacle polling is removed in favor of layout-invalidating events.
+  assert.ok(!html.includes('NAME_CHECK_MS'), 'NAME_CHECK_MS polling interval removed');
+
+  // All read-phase calls in frame(now) execute strictly before syncTransport(), rollStage.frame(), pool.sync(), and placeFocus().
+  const readLiveIdx = frameSrc.indexOf('readLiveGeometry');
+  const readObsIdx = frameSrc.indexOf('readNameObstacles');
+  const readLabIdx = frameSrc.indexOf('readFocusLabSize');
+  const syncTransportIdx = frameSrc.indexOf('syncTransport()');
+  const rollFrameIdx = frameSrc.indexOf('rollStage.frame(');
+  const poolSyncIdx = frameSrc.indexOf('pool.sync(');
+  const placeFocusIdx = frameSrc.indexOf('placeFocus(');
+
+  assert.ok(readLiveIdx > 0 && readObsIdx > 0 && readLabIdx > 0, 'read phase helpers present in frame(now)');
+  assert.ok(syncTransportIdx > 0 && rollFrameIdx > 0 && poolSyncIdx > 0 && placeFocusIdx > 0, 'write phase calls present in frame(now)');
+  assert.ok(readLiveIdx < syncTransportIdx, 'readLiveGeometry runs before syncTransport');
+  assert.ok(readLabIdx < syncTransportIdx, 'readFocusLabSize runs before syncTransport');
+  assert.ok(readObsIdx < syncTransportIdx, 'readNameObstacles runs before syncTransport');
+  assert.ok(syncTransportIdx < rollFrameIdx && rollFrameIdx < poolSyncIdx && poolSyncIdx < placeFocusIdx, 'write phase runs in expected order');
+});
