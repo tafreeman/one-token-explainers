@@ -40,7 +40,7 @@ export default defineConfig([
   // Playwright scripts hold callbacks that run in the page, so both sets of globals apply.
   // Such a callback cannot close over Node variables. A value goes in as an argument, and reads best under its own name.
   {
-    files: ['tools/*-browser.cjs', 'tools/render-og-card.cjs', '_audit/**/*.cjs'],
+    files: ['tools/*-browser.cjs', 'tools/render-og-card.cjs'],
     languageOptions: {globals: {...globals.browser, axe: 'readonly'}},
     rules: {'no-shadow': 'off'},
   },

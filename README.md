@@ -198,7 +198,6 @@ The project is active, and the package version is 2.0.0 (`package.json`). Change
 - [`docs/real-device-verification-2026-11-27.md`](docs/real-device-verification-2026-11-27.md): the test plan for real phones and screen readers, which has not been run yet and whose page list predates the current addresses.
 - [`docs/audit-remediation-plan-2026-11-22.md`](docs/audit-remediation-plan-2026-11-22.md): audit findings and the fix plan (historical record).
 - [`DESIGN.md`](DESIGN.md) and [`PRODUCT.md`](PRODUCT.md): design and product notes.
-- `_audit/`: working notes and measurement scripts from past sessions, which are historical and may not match the current pages.
 
 ## Credits
 
