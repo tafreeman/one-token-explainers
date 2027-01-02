@@ -111,7 +111,8 @@ html[data-theme] .is-roll .act .tw { color: var(--token-edge); }
   .is-flipped .act-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
   .is-flipped .act-stage { grid-column: 2; grid-row: 1; }
   .is-flipped .act-text { grid-column: 1; grid-row: 1; }
-  .act-stage { top: calc(var(--bar) + 12px); height: calc(100svh - var(--bar) - 72px - 28px); align-self: start; }
+  .act-stage { top: calc(var(--bar) + 12px); height: calc(100svh - var(--bar) - 72px - var(--ot-dock-height, 0px) - 28px); align-self: start; }
+  body.has-ot-dock .act-stage { height: calc(100svh - var(--bar) - 82px - max(var(--ot-dock-h, 58px), var(--ot-dock-height, 0px)) - 28px); }
   .act-text { padding: 3svh 0 10svh; }
   .act-text .stop { min-height: 78svh; padding: 0; display: flex; flex-direction: column; justify-content: center; }
   .is-roll .act-stage.has-band > :is(.act-draw, #stage) { grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr); row-gap: 12px; }
@@ -143,7 +144,7 @@ html.on-dark .span .skin-auto { --sv-ink: #fff; --sv-ink2: rgba(255, 255, 255, .
 .is-roll .end { margin: 0; padding: 0; border: 0; justify-items: center; text-align: center; max-width: 44rem; }
 .is-roll .end h2 { font-size: clamp(2.2rem, 5.6vw, 4.5rem); font-weight: 780; font-stretch: 76%; line-height: 1; text-wrap: balance; }
 .is-roll .end-links { justify-content: center; }
-.roll-flat.is-end { min-height: 100svh; align-content: center; padding-bottom: calc(72px + 10svh); }
+.roll-flat.is-end { min-height: 100svh; align-content: center; padding-bottom: calc(72px + var(--ot-dock-height, 0px) + 10svh); }
 
 /* The room's grid runs up to the live 3D picture and stops there, which drew an edge: let the picture's rim dissolve.
    The live canvas floats over its slot from the body, so it needs the same rim as the still that waits there. */
@@ -180,7 +181,7 @@ html.on-dark .roll-tok { border-color: #FF8A68; }
 /* ---------- Phones: the stage pins under the bar and the stops roll beneath it ---------- */
 @media (max-width: 899px) {
   .act-head { min-height: 46svh; }
-  .act-stage { top: var(--bar); height: 44svh; margin: 0 calc(-1 * var(--gut)); padding: 6px 12px 8px; z-index: 2; background: var(--room, var(--ground)); }
+  .act-stage { top: var(--bar); height: min(44svh, calc(100svh - var(--bar) - 88px - var(--ot-dock-height, 0px) - 120px)); margin: 0 calc(-1 * var(--gut)); padding: 6px 12px 8px; z-index: 2; background: var(--room, var(--ground)); }
   .is-roll .act { --room: #ECEAE3; }
   .is-roll .act.skin-key { --room: #101720; }
   .is-roll .act.skin-bp { --room: #1B3043; }
